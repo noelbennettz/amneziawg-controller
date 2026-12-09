@@ -1,0 +1,70 @@
+# A fully commented Compose file for AmneziaWG Controller.
+#
+#   docker compose -f docker-compose.example.yml up -d
+#
+# Nothing here is required: `docker compose up -d` with the repository's
+# docker-compose.yml already works, and every line below repeats a default the
+# image carries. The point of this file is to show the choices in one place.
+# What each key means is in DOCS.md, section "docker compose parameters"; the
+# environment variables are in "Environment variables".
+
+services:
+  app:
+    # Pin a dated build and nothing moves until you edit this line:
+    # image: ghcr.io/noelbennettz/amneziawg-controller:2026.12.09
+    image: ghcr.io/noelbennettz/amneziawg-controller:latest
+    container_name: awg-controller
+    restart: unless-stopped
+
+    ports:
+      # Format is "host address:host port:container port". Naming the host
+      # address binds that address only, which is what a TLS proxy on the same
+      # host needs. Without a prefix it listens on every address of the host.
+      - "127.0.0.1:8443:8443/tcp"
+      # With TLS terminated in this process and nothing in front, publish it:
+      # - "8443:8443/tcp"
+
+    environment:
+      # Port inside the container. The image's health check asks 127.0.0.1 on
+      # this port.
+      CONTROLLER_PORT: "8443"
+      # Where state.json and secret.key live. Keep it at the volume mount below.
+      # CONTROLLER_DATA_DIR: "/var/lib/awg-controller"
+      # The one login. Twelve characters at least; "changeme" is refused.
+      # Leave it out on the first start and the generated password is printed
+      # once, in the log.
+      # CONTROLLER_PASSWORD: "at-least-twelve-characters"
+      # CONTROLLER_USER: "admin"
+      # How long a login lasts.
+      # CONTROLLER_SESSION_HOURS: "12"
+      # TLS terminated in this process: both, or neither. The certificate is
+      # re-read on the next start, not on renewal.
+      # CONTROLLER_TLS_CERT: "/var/lib/awg-controller/tls/fullchain.pem"
+      # CONTROLLER_TLS_KEY: "/var/lib/awg-controller/tls/privkey.pem"
+      # Behind a proxy that terminates TLS and sends X-Forwarded-Proto: mark the
+      # cookie Secure without owning the certificate.
+      # CONTROLLER_SECURE_COOKIE: "true"
+      # Read the client address from X-Forwarded-For. Only behind a proxy that
+      # appends it; otherwise every installation looks like the proxy and the
+      # refusal throttle counts one address.
+      # CONTROLLER_TRUST_PROXY: "true"
+      # Neither TLS here nor a proxy: development only. Refused unless it is on,
+      # and it logs a warning on every start.
+      CONTROLLER_INSECURE_HTTP: "true"
+      # What a new join key gets: one use, a day.
+      # CONTROLLER_ENROL_DEFAULT_USES: "1"
+      # CONTROLLER_ENROL_HOURS: "24"
+
+    volumes:
+      # state.json, secret.key. Back this up: it is the fleet's identity, and
+      # restoring an older copy revokes every installation enrolled since (see
+      # SECURITY.md).
+      - data:/var/lib/awg-controller
+      # A host directory works the same way and is easier to copy:
+      # - /srv/awg-controller:/var/lib/awg-controller
+
+    # Nothing else is needed: no NET_ADMIN, no /dev/net/tun, no capability, no
+    # host network. The process runs as uid 65532 and shells out to nothing.
+
+volumes:
+  data:

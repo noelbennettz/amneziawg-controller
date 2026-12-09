@@ -1,0 +1,13 @@
+.git
+.gitignore
+.github
+.idea
+.vscode
+*.bin
+*.tar
+/profiles/
+/data/
+state.json
+secret.key
+tmp/
+e2e/tmp/

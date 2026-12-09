@@ -1,0 +1,143 @@
+package server
+
+import (
+	"errors"
+	"fmt"
+	"log"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+
+	"amneziawg-controller/internal/contract"
+)
+
+// App returns the fiber application with every route and the middleware that
+// applies to all of them.
+func (s *Server) App() *fiber.App {
+	app := fiber.New(fiber.Config{
+		AppName:     "awg-controller",
+		BodyLimit:   contract.BodyLimit,
+		ReadTimeout: 30 * time.Second,
+		// No write timeout: a beat is deliberately held, and the registry's own
+		// cap is what bounds it.
+		WriteTimeout: 0,
+		ErrorHandler: s.errorHandler,
+	})
+
+	// The headers every answer carries. There is no inline script anywhere in
+	// this service, so script-src is 'none' - a per-response nonce would allow
+	// strictly more than this does.
+	app.Use(func(c fiber.Ctx) error {
+		c.Set("X-Frame-Options", "DENY")
+		c.Set("X-Content-Type-Options", "nosniff")
+		c.Set("Referrer-Policy", "no-referrer")
+		c.Set("Content-Security-Policy",
+			"default-src 'none'; style-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+		if s.secure(c) {
+			c.Set("Strict-Transport-Security", "max-age=31536000")
+		}
+		return c.Next()
+	})
+
+	app.Get("/status", s.status)
+	app.Get("/static/app.css", s.stylesheet)
+
+	app.Get("/login", s.loginPage)
+	app.Post("/login", s.loginSubmit)
+	app.Post("/logout", s.logout)
+
+	// The one route an installation reaches. It is not unauthenticated: it
+	// carries a credential, and it is the only route without a session.
+	app.Post("/api/register", s.register)
+
+	app.Get("/", s.fleetPage)
+	app.Get("/installations/:id", s.detailPage)
+	app.Get("/keys", s.keysPage)
+	app.Get("/events", s.eventsPage)
+	app.Get("/commands/:id/body", s.commandBody)
+
+	app.Get("/api/installations", s.apiInstallations)
+	app.Get("/api/events", s.apiEvents)
+
+	app.Post("/installations/:id/command", s.queueCommand)
+	app.Post("/installations/:id/rename", s.renameInstallation)
+	app.Post("/installations/:id/rotate", s.rotateInstallation)
+	app.Post("/installations/:id/delete", s.deleteInstallation)
+	app.Post("/keys/new", s.issueKeys)
+	app.Post("/keys/:id/revoke", s.revokeKey)
+
+	return app
+}
+
+// errorHandler maps one place of failure to one status code. A handler never
+// picks a status for something it did not decide on.
+func (s *Server) errorHandler(c fiber.Ctx, err error) error {
+	status := fiber.StatusInternalServerError
+	var httpErr *httpError
+	if errors.As(err, &httpErr) {
+		status = httpErr.status
+	}
+	if status == fiber.StatusInternalServerError {
+		// An unexpected failure is logged in full and answered without its
+		// text: it may quote a body or an address.
+		log.Printf("%s %s: %v", c.Method(), c.Path(), err)
+	}
+
+	if strings.HasPrefix(c.Path(), "/api/") {
+		return c.Status(status).JSON(fiber.Map{"error": http.StatusText(status)})
+	}
+	data := s.baseView(c)
+	data.Title = http.StatusText(status)
+	data.Content = "error"
+	data.Error = fmt.Sprintf("%d %s", status, http.StatusText(status))
+	if httpErr != nil {
+		data.Flash = httpErr.msg
+	}
+	return c.Status(status).Type("html").SendString(s.render(data))
+}
+
+// httpError is a failure a handler decided on: the status is chosen at the
+// place that knows why, and the message is shown to the operator.
+type httpError struct {
+	status int
+	msg    string
+}
+
+func (e *httpError) Error() string { return e.msg }
+
+func fail(status int, format string, args ...any) error {
+	return &httpError{status: status, msg: fmt.Sprintf(format, args...)}
+}
+
+// secure reports whether the answer travels over TLS, in-process or through a
+// proxy that says so.
+func (s *Server) secure(c fiber.Ctx) bool {
+	if s.cfg.SecureCookies {
+		return true
+	}
+	if s.cfg.TrustProxy {
+		return strings.EqualFold(c.Get("X-Forwarded-Proto"), "https")
+	}
+	return c.Protocol() == "https"
+}
+
+// clientIP is the address a throttle counts and an event names. It is the peer
+// address unless a proxy in front is trusted, in which case the first forwarded
+// hop is - otherwise every installation looks like the proxy and the throttle
+// becomes a way to evade itself.
+//
+// The result is cloned: fiber and fasthttp hand out strings that alias the
+// connection's buffer, and an address stored in a row or an event must own its
+// bytes.
+func (s *Server) clientIP(c fiber.Ctx) string {
+	if s.cfg.TrustProxy {
+		if forwarded := c.Get("X-Forwarded-For"); forwarded != "" {
+			if first := strings.TrimSpace(strings.Split(forwarded, ",")[0]); first != "" {
+				return strings.Clone(first)
+			}
+		}
+	}
+	return strings.Clone(c.IP())
+}

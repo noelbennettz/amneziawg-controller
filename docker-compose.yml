@@ -1,0 +1,36 @@
+# The default deployment: the controller on the loopback interface, with a
+# reverse proxy in front of it on the same host.
+#
+#   docker compose up -d
+#   docker compose logs app | grep -A6 'generated one'
+#
+# The log line is the operator password on the first start; it is printed once.
+#
+# Why CONTROLLER_INSECURE_HTTP: the process is not terminating TLS here, and
+# without either a certificate or this switch it refuses to start. It only
+# decides whether the session cookie is marked Secure, and the published port is
+# bound to 127.0.0.1, so the beats reach it through the proxy. Set it to false
+# and give the process CONTROLLER_TLS_CERT/CONTROLLER_TLS_KEY instead if nothing
+# sits in front (docker-compose.example.yml shows both).
+services:
+  app:
+    # Pin a dated build and nothing moves until you edit this line:
+    # image: ghcr.io/noelbennettz/amneziawg-controller:2026.12.09
+    image: ghcr.io/noelbennettz/amneziawg-controller:latest
+    container_name: awg-controller
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8443:8443/tcp"
+    environment:
+      CONTROLLER_PORT: "8443"
+      # Leave it out and the first start generates one and prints it once.
+      # CONTROLLER_PASSWORD: "at-least-twelve-characters"
+      CONTROLLER_INSECURE_HTTP: "true"
+    volumes:
+      # state.json (every installation, hashed credential and command) and
+      # secret.key. This volume is a credential store: back it up accordingly,
+      # and see SECURITY.md before restoring an older copy.
+      - data:/var/lib/awg-controller
+
+volumes:
+  data:

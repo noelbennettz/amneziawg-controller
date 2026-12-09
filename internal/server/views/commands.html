@@ -1,0 +1,62 @@
+{{define "commands"}}
+<section>
+  <h2>Commands</h2>
+  <p class="muted">A command is an ordinary request against the installation's own API. Pending is not done: the row changes when the result arrives on the next beat.</p>
+  {{if .CanCommand}}
+  <details>
+    <summary>Queue a request</summary>
+    <form method="post" action="/installations/{{.Row.ID}}/command" class="row">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label>Method
+        <select name="method">
+          <option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option>
+        </select>
+      </label>
+      <label>Path <input type="text" name="path" placeholder="/api/servers" required></label>
+      <label>JSON body <input type="text" name="body" placeholder="{}"></label>
+      <label>Label <input type="text" name="label" placeholder="download name"></label>
+      <button type="submit">Queue</button>
+    </form>
+  </details>
+  {{end}}
+  {{if not .Commands}}
+  <p class="empty">Nothing has been queued for this installation.</p>
+  {{else}}
+  <table>
+    <thead><tr><th>Queued</th><th>Request</th><th>State</th><th>Attempts</th><th>Result</th></tr></thead>
+    <tbody>
+      {{range .Commands}}
+      <tr>
+        <td class="mono" title="{{when .When}}">{{since .When}} ago</td>
+        <td class="mono">{{.Method}} {{.Path}}{{if .Label}} <span class="muted">({{.Label}})</span>{{end}}</td>
+        <td><span class="tag {{.State}}">{{.State}}</span></td>
+        <td>{{.Attempts}}</td>
+        <td>
+          {{if .Error}}<span class="mono warn">{{.Error}}</span>{{else if .Status}}status {{.Status}}{{end}}
+          {{if .HasBody}}<a href="/commands/{{.ID}}/body">download</a>{{if .Truncated}} <span class="tag warn">truncated</span>{{end}}{{end}}
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  {{end}}
+</section>
+
+<section>
+  <h2>This installation's row</h2>
+  <form method="post" action="/installations/{{.Row.ID}}/rename" class="row">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label>Name <input type="text" name="name" value="{{.Row.Name}}" required></label>
+    <button type="submit">Rename</button>
+  </form>
+  <form method="post" action="/installations/{{.Row.ID}}/rotate" class="row">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <button type="submit">Issue a rotation key</button>
+  </form>
+  <form method="post" action="/installations/{{.Row.ID}}/delete" class="row">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <button type="submit" class="danger">Revoke this installation</button>
+  </form>
+  <p class="muted small">Revoking drops the row: the installation's next beat is refused and it has no join key to fall back on. Rotation issues a single-use key for its <code>WEB_UI_CONTROLLER_TOKEN</code>; the credential is replaced the moment that key is used.</p>
+</section>
+{{end}}

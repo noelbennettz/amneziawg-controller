@@ -1,0 +1,74 @@
+{{define "keys"}}
+<section>
+  <h1>Join keys</h1>
+  <p class="muted">
+    A join key turns one installation into an enrolled one. It is single use by
+    default and expires: a key that has enrolled its box is dead, so leaving it
+    in a compose file costs nothing. Issue a batch, copy the table, put one key
+    per box in <code>WEB_UI_CONTROLLER_TOKEN</code>, and <code>up -d</code>.
+  </p>
+
+  {{if .Issued}}
+  <div class="card issued">
+    <h2>These keys exist once</h2>
+    <p class="muted">Copy them now. This page is the only time the plaintext is shown; the panel stores a hash and eight characters for recognition, so a lost key is replaced rather than recovered.</p>
+    <table>
+      <thead><tr><th>Name</th><th>Key</th><th>Expires</th><th>Uses</th></tr></thead>
+      <tbody>
+        {{range .Issued}}
+        <tr>
+          <td>{{.Name}}</td>
+          <td class="mono selectable">{{.Token}}</td>
+          <td>{{when .ExpiresAt}}</td>
+          <td>{{.MaxUses}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{end}}
+
+  <div class="card">
+    <h2>Issue</h2>
+    <form method="post" action="/keys/new" class="row">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label>How many <input type="number" name="count" value="1" min="1" max="100"></label>
+      <label>Label <input type="text" name="label" placeholder="edge" required></label>
+      <label>Uses each <input type="number" name="uses" value="{{.DefUses}}" min="1" max="20"></label>
+      <label>Valid for hours <input type="number" name="hours" value="{{.DefHours}}" min="1" max="720"></label>
+      <button type="submit">Issue</button>
+    </form>
+    <p class="muted small">The label becomes the installation's name; a batch is numbered <code>label-1</code>, <code>label-2</code>. Uses are counted per newly bound box, so a box that restores its volume can enrol again with the same key.</p>
+  </div>
+
+  <h2>Issued keys</h2>
+  {{if not .Keys}}
+  <p class="empty">No key has been issued yet.</p>
+  {{else}}
+  <table>
+    <thead><tr><th>Name</th><th>Recognise by</th><th>Issued</th><th>Expires</th><th>Uses</th><th>Boxes</th><th></th></tr></thead>
+    <tbody>
+      {{range .Keys}}
+      <tr>
+        <td>{{.Name}}</td>
+        <td class="mono">{{.Prefix}}…</td>
+        <td>{{when .Created}}</td>
+        <td>{{when .Expires}}{{if .Expired}} <span class="tag expired">expired</span>{{end}}</td>
+        <td>{{.Uses}}/{{.MaxUses}}</td>
+        <td>{{.Bound}}</td>
+        <td>
+          {{if .Revoked}}<span class="tag failed">revoked</span>
+          {{else}}
+          <form method="post" action="/keys/{{.ID}}/revoke">
+            <input type="hidden" name="csrf" value="{{$.CSRF}}">
+            <button type="submit" class="tiny">Revoke</button>
+          </form>
+          {{end}}
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  {{end}}
+</section>
+{{end}}

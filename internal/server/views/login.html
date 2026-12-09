@@ -1,0 +1,23 @@
+{{define "login"}}
+<section class="narrow">
+  <h1>Sign in</h1>
+  <p class="muted">One operator team, one password. What this account can do to every installation it manages is in SECURITY.md.</p>
+  <form method="post" action="/login">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label>User name
+      <input type="text" name="user" autocomplete="username" autofocus required>
+    </label>
+    <label>Password
+      <input type="password" name="password" autocomplete="current-password" required>
+    </label>
+    <button type="submit">Sign in</button>
+  </form>
+</section>
+{{end}}
+
+{{define "error"}}
+<section class="narrow">
+  <h1>{{.Error}}</h1>
+  <p class="muted">Nothing was changed. <a href="/">Back to the fleet</a>.</p>
+</section>
+{{end}}
