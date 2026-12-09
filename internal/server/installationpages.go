@@ -23,6 +23,7 @@ func (s *Server) installationPage(c fiber.Ctx) error {
 	data.Nav = "fleet"
 	ctx := cardCtx{RowID: row.ID, CSRF: data.CSRF, Back: "/installations/" + row.ID}
 	projected := s.rowOf(row)
+	data.BarNote, data.BarNoteTag = projected.Status, projected.Status
 	data.Row = &projected
 	data.Instance = s.instanceOf(row)
 	data.Servers = s.serverViews(row, ctx)
@@ -52,6 +53,7 @@ func (s *Server) serverPage(c fiber.Ctx) error {
 	data.Content = "server"
 	data.Nav = "fleet"
 	projected := s.rowOf(row)
+	data.BarNote, data.BarNoteTag = projected.Status, projected.Status
 	data.Row = &projected
 	data.Server = detail
 	data.ServerReads = ctx.wrap(reads)

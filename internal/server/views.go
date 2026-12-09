@@ -38,8 +38,11 @@ type view struct {
 	// Reads are the installation-level answers on the installation page.
 	Reads    []readCard
 	Commands []commandView
-	// Nav says which rail entry is the current page.
+	// Nav says which section the bar highlights, and BarNote is the pill the bar
+	// carries - the same shape the installation's own bar puts there.
 	Nav        string
+	BarNote    string
+	BarNoteTag string
 	CanCommand bool
 	CanServers bool
 	CanClients bool

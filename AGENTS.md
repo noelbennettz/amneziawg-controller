@@ -41,13 +41,15 @@ in the installation's own palette. `script-src` is `'none'`; the tabs are radios
 with `:checked`, the fields float their label with `:placeholder-shown`, and a
 dialog is a `<details>` element.
 
-Colour, radius and type come from `amneziawg-ui`'s
-`web-ui/internal/ui/style/style.go` and are not re-derived: one palette, dark,
-whatever the browser reports, with `--primary #a8c7fa` as the only accent, four
-tonal steps for page/card/input/floating, the 8/16/24/28 shape scale, and the
-36/24/22/20/15/13/12 type scale at regular weight. Two products that an operator
-reads side by side must not have two blues. A value that needs to change is
-changed there first, then copied here.
+Colour, radius, type and the shape of the bar come from `amneziawg-ui`'s
+`web-ui/internal/ui/style/style.go` and `widgets/` and are not re-derived: one
+palette, dark, whatever the browser reports, with `--primary #a8c7fa` as the only
+accent, four tonal steps for page/card/input/floating, the 8/16/24/28 shape
+scale, the 36/24/22/20/15/13/12 type scale at regular weight, and one app bar
+holding a 22-point title, a status pill and the actions at its right - sections
+live in that bar as pills, not in a rail of glyphs. Two products an operator
+reads side by side must not have two blues, or two navigation idioms. A value
+that needs to change is changed there first, then copied here.
 
 The password rule is not a starting point to tune later: 19 MiB / t=2 / p=1 is
 what the ecosystem settled on, and a fleet panel that hashes cheaply is a fleet

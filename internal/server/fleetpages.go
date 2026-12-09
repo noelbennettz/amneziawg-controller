@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/base64"
+	"fmt"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -19,8 +20,24 @@ func (s *Server) fleetPage(c fiber.Ctx) error {
 	data.Title = "Fleet"
 	data.Content = "fleet"
 	data.Nav = "fleet"
+	live := 0
+	worst := "live"
 	for _, row := range s.store.Installations() {
-		data.Rows = append(data.Rows, s.rowOf(row))
+		projected := s.rowOf(row)
+		if projected.Status == "live" {
+			live++
+		} else {
+			worst = projected.Status
+		}
+		data.Rows = append(data.Rows, projected)
+	}
+	switch {
+	case len(data.Rows) == 0:
+		data.BarNote, data.BarNoteTag = "nothing enrolled", "neutral"
+	case worst != "live":
+		data.BarNote, data.BarNoteTag = fmt.Sprintf("%d of %d live", live, len(data.Rows)), worst
+	default:
+		data.BarNote, data.BarNoteTag = fmt.Sprintf("%d live", live), "live"
 	}
 	return c.Type("html").SendString(s.render(data))
 }

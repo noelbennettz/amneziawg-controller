@@ -103,7 +103,7 @@ body {
 * { scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent; }
 
 h1, h2, h3, h4 { margin: 0; font-weight: 400; }
-h1 { font: var(--headline); }
+h1 { font: var(--title); }
 h2 { font: var(--title); }
 h3 { font: var(--heading); }
 p { margin: 0; }
@@ -117,8 +117,10 @@ code, .mono { font-family: var(--mono); font-size: 13px; }
 .warn-text { color: var(--error); }
 
 /* ── Shell ────────────────────────────────────────────────────────────────
- * The bar and the rail are one tonal step off the page and nothing else: no
- * shadow, no hairline. */
+ * One bar on Surface with the title at 22, and the sections as pills at its
+ * right - the installation's app bar, which carries a title, a status pill and
+ * its actions and nothing else. No rail: that page has no destinations to
+ * draw, and this one keeps them where its bar already puts everything. */
 
 .shell { min-height: 100vh; display: flex; flex-direction: column; }
 
@@ -127,68 +129,44 @@ code, .mono { font-family: var(--mono); font-size: 13px; }
   top: 0;
   z-index: 10;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2) var(--space-3);
   min-height: 64px;
-  padding: 0 var(--space-5);
+  padding: var(--space-2) var(--space-5);
   background: var(--surface);
 }
 
 .app-bar .brand {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
   font: var(--title);
   color: var(--text);
+  margin-right: var(--space-4);
 }
 .app-bar .brand:hover { text-decoration: none; }
 .app-bar .spacer { margin-left: auto; }
 .app-bar .who { font: var(--label); color: var(--muted); }
 
-.mark {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-xs);
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-  display: grid;
-  place-items: center;
+.bar-nav { display: flex; gap: var(--space-1); }
+.bar-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border-radius: 16px;
   font: var(--label);
-}
-
-.body-row { display: flex; flex: 1; align-items: stretch; }
-
-.nav-rail {
-  width: var(--rail);
-  flex: 0 0 var(--rail);
-  padding: var(--space-4) 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.nav-rail a {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--space-1);
-  margin: 0 var(--space-3);
-  border-radius: var(--radius-md);
   color: var(--muted);
-  font: var(--caption);
   text-decoration: none;
   transition: background-color .12s, color .12s;
 }
-.nav-rail a:hover { background: var(--hover); text-decoration: none; }
-.nav-rail a[aria-current="page"] { background: var(--surface-alt); color: var(--text); }
-.nav-rail .glyph { font-size: 20px; line-height: 1; }
+.bar-nav a:hover { background: var(--hover); color: var(--text); text-decoration: none; }
+.bar-nav a[aria-current="page"] { background: var(--surface-alt); color: var(--text); }
 
 main { flex: 1; min-width: 0; padding: var(--space-5); }
 .wrap { max-width: var(--content); margin: 0 auto; display: grid; gap: var(--space-5); }
 
 .page-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); }
 .page-head .grow { flex: 1 1 320px; min-width: 0; }
-.page-head .sub { color: var(--muted); font: var(--body); margin-top: var(--space-1); }
+.page-head .sub { color: var(--muted); font: var(--label); margin-top: var(--space-1); }
 .crumbs { font: var(--label); color: var(--muted); display: flex; gap: var(--space-2); flex-wrap: wrap; }
 
 footer {
@@ -200,13 +178,13 @@ footer {
   justify-content: center;
 }
 
-@media (max-width: 900px) {
-  .nav-rail {
-    width: 100%; flex: 0 0 auto; flex-direction: row; overflow-x: auto;
-    padding: var(--space-2); gap: var(--space-1);
-  }
-  .nav-rail a { margin: 0; min-width: 72px; }
-  .body-row { flex-direction: column; }
+/* The sign-in card: wide enough for a password and no wider. */
+.login-card { max-width: 340px; margin: 48px auto; }
+.login-card h1 { font: var(--title); }
+
+@media (max-width: 720px) {
+  .app-bar { padding: var(--space-2) var(--space-4); }
+  .app-bar .brand { margin-right: 0; }
   main { padding: var(--space-4); }
 }
 
@@ -288,7 +266,7 @@ button.linklike { background: none; border: 0; color: var(--primary); padding: 0
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 32px;
+  min-height: 28px;
   padding: 0 var(--space-3);
   border-radius: var(--radius-xs);
   background: var(--surface-alt);
@@ -423,8 +401,9 @@ details > summary {
 details > summary::-webkit-details-marker { display: none; }
 details > summary::before { content: "▸"; font-size: 11px; }
 details[open] > summary::before { content: "▾"; }
-details[open] > summary { border-radius: var(--radius-lg) var(--radius-lg) 0 0; background: var(--surface-alt); }
-details > .details-body { padding: var(--space-5); display: grid; gap: var(--space-4); background: var(--surface); border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+details[open] { background: var(--surface-alt); }
+details[open] > summary { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+details > .details-body { padding: var(--space-5); display: grid; gap: var(--space-4); border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
 
 /* ── A body: a .conf, a link, a JSON answer ─────────────────────────────── */
 
