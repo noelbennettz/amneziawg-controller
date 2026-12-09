@@ -399,6 +399,6 @@ method, a path and the word `acked`.
 
 A page with a pending command carries a `meta http-equiv=refresh` built in Go
 (`refreshFor`): it reloads every four seconds and comes back to the same page,
-so pressing **Get .conf** ends with the file one press away instead of with an
+so pressing **Config** ends with the file one press away instead of with an
 operator guessing when to reload. The tag is emitted only while something is
 pending, which is what keeps it from fighting somebody who is typing.

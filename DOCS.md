@@ -41,8 +41,9 @@ and restoring an older copy revokes every installation enrolled since.
 
 ## How an installation enrols
 
-1. **Join keys → Issue.** One action, any number of keys. The table that answers
-   is the only time the plaintext keys exist: the panel stores hashes. Copy it.
+1. **Join keys → Issue a batch.** One action, any number of keys. The table that
+   answers is the only time the plaintext keys exist: the panel stores hashes.
+   Copy it.
 2. **On each installation**, four lines in its environment, then restart:
 
    ```yaml
@@ -93,7 +94,7 @@ beat carried and its servers — open one for its clients), **Activity**
 | Page | What is there |
 |---|---|
 | `/` | status, port, subnet, public address, the endpoint clients dial, how many clients — from the last beat, with start and stop |
-| `/clients` | every client with its address, allowed IPs, counter, quota and expiry; **Get .conf**, which becomes **Download .conf** when the box answers; suspend and activate; behind *More*: both configs, the `vpn://` link, the editor, the counter reset and delete |
+| `/clients` | every client with its address, allowed IPs, counter, quota and expiry; **Config**, which becomes **Download** when the box answers; suspend and activate; behind *More*: both configs, the `vpn://` link, the editor, the counter reset and delete |
 | `/settings` | endpoint (with a *clear* switch), MTU, DNS list, the DNS-via-server switch, auto-start |
 | `/advanced` | the two readers about this server |
 | `/danger` | delete the server, behind typing its name |
@@ -130,7 +131,7 @@ answers 403 unless the box's own pull switch is on, so asking for it would have
 been a button that always fails.
 
 While work is in flight the page reloads itself every four seconds and comes back
-to the same page, so **Get .conf** is one press: the client row returns with a
+to the same page, so **Config** is one press: the client row returns with a
 **Download** button on it. That is a `meta http-equiv=refresh` the server emits
 only while a command is pending - still no script.
 
@@ -185,7 +186,7 @@ rather than failing a minute later.
 | Client row · More | Save the changes | `PUT …/clients/{cid}` |
 | Client row · More | Delete | `DELETE …/clients/{cid}` |
 | Any read card | Read / Read again | one `GET`, by name |
-| Installation · Advanced | Send a request by hand | any allow-listed route |
+| Installation · Advanced | Queue it (a request by hand) | any allow-listed route |
 
 The hand-written form takes any method and path the allow list carries, which is
 how an operator reaches the routes no button happens to cover
