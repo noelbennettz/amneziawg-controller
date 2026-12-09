@@ -28,8 +28,10 @@ type view struct {
 
 	Rows []rowView
 
-	Row     *rowView
-	Servers []serverView
+	Row *rowView
+	// Instance is the document the last beat carried.
+	Instance instanceView
+	Servers  []serverView
 	// Server is the page of one server, and ServerReads the answers it shows.
 	Server      *serverDetailView
 	ServerReads []readCard
@@ -73,6 +75,27 @@ type rowView struct {
 	Conflict   string
 	Scopes     string
 	Interval   string
+}
+
+// instanceView is the instance document as a beat carried it. The panel does not
+// ask for it: a beat *is* that document, and the installation answers 403 to
+// GET /api/instance unless its own pull switch is on. What the operator needs to
+// know about the box is here, from what it last said.
+type instanceView struct {
+	InstanceID    string
+	APIVersion    int
+	Version       string
+	Commit        string
+	Mode          string
+	RPC           bool
+	TokenAuth     bool
+	Heartbeat     bool
+	Scopes        string
+	Capabilities  int
+	UptimeSeconds float64
+	Observed      string
+	Requested     int
+	Totals        string
 }
 
 // serverView is one server of the last inventory, as a card on the

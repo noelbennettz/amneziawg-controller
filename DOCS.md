@@ -102,10 +102,15 @@ use count and the boxes it enrolled. A revoked key stays in the list, marked.
 
 The panel cannot call in (D1), so anything not already in the last beat's
 inventory is a *read*: a named GET queued as a command, answered on the next beat,
-shown on the card with its age. The twelve reads are: instance document, servers,
-clients, all clients, traffic, system status and diagnostics; per server: details,
-config, the box's client list; per client: `.conf`, both configs, and the
-`vpn://` link.
+shown on the card with its age. There are eleven: servers, all clients, traffic,
+system status and diagnostics on the installation page; details, config and the
+box's client list per server; the `.conf`, both configs and the `vpn://` link per
+client.
+
+The instance document is *not* one of them, because the beat is that document: the
+installation page renders it from what the box last said. `GET /api/instance`
+answers 403 unless the box's own pull switch is on, so asking for it would have
+been a button that always fails.
 
 The set is closed. A card queues a name, the name maps to one route of the
 installation's allow list, and a path outside that list is refused before it is

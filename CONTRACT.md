@@ -267,6 +267,11 @@ also the exact ceiling of what a panel button can do:
 | diagnostics | GET | `/api/system/status` |
 | diagnostics | GET | `/api/system/diagnostics` |
 
+`GET /api/instance` is on the list but answers 403 unless the installation's own
+pull switch is on, so a push-mode box refuses it. The panel therefore never asks
+for it: a beat already carries that document, and the installation page renders it
+from the beat.
+
 **Outside every scope, by the installation's decision:** `GET/PUT /api/settings`,
 `POST /api/settings/webhook/test`, `GET /api/system/audit-log`,
 `POST /api/system/refresh-ip`, `GET /api/system/iptables-test`, `GET /api/version`,

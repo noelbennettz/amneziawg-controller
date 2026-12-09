@@ -176,11 +176,32 @@ func (s *Server) clientViewOf(row store.Installation, sid string, client contrac
 	return cv
 }
 
+// instanceOf projects the document the last beat carried.
+func (s *Server) instanceOf(row store.Installation) instanceView {
+	totals := fmt.Sprintf("%d of %d servers active, %d clients", row.ActiveServers, row.TotalServers, row.TotalClients)
+	return instanceView{
+		InstanceID:    row.InstanceID,
+		APIVersion:    row.APIVersion,
+		Version:       row.Version,
+		Commit:        shortCommit(row.Commit),
+		Mode:          row.Mode,
+		RPC:           row.RPC,
+		TokenAuth:     row.TokenAuth,
+		Heartbeat:     row.Heartbeat,
+		Scopes:        joinStrings(row.Scopes),
+		Capabilities:  len(row.Capabilities),
+		UptimeSeconds: row.Uptime,
+		Observed:      fmt.Sprintf("%.0fs", store.EffectiveInterval(row)),
+		Requested:     row.RequestedRetry,
+		Totals:        totals,
+	}
+}
+
 // installationReads is the cards on the installation page.
 func (s *Server) installationReads(row store.Installation) []readResult {
 	now := float64(time.Now().Unix())
 	out := make([]readResult, 0, len(readViews))
-	for _, name := range []string{"instance", "servers", "all-clients", "traffic", "system-status", "diagnostics"} {
+	for _, name := range []string{"servers", "all-clients", "traffic", "system-status", "diagnostics"} {
 		if view, ok := readViewByName(name); ok {
 			out = append(out, s.readResultOf(row, view, "", "", now))
 		}

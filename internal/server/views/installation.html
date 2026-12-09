@@ -35,6 +35,22 @@
 </div>
 {{end}}
 
+<h2>The document this beat carried</h2>
+<div class="card filled">
+  <dl class="facts">
+    <dt>Instance</dt><dd class="mono">{{.Instance.InstanceID}}</dd>
+    <dt>Build</dt><dd class="mono">{{.Instance.Version}} {{.Instance.Commit}} · api_version {{.Instance.APIVersion}}</dd>
+    <dt>Mode</dt><dd>{{.Instance.Mode}}{{if .Instance.RPC}} · executes commands{{else}} · read only{{end}}{{if .Instance.TokenAuth}} · accepts a token{{end}}</dd>
+    <dt>Scopes</dt><dd>{{if .Instance.Scopes}}{{.Instance.Scopes}}{{else}}none{{end}}</dd>
+    <dt>Capabilities</dt><dd>{{.Instance.Capabilities}} reported</dd>
+    <dt>Holds</dt><dd>{{.Instance.Totals}}</dd>
+    <dt>Uptime</dt><dd>{{since .Instance.UptimeSeconds}} at the last beat</dd>
+    <dt>Beats</dt><dd>every {{.Instance.Observed}}{{if .Instance.Requested}}, asked for {{.Instance.Requested}}s{{end}}</dd>
+  </dl>
+  <p class="muted small">The panel does not ask a box for this document: a beat <em>is</em> the document, and
+  <code>GET /api/instance</code> answers 403 unless the installation's own pull switch is on.</p>
+</div>
+
 <h2>Servers</h2>
 {{if not .Servers}}
 <div class="empty">

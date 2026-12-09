@@ -24,6 +24,7 @@ func (s *Server) installationPage(c fiber.Ctx) error {
 	ctx := cardCtx{RowID: row.ID, CSRF: data.CSRF, Back: "/installations/" + row.ID}
 	projected := s.rowOf(row)
 	data.Row = &projected
+	data.Instance = s.instanceOf(row)
 	data.Servers = s.serverViews(row, ctx)
 	data.Reads = ctx.wrap(s.installationReads(row))
 	data.Commands = s.commandViews(row.ID)

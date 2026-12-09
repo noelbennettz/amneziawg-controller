@@ -21,6 +21,10 @@ import (
 //
 // The set is closed on purpose. The allow list is what a credential may reach;
 // a page that could name any path would be a second, quieter gate.
+//
+// GET /api/instance is deliberately not here: the installation answers 403 unless
+// its own pull switch is on, and a beat already *is* that document. The panel
+// renders what it was told instead of asking for a copy it has.
 type readView struct {
 	Name  string // the name a form sends, and the half of the label
 	Op    string // the entry in contract.Ops it reads
@@ -31,7 +35,6 @@ type readView struct {
 }
 
 var readViews = []readView{
-	{"instance", "instance.info", "Instance document", "instance"},
 	{"servers", "server.list", "Servers, as the box reports them", "servers"},
 	{"server-info", "server.info", "Server details", "servers"},
 	{"server-config", "server.config", "Server config", "servers"},
