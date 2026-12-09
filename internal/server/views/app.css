@@ -308,6 +308,7 @@ tbody tr { border-top: 1px solid var(--line); }
 tbody tr:hover { background: var(--hover); }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 td.actions { text-align: right; white-space: nowrap; width: 1%; }
+td.actions .btn-row { flex-wrap: nowrap; justify-content: flex-end; }
 td.actions .btn, td.actions button { height: 26px; padding: 0 var(--space-2); font-size: var(--fs-caption); }
 .table-empty td { color: var(--muted); text-align: center; padding: 32px var(--space-4); }
 .detail-row > td { padding: 0; background: var(--canvas); }
@@ -374,7 +375,8 @@ form { margin: 0; }
 
 /* ── Facts: label above value, in columns. No lines, no boxes. ─────────── */
 
-.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-4); margin: 0; }
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4) var(--space-5); margin: 0; }
+@media (max-width: 640px) { .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .facts > div { min-width: 0; }
 .facts dt { font-size: var(--fs-caption); color: var(--faint); margin-bottom: 2px; }
 .facts dd { margin: 0; font-size: var(--fs-label); color: var(--fg); overflow-wrap: anywhere; }
@@ -502,3 +504,36 @@ pre.body {
 
 td .names { display: flex; flex-direction: column; gap: 1px; }
 td .names .sub { color: var(--faint); font-size: var(--fs-caption); }
+
+/* ── A disclosure that is a button, for "Add a client" and "Issue a batch" ── */
+
+details.popover > summary { padding: 0; width: fit-content; list-style: none; }
+details.popover > summary::-webkit-details-marker { display: none; }
+details.popover > summary::before { content: none; }
+details.popover > summary:hover { color: inherit; }
+details.popover > .body { padding: var(--space-3) 0 0; }
+
+/* ── The answer behind a read: closed until somebody wants it ───────────── */
+
+.read h3 { font-size: var(--fs-label); font-weight: 500; }
+.read details > summary { font-size: var(--fs-caption); color: var(--faint); }
+.read pre.body { max-height: 260px; margin-top: var(--space-2); }
+
+/* ── The few utilities the templates need ────────────────────────────────
+ * They exist because style="..." is inert here: the page ships
+ * style-src 'self', which the browser applies to style attributes too. Every
+ * spacing decision lives in this file for that reason. */
+
+.mt-1 { margin-top: var(--space-1); }
+.mt-2 { margin-top: var(--space-2); }
+.mt-3 { margin-top: var(--space-3); }
+.mt-4 { margin-top: var(--space-4); }
+.mt-5 { margin-top: var(--space-5); }
+.mb-3 { margin-bottom: var(--space-3); }
+.mb-4 { margin-bottom: var(--space-4); }
+.row.end-align { align-items: flex-end; }
+.form-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.form-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.field.narrow { max-width: 260px; }
+.popover-card { width: 400px; max-width: calc(100vw - 64px); }
+.read details { margin-top: var(--space-1); }

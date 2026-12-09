@@ -19,7 +19,8 @@ func templateFuncs() template.FuncMap {
 			}
 			return time.Unix(int64(epoch), 0).UTC().Format("2006-01-02 15:04 UTC")
 		},
-		"ago": since,
+		"ago":  since,
+		"span": since, // formats a duration that is already in seconds
 		"since": func(epoch float64) string {
 			if epoch == 0 {
 				return "never"
@@ -184,20 +185,20 @@ func (s *Server) clientViewOf(row store.Installation, sid string, client contrac
 func (s *Server) instanceOf(row store.Installation) instanceView {
 	totals := fmt.Sprintf("%d of %d servers active, %d clients", row.ActiveServers, row.TotalServers, row.TotalClients)
 	return instanceView{
-		InstanceID:    row.InstanceID,
-		APIVersion:    row.APIVersion,
-		Version:       row.Version,
-		Commit:        shortCommit(row.Commit),
-		Mode:          row.Mode,
-		RPC:           row.RPC,
-		TokenAuth:     row.TokenAuth,
-		Heartbeat:     row.Heartbeat,
-		Scopes:        joinStrings(row.Scopes),
-		Capabilities:  len(row.Capabilities),
-		UptimeSeconds: row.Uptime,
-		Observed:      fmt.Sprintf("%.0fs", store.EffectiveInterval(row)),
-		Requested:     row.RequestedRetry,
-		Totals:        totals,
+		InstanceID:   row.InstanceID,
+		APIVersion:   row.APIVersion,
+		Version:      row.Version,
+		Commit:       shortCommit(row.Commit),
+		Mode:         row.Mode,
+		RPC:          row.RPC,
+		TokenAuth:    row.TokenAuth,
+		Heartbeat:    row.Heartbeat,
+		Scopes:       joinStrings(row.Scopes),
+		Capabilities: len(row.Capabilities),
+		UptimeAge:    uptimeAge(row.Uptime, float64(time.Now().Unix())),
+		Observed:     fmt.Sprintf("%.0fs", store.EffectiveInterval(row)),
+		Requested:    row.RequestedRetry,
+		Totals:       totals,
 	}
 }
 
@@ -205,7 +206,7 @@ func (s *Server) instanceOf(row store.Installation) instanceView {
 func (s *Server) installationReads(row store.Installation) []readResult {
 	now := float64(time.Now().Unix())
 	out := make([]readResult, 0, len(readViews))
-	for _, name := range []string{"servers", "all-clients", "traffic", "system-status", "diagnostics"} {
+	for _, name := range []string{"traffic", "system-status", "diagnostics"} {
 		if view, ok := readViewByName(name); ok {
 			out = append(out, s.readResultOf(row, view, "", "", now))
 		}
@@ -243,7 +244,7 @@ func (s *Server) serverDetail(row store.Installation, sid string, ctx cardCtx) (
 		}
 	}
 	reads := make([]readResult, 0, 3)
-	for _, name := range []string{"server-info", "server-config", "server-clients"} {
+	for _, name := range []string{"server-config", "server-clients"} {
 		if view, ok := readViewByName(name); ok {
 			reads = append(reads, s.readResultOf(row, view, sid, "", now))
 		}
@@ -275,4 +276,17 @@ func (s *Server) commandViews(rowID string) []commandView {
 		out = append(out, cv)
 	}
 	return out
+}
+
+// uptimeAge reads the installation's uptime field as an age. A box reports
+// seconds since it started; a build that reports the epoch in the same field is
+// not worth a support ticket, so both forms land as "how long ago".
+func uptimeAge(value, now float64) float64 {
+	if value <= 0 {
+		return 0
+	}
+	if value > 1e9 { // an epoch timestamp rather than a duration
+		return now - value
+	}
+	return value
 }

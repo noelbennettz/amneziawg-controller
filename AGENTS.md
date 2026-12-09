@@ -61,6 +61,18 @@ The rules that keep it from turning back into a pile:
 - a dialog is a `<details>`, a page with work in flight reloads with a
   `meta refresh` that carries `?at=<section>`, and a field is a native control
 
+**Looking at the UI.** Never judge it from the HTML. This machine has Chrome
+(`/usr/bin/google-chrome`) and node (`tools/node/bin`); `puppeteer-core` drives it
+against the running container, logs in, and saves full-page screenshots that are
+then read as images. Two things that only a screenshot shows:
+
+- the CSP is `style-src 'self'`, so a `style=` attribute in a template is **dead
+  code** - the browser drops it silently. Styling lives in `app.css`, spacing
+  included (`mt-2`, `mb-3`, `form-grid three`).
+- "a section that renders" and "a section that reads" are different results; the
+  first has been true of pages that were unusable.
+
+
 The password rule is not a starting point to tune later: 19 MiB / t=2 / p=1 is
 what the ecosystem settled on, and a fleet panel that hashes cheaply is a fleet
 panel that has been attacked.

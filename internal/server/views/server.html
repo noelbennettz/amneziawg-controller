@@ -27,7 +27,7 @@
 </nav>
 
 {{if not .Server.Known}}
-<div class="callout warn" style="margin-bottom:16px"><span class="grow">The last beat did not carry this server: it was deleted, or the
+<div class="callout warn mb-4"><span class="grow">The last beat did not carry this server: it was deleted, or the
 beat is older than the change.</span></div>
 {{end}}
 
@@ -51,10 +51,10 @@ beat is older than the change.</span></div>
     <span class="sub">{{len .Server.Clients}} on this server</span>
     {{if .CanClients}}
     <div class="actions">
-      <details>
-        <summary>Add a client</summary>
+      <details class="popover">
+        <summary><span class="btn primary">Add a client</span></summary>
         <div class="body">
-          <form method="post" action="/installations/{{.Row.ID}}/servers/{{.Server.ID}}/clients" class="card" style="width:420px;max-width:calc(100vw - 64px)">
+          <form method="post" action="/installations/{{.Row.ID}}/servers/{{.Server.ID}}/clients" class="card popover-card">
             <input type="hidden" name="csrf" value="{{.CSRF}}">
             <div class="form-grid">
               <label class="field"><span class="label">Name</span><input type="text" name="name" required></label>
@@ -75,7 +75,7 @@ beat is older than the change.</span></div>
   </div>
 
   {{if not .CanClients}}
-  <div class="callout warn" style="margin-bottom:12px"><span class="grow">This credential does not reach clients: the
+  <div class="callout warn mb-3"><span class="grow">This credential does not reach clients: the
   page reads, it does not change.</span></div>
   {{end}}
 
@@ -97,12 +97,12 @@ beat is older than the change.</span></div>
             <td class="num">{{bytes $client.TrafficUsed}}{{if $client.TrafficLimit}} / {{bytes $client.TrafficLimit}}{{end}}</td>
             <td>{{if $client.Suspended}}<span class="chip suspended">suspended</span>{{else}}<span class="chip {{$client.Status}}">{{$client.Status}}</span>{{end}}</td>
             <td class="small muted">{{if $client.SuspendAt}}{{when $client.SuspendAt}}{{else}}never{{end}}</td>
-            <td class="actions">
+            <td class="actions"><div class="btn-row end">
               {{with $client.Config}}
                 {{if .Fresh}}
                 <a class="btn sm primary" href="/commands/{{.CommandID}}/body">Download</a>
                 {{else}}
-                <form method="post" action="/installations/{{$inst.Row.ID}}/fetch" style="display:inline">
+                <form method="post" action="/installations/{{$inst.Row.ID}}/fetch">
                   <input type="hidden" name="csrf" value="{{$inst.CSRF}}">
                   <input type="hidden" name="view" value="client-config">
                   <input type="hidden" name="sid" value="{{$srv.ID}}">
@@ -114,12 +114,12 @@ beat is older than the change.</span></div>
                 {{end}}
               {{end}}
               {{if $inst.CanClients}}
-              <form method="post" action="/installations/{{$inst.Row.ID}}/servers/{{$srv.ID}}/clients/{{$client.ID}}/{{if $client.Suspended}}activate{{else}}suspend{{end}}" style="display:inline">
+              <form method="post" action="/installations/{{$inst.Row.ID}}/servers/{{$srv.ID}}/clients/{{$client.ID}}/{{if $client.Suspended}}activate{{else}}suspend{{end}}">
                 <input type="hidden" name="csrf" value="{{$inst.CSRF}}">
                 <button type="submit" class="sm ghost">{{if $client.Suspended}}Activate{{else}}Suspend{{end}}</button>
               </form>
               {{end}}
-            </td>
+            </div></td>
           </tr>
           <tr class="detail-row"><td colspan="6">
             <details class="card-details">
@@ -180,7 +180,7 @@ beat is older than the change.</span></div>
   <div class="card">
     <form method="post" action="/installations/{{.Row.ID}}/servers/{{.Server.ID}}/update" class="stack">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
-      <div class="form-grid">
+      <div class="form-grid three">
         <label class="field"><span class="label">Endpoint</span><input type="text" name="endpoint" class="mono" placeholder="blank keeps it"></label>
         <label class="field"><span class="label">MTU</span><input type="number" name="mtu" min="576" max="1500" placeholder="blank keeps it"></label>
         <label class="field"><span class="label">DNS</span><input type="text" name="dns" class="mono" placeholder="1.1.1.1, 9.9.9.9"></label>
@@ -210,7 +210,7 @@ beat is older than the change.</span></div>
   <div class="grid-2">
     {{range .ServerReads}}{{template "readcard" .}}{{end}}
   </div>
-  <p class="faint small" style="margin-top:12px">The raw console and the other readers are on
+  <p class="faint small mt-3">The raw console and the other readers are on
   <a href="/installations/{{.Row.ID}}#advanced">{{.Row.Name}} → Advanced</a>.</p>
 </section>
 
@@ -221,9 +221,9 @@ beat is older than the change.</span></div>
     <h3 class="warn-text">Delete this server</h3>
     <p class="muted small">The box removes the server and its clients. Every config handed out for it stops
     working, and this panel cannot undo it.</p>
-    <form method="post" action="/installations/{{.Row.ID}}/servers/{{.Server.ID}}/delete" class="row" style="align-items:flex-end">
+    <form method="post" action="/installations/{{.Row.ID}}/servers/{{.Server.ID}}/delete" class="row end-align">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
-      <label class="field"><span class="label">Type the server's name</span><input type="text" name="confirm" required autocomplete="off"></label>
+      <label class="field narrow"><span class="label">Type the server's name</span><input type="text" name="confirm" required autocomplete="off"></label>
       <button type="submit" class="danger">Delete {{.Server.Name}}</button>
     </form>
   </div>

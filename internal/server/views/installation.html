@@ -23,11 +23,11 @@
 <section id="summary">
   <div class="section-head"><h2>Summary</h2></div>
   {{if .Row.Conflict}}
-  <div class="callout error" style="margin-bottom:12px"><span class="grow"><strong>Two boxes claim one identity.</strong>
+  <div class="callout error mb-3"><span class="grow"><strong>Two boxes claim one identity.</strong>
   {{.Row.Conflict}}. Delete the wrong row before acting on either.</span></div>
   {{end}}
   {{if not .CanCommand}}
-  <div class="callout warn" style="margin-bottom:12px"><span class="grow">This box takes no work: it reports no command
+  <div class="callout warn mb-3"><span class="grow">This box takes no work: it reports no command
   channel, or speaks an older revision. The page shows what its last beat said.</span></div>
   {{end}}
   <div class="card">
@@ -41,7 +41,7 @@
     <details>
       <summary>Rename this installation</summary>
       <div class="body">
-        <form method="post" action="/installations/{{.Row.ID}}/rename" class="row" style="align-items:flex-end">
+        <form method="post" action="/installations/{{.Row.ID}}/rename" class="row end-align">
           <input type="hidden" name="csrf" value="{{.CSRF}}">
           <label class="field"><span class="label">Name</span><input type="text" name="name" value="{{.Row.Name}}" required></label>
           <button type="submit">Rename</button>
@@ -61,12 +61,11 @@
     <dl class="facts">
       <div><dt>Instance</dt><dd class="mono">{{.Instance.InstanceID}}</dd></div>
       <div><dt>Capabilities</dt><dd>{{.Instance.Capabilities}} reported</dd></div>
-      <div><dt>Uptime</dt><dd>{{since .Instance.UptimeSeconds}}</dd></div>
-      <div><dt>Interval</dt><dd>every {{.Instance.Observed}}{{if .Instance.Requested}}, asked {{.Instance.Requested}}s{{end}}</dd></div>
+      <div><dt>Uptime</dt><dd>{{span .Instance.UptimeAge}}</dd></div>
     </dl>
   </div>
 
-  <div class="section-head" style="margin-top:24px">
+  <div class="section-head mt-5">
     <h2>Servers</h2>
     <span class="sub">open one for its clients</span>
   </div>
@@ -88,15 +87,15 @@
             <td><span class="chip {{$server.Status}}"><span class="dot"></span>{{$server.Status}}</span></td>
             <td class="num">{{len $server.Clients}}</td>
             <td class="mono">{{if $server.Endpoint}}{{$server.Endpoint}}{{else}}{{$server.PublicIP}}{{end}}:{{$server.Port}}</td>
-            <td class="actions">
+            <td class="actions"><div class="btn-row end">
               <a class="btn sm" href="/installations/{{$inst.Row.ID}}/servers/{{$server.ID}}">Open</a>
               {{if $inst.CanServers}}
-              <form method="post" action="/installations/{{$inst.Row.ID}}/servers/{{$server.ID}}/{{if $server.Active}}stop{{else}}start{{end}}" style="display:inline">
+              <form method="post" action="/installations/{{$inst.Row.ID}}/servers/{{$server.ID}}/{{if $server.Active}}stop{{else}}start{{end}}">
                 <input type="hidden" name="csrf" value="{{$inst.CSRF}}">
                 <button type="submit" class="sm">{{if $server.Active}}Stop{{else}}Start{{end}}</button>
               </form>
               {{end}}
-            </td>
+            </div></td>
           </tr>
           {{if $server.Clients}}
           <tr class="detail-row"><td colspan="5">
@@ -131,9 +130,9 @@
   {{end}}
 
   {{if .CanServers}}
-  <div class="grid-2" style="margin-top:16px">
+  <div class="grid-2 mt-4">
     <div class="card">
-      <details open>
+      <details>
         <summary>Create a server</summary>
         <div class="body">
           <form method="post" action="/installations/{{.Row.ID}}/servers" class="stack">
@@ -206,7 +205,7 @@
     {{range .Reads}}{{template "readcard" .}}{{end}}
   </div>
 
-  <div class="card" style="margin-top:16px">
+  <div class="card mt-4">
     {{if .CanCommand}}
     <details>
       <summary>Send a request by hand</summary>
@@ -231,7 +230,7 @@
     <details>
       <summary>Give this box a new credential</summary>
       <div class="body">
-        <p class="muted small" style="margin-bottom:12px">Issues a single-use key. Put it in this box's
+        <p class="muted small mb-3">Issues a single-use key. Put it in this box's
         <code>WEB_UI_CONTROLLER_TOKEN</code> and restart it; the old credential works until the new one is used.</p>
         <form method="post" action="/installations/{{.Row.ID}}/rotate">
           <input type="hidden" name="csrf" value="{{.CSRF}}">

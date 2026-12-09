@@ -1,8 +1,8 @@
 {{define "readcard"}}
-{{/* One named read: ask, or show what came back. The panel cannot call in, so an
-     answer is always one beat old and the card says how old. */}}
-<div class="card" id="read-{{.Name}}">
-  <div class="row" style="margin-bottom:12px">
+{{/* One read: the answer is behind a disclosure, because five screens of JSON is
+     not what an operator came for. */}}
+<div class="card read" id="read-{{.Name}}">
+  <div class="row">
     <h3 class="grow">{{.Label}}</h3>
     {{if .Fresh}}
       {{if .Error}}<span class="chip failed">failed</span>{{else}}<span class="chip acked">{{.Status}}</span>{{end}}
@@ -11,33 +11,33 @@
     {{end}}
   </div>
 
-  {{if .Fresh}}
-    {{if .Error}}<p class="warn-text small">{{.Error}}</p>{{end}}
-    {{if .Binary}}
-      <p class="muted small">The answer is binary; download it.</p>
-    {{else if .HTML}}
-      <pre class="body">{{.HTML}}</pre>
-    {{else}}
-      <p class="muted small">The answer carried no body.</p>
-    {{end}}
-    <div class="row" style="margin-top:12px">
-      <a class="btn sm" href="/commands/{{.CommandID}}/body">Download</a>
+  <div class="btn-row mt-2">
+    <form method="post" action="/installations/{{.RowID}}/fetch">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <input type="hidden" name="view" value="{{.Name}}">
+      {{if .Sid}}<input type="hidden" name="sid" value="{{.Sid}}">{{end}}
+      {{if .Cid}}<input type="hidden" name="cid" value="{{.Cid}}">{{end}}
+      <input type="hidden" name="back" value="{{.Back}}">
+      <input type="hidden" name="at" value="{{.At}}">
+      <button type="submit" class="sm">{{if .Fresh}}Read again{{else}}Read{{end}}</button>
+    </form>
+    {{if .Fresh}}
+      {{if .CommandID}}<a class="btn sm" href="/commands/{{.CommandID}}/body">Download</a>{{end}}
       <span class="faint small">answered {{.Age}} ago</span>
-    </div>
-  {{else if .State}}
-    <p class="muted small">Queued {{.Age}} ago; the box answers on its next beat.</p>
-  {{else}}
-    <p class="muted small">Read from the box's own API. The answer arrives on its next beat.</p>
-  {{end}}
+    {{else if .State}}
+      <span class="faint small">queued {{.Age}} ago</span>
+    {{end}}
+  </div>
 
-  <form method="post" action="/installations/{{.RowID}}/fetch" class="btn-row" style="margin-top:12px">
-    <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <input type="hidden" name="view" value="{{.Name}}">
-    {{if .Sid}}<input type="hidden" name="sid" value="{{.Sid}}">{{end}}
-    {{if .Cid}}<input type="hidden" name="cid" value="{{.Cid}}">{{end}}
-    <input type="hidden" name="back" value="{{.Back}}">
-    <input type="hidden" name="at" value="{{.At}}">
-    <button type="submit" class="sm">{{if .Fresh}}Read again{{else}}Read it{{end}}</button>
-  </form>
+  {{if .Fresh}}
+    {{if .Error}}<p class="warn-text small mt-2">{{.Error}}</p>{{end}}
+    {{if .Binary}}
+      <p class="muted small mt-2">The answer is binary; download it.</p>
+    {{else if .HTML}}
+      <details class="mt-1"><summary>Show the answer</summary>
+        <div class="body"><pre class="body">{{.HTML}}</pre></div>
+      </details>
+    {{end}}
+  {{end}}
 </div>
 {{end}}

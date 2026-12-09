@@ -133,7 +133,7 @@ func TestAFetchQueuesANamedReadAndThePageShowsTheAnswer(t *testing.T) {
 	csrf := cookieValue(jar, csrfCookie)
 
 	status := postForm(t, client, "/installations/"+rowID+"/fetch", url.Values{
-		"csrf": {csrf}, "view": {"server-info"}, "sid": {sid}, "back": {"/installations/" + rowID + "/servers/" + sid},
+		"csrf": {csrf}, "view": {"server-config"}, "sid": {sid}, "back": {"/installations/" + rowID + "/servers/" + sid},
 	})
 	if status != http.StatusSeeOther {
 		t.Fatalf("fetch = %d, want 303", status)
@@ -143,17 +143,17 @@ func TestAFetchQueuesANamedReadAndThePageShowsTheAnswer(t *testing.T) {
 		t.Fatalf("commands = %d, want 1", len(commands))
 	}
 	cmd := commands[0]
-	if cmd.Method != "GET" || cmd.Path != "/api/servers/s1/info" {
-		t.Fatalf("queued %s %s, want GET /api/servers/s1/info", cmd.Method, cmd.Path)
+	if cmd.Method != "GET" || cmd.Path != "/api/servers/s1/config" {
+		t.Fatalf("queued %s %s, want GET /api/servers/s1/config", cmd.Method, cmd.Path)
 	}
-	if cmd.Label != "view:server-info:s1" {
-		t.Errorf("label = %q, want view:server-info:s1", cmd.Label)
+	if cmd.Label != "view:server-config:s1" {
+		t.Errorf("label = %q, want view:server-config:s1", cmd.Label)
 	}
 
 	// The answer arrives on the next beat, and the page shows it indented.
 	st.ApplyResults(rowID, []contract.ControllerResult{{
 		ID: cmd.ID, Status: 200,
-		Body: base64Encode(`{"id":"s1","name":"hk-01","endpoint":"vpn.example.com"}`),
+		Body: base64Encode(`{"server_id":"s1","config_path":"/etc/amnezia/wg-s1.conf"}`),
 	}})
 	resp, err := client.Get("http://panel/installations/" + rowID + "/servers/" + sid)
 	if err != nil {
@@ -162,10 +162,10 @@ func TestAFetchQueuesANamedReadAndThePageShowsTheAnswer(t *testing.T) {
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
 	page := string(body)
-	if !strings.Contains(page, `"endpoint": "vpn.example.com"`) {
+	if !strings.Contains(page, `"config_path": "/etc/amnezia/wg-s1.conf"`) {
 		t.Errorf("the answer is not on the page indented:\n%s", page)
 	}
-	if !strings.Contains(page, "Server details") {
+	if !strings.Contains(page, "Server config") {
 		t.Error("the card for the read is not on the page")
 	}
 }

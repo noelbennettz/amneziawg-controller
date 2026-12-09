@@ -84,6 +84,21 @@ func stateWord(state string) string {
 	return state
 }
 
+// activityViews is the command history without the reads. A read is an answer
+// with a card of its own; listing eighteen of them as "activity" buries the two
+// things an operator actually did.
+func (s *Server) activityViews(rowID string) []commandView {
+	all := s.commandViews(rowID)
+	out := make([]commandView, 0, len(all))
+	for _, cmd := range all {
+		if strings.HasPrefix(cmd.Label, "view:") {
+			continue
+		}
+		out = append(out, cmd)
+	}
+	return out
+}
+
 // wrapOne is wrap for a single read, which is how a client's three answers are
 // made.
 func (c cardCtx) wrapOne(read readResult) readCard {

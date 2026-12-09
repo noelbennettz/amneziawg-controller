@@ -9,14 +9,13 @@
       <span>{{.Sentence}}</span>
       <span class="chip {{.State}}">{{.StateWord}}</span>
       {{if .Error}}<span class="warn-text small">{{.Error}}</span>{{end}}
-      {{if .HasBody}}<a class="small" href="/commands/{{.ID}}/body">download</a>{{end}}
       <span class="when">{{since .When}} ago</span>
     </li>
     {{end}}
   </ul>
 </div>
 
-<details style="margin-top:8px">
+<details class="mt-2">
   <summary>The request behind each of those</summary>
   <div class="body">
     <div class="card flush">

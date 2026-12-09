@@ -95,20 +95,20 @@ type rowView struct {
 // GET /api/instance unless its own pull switch is on. What the operator needs to
 // know about the box is here, from what it last said.
 type instanceView struct {
-	InstanceID    string
-	APIVersion    int
-	Version       string
-	Commit        string
-	Mode          string
-	RPC           bool
-	TokenAuth     bool
-	Heartbeat     bool
-	Scopes        string
-	Capabilities  int
-	UptimeSeconds float64
-	Observed      string
-	Requested     int
-	Totals        string
+	InstanceID   string
+	APIVersion   int
+	Version      string
+	Commit       string
+	Mode         string
+	RPC          bool
+	TokenAuth    bool
+	Heartbeat    bool
+	Scopes       string
+	Capabilities int
+	UptimeAge    float64
+	Observed     string
+	Requested    int
+	Totals       string
 }
 
 // serverView is one server of the last inventory, as a card on the

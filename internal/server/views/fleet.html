@@ -2,7 +2,7 @@
 <div class="page-header">
   <div class="text">
     <h1>Fleet</h1>
-    <p class="sub">Every installation that has called in, as its last beat described it.</p>
+    <p class="sub">{{len .Rows}} installations, as their last beats described them.</p>
   </div>
   <div class="actions">
     <a class="btn primary" href="/keys">Issue a join key</a>
@@ -31,7 +31,7 @@
           <th class="num">Clients</th>
           <th>Version</th>
           <th>From</th>
-          <th class="actions"><span class="faint small">{{len .Rows}}</span></th>
+          <th class="actions"></th>
         </tr>
       </thead>
       <tbody>
@@ -45,14 +45,14 @@
           <td class="num">{{.Clients}}</td>
           <td class="mono">{{.Version}}</td>
           <td class="mono">{{.LastIP}}</td>
-          <td class="actions"><a class="btn sm" href="/installations/{{.ID}}">Open</a></td>
+          <td class="actions"><div class="btn-row end"><a class="btn sm" href="/installations/{{.ID}}">Open</a></div></td>
         </tr>
         {{end}}
       </tbody>
     </table>
   </div>
 </div>
-<p class="faint small" style="margin-top:12px">Standing is measured from arrival: <strong>live</strong> inside two of the box's
+<p class="faint small mt-3">Standing is measured from arrival: <strong>live</strong> inside two of the box's
 own intervals, <strong>stale</strong> to five, <strong>silent</strong> beyond.</p>
 {{end}}
 {{end}}
