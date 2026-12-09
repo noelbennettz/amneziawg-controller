@@ -42,7 +42,7 @@ func (s *Server) status(c fiber.Ctx) error {
 // directory, so the whole of the panel's front end is embedded with no build
 // step and nothing to list.
 func (s *Server) stylesheet(c fiber.Ctx) error {
-	return s.staticFile(c, "views/app.css", "css")
+	return s.staticFile(c, "views/app.css", "text/css; charset=utf-8")
 }
 
 func (s *Server) icon(c fiber.Ctx) error {
@@ -55,7 +55,10 @@ func (s *Server) staticFile(c fiber.Ctx, name, contentType string) error {
 		return fail(fiber.StatusNotFound, "not found")
 	}
 	c.Set("Cache-Control", "public, max-age=3600")
-	return c.Type(contentType).Send(body)
+	// Set rather than Type: Type resolves an extension through the mime table, and
+	// a full type such as image/svg+xml falls through it to octet-stream.
+	c.Set("Content-Type", contentType)
+	return c.Send(body)
 }
 
 // loginPage is the way in.
