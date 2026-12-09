@@ -1,0 +1,32 @@
+{{define "events"}}
+<div class="page-head">
+  <div class="grow">
+    <h1>Events</h1>
+    <p class="sub">The newest 500 of a ring of 5000: what enrolled, what was refused, what was queued and what came back.</p>
+  </div>
+</div>
+
+{{if not .Events}}
+<div class="empty"><strong>Nothing has happened yet</strong>An enrolment, a refusal or a button press lands here.</div>
+{{else}}
+<div class="card filled" style="padding:0;overflow:hidden">
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>When</th><th>What</th><th>Installation</th><th>By</th><th>Detail</th><th>From</th></tr></thead>
+      <tbody>
+        {{range .Events}}
+        <tr>
+          <td class="mono" title="{{when .When}}">{{since .When}} ago</td>
+          <td><span class="chip {{.Kind}}">{{.Kind}}</span></td>
+          <td class="mono muted">{{.Installation}}</td>
+          <td>{{.Actor}}</td>
+          <td>{{.Detail}}</td>
+          <td class="mono muted">{{.IP}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}
+{{end}}

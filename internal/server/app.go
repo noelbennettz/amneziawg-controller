@@ -53,13 +53,24 @@ func (s *Server) App() *fiber.App {
 	app.Post("/api/register", s.register)
 
 	app.Get("/", s.fleetPage)
-	app.Get("/installations/:id", s.detailPage)
+	app.Get("/installations/:id", s.installationPage)
+	app.Get("/installations/:id/servers/:sid", s.serverPage)
 	app.Get("/keys", s.keysPage)
 	app.Get("/events", s.eventsPage)
 	app.Get("/commands/:id/body", s.commandBody)
 
 	app.Get("/api/installations", s.apiInstallations)
 	app.Get("/api/events", s.apiEvents)
+
+	// Every action the installation's own API allows, as a form. One route per
+	// area, the form names the operation: adding a route to the allow list is a
+	// change to contract.Ops and nothing else.
+	app.Post("/installations/:id/fetch", s.fetchRead)
+	app.Post("/installations/:id/servers", s.createServer)
+	app.Post("/installations/:id/servers/import", s.importServer)
+	app.Post("/installations/:id/servers/:sid/clients", s.addClient)
+	app.Post("/installations/:id/servers/:sid/clients/:cid/:action", s.clientAction)
+	app.Post("/installations/:id/servers/:sid/:action", s.serverAction)
 
 	app.Post("/installations/:id/command", s.queueCommand)
 	app.Post("/installations/:id/rename", s.renameInstallation)

@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"time"
 
+	"amneziawg-controller/internal/contract"
 	"amneziawg-controller/internal/store"
 )
 
@@ -119,8 +120,9 @@ func (s *Server) rowOf(row store.Installation) rowView {
 	}
 }
 
-// serverViews and commandViews project the detail page's data.
-func (s *Server) serverViews(row store.Installation) []serverView {
+// serverViews projects the installation page's server cards: what the last beat
+// said, and nothing that would need asking.
+func (s *Server) serverViews(row store.Installation, ctx cardCtx) []serverView {
 	if row.Inventory == nil {
 		return nil
 	}
@@ -133,22 +135,95 @@ func (s *Server) serverViews(row store.Installation) []serverView {
 			Status:   server.Status,
 			Endpoint: server.Endpoint,
 			Subnet:   server.Subnet,
+			PublicIP: server.PublicIP,
+			Port:     server.Port,
+			Active:   server.Status == "running" || server.Status == "active",
 		}
 		for _, client := range server.Clients {
-			sv.Clients = append(sv.Clients, clientView{
-				ID:           client.ID,
-				Name:         client.Name,
-				Status:       client.Status,
-				ClientIP:     client.ClientIP,
-				AllowedIPs:   client.AllowedIPs,
-				TrafficUsed:  client.TrafficUsed,
-				TrafficLimit: client.TrafficLimit,
-				Suspended:    client.SuspendAt != nil,
-			})
+			sv.Clients = append(sv.Clients, s.clientViewOf(row, server.ID, client, ctx))
 		}
 		out = append(out, sv)
 	}
 	return out
+}
+
+// clientViewOf is one client row. Its three reads are looked up, not queued: a
+// row shows an answer that exists, and offers the button that asks otherwise.
+func (s *Server) clientViewOf(row store.Installation, sid string, client contract.InventoryClient, ctx cardCtx) clientView {
+	now := float64(time.Now().Unix())
+	cv := clientView{
+		ID:           client.ID,
+		Name:         client.Name,
+		Status:       client.Status,
+		ClientIP:     client.ClientIP,
+		AllowedIPs:   client.AllowedIPs,
+		TrafficUsed:  client.TrafficUsed,
+		TrafficLimit: client.TrafficLimit,
+		Suspended:    client.SuspendAt != nil,
+		Imported:     client.Imported,
+		CreatedAt:    client.CreatedAt,
+	}
+	if client.SuspendAt != nil {
+		cv.SuspendAt = *client.SuspendAt
+	}
+	reads := make([]readResult, 0, 3)
+	for _, name := range []string{"client-config", "client-config-both", "client-link"} {
+		if view, ok := readViewByName(name); ok {
+			reads = append(reads, s.readResultOf(row, view, sid, client.ID, now))
+		}
+	}
+	cv.Reads = ctx.wrap(reads)
+	return cv
+}
+
+// installationReads is the cards on the installation page.
+func (s *Server) installationReads(row store.Installation) []readResult {
+	now := float64(time.Now().Unix())
+	out := make([]readResult, 0, len(readViews))
+	for _, name := range []string{"instance", "servers", "all-clients", "traffic", "system-status", "diagnostics"} {
+		if view, ok := readViewByName(name); ok {
+			out = append(out, s.readResultOf(row, view, "", "", now))
+		}
+	}
+	return out
+}
+
+// serverDetail is the page of one server: its inventory entry, its clients with
+// their answers, and the three reads that describe it.
+func (s *Server) serverDetail(row store.Installation, sid string, ctx cardCtx) (*serverDetailView, []readResult) {
+	now := float64(time.Now().Unix())
+	detail := &serverDetailView{ID: sid, Name: sid}
+	if row.Inventory != nil {
+		for _, server := range row.Inventory.Servers {
+			if server.ID != sid {
+				continue
+			}
+			detail = &serverDetailView{
+				ID:           server.ID,
+				Name:         server.Name,
+				Protocol:     server.Protocol,
+				Status:       server.Status,
+				Endpoint:     server.Endpoint,
+				Subnet:       server.Subnet,
+				PublicIP:     server.PublicIP,
+				Port:         server.Port,
+				ClientsCount: server.ClientsCount,
+				Known:        true,
+				Active:       server.Status == "running" || server.Status == "active",
+			}
+			for _, client := range server.Clients {
+				detail.Clients = append(detail.Clients, s.clientViewOf(row, sid, client, ctx))
+			}
+			break
+		}
+	}
+	reads := make([]readResult, 0, 3)
+	for _, name := range []string{"server-info", "server-config", "server-clients"} {
+		if view, ok := readViewByName(name); ok {
+			reads = append(reads, s.readResultOf(row, view, sid, "", now))
+		}
+	}
+	return detail, reads
 }
 
 func (s *Server) commandViews(rowID string) []commandView {

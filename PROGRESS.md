@@ -11,8 +11,8 @@ update with nothing to catch it drifting.
 
 ## State
 
-**2026-12-09 — first release. Cut 1 and Cut 2 are built; Cut 3 is built except
-QR codes and a cross-repository pinned-digest e2e.**
+**2026-12-09 — second cut. Cut 1, Cut 2 and Cut 3 are built; the pages are
+Material Design 3 and every route a controller credential reaches has a form.**
 
 | | |
 |---|---|
@@ -20,8 +20,13 @@ QR codes and a cross-repository pinned-digest e2e.**
 | Image | `ghcr.io/noelbennettz/amneziawg-controller`, tags `latest` and `YYYY.MM.DD` |
 | Licence | AGPL-3.0 |
 | Implements | `api_version` 4, copied from `noelbennettz/amneziawg-ui` at `f16f617` — see [CONTRACT.md](CONTRACT.md) |
-| Verified against | the published installation image, commit `f16f617a`: enrolment, a beat, a `GET /api/servers` command over the long poll, its result, and revocation |
+| Verified against | the published installation image, commit `f16f617a`: enrolment, a beat, a server created from the panel and started, a client added with a quota, a read answered, its `.conf` downloaded, and revocation |
+| Parity | all 30 routes of the installation's controller allow list, plus the inventory on every beat. Its own settings, audit log and backup are outside every scope by that repository's decision — see [CONTRACT.md](CONTRACT.md#the-allow-list-verbatim) |
 | Dependencies | vendored in `vendor/`; the image builds offline with `-mod=vendor` |
+
+The front end is five pages of forms in `internal/server/views/` and one
+`app.css` whose tokens are Material Design 3's own names. No script anywhere, so
+the CSP is `script-src 'none'`.
 
 Files: the Go module under `cmd/` and `internal/`, `Dockerfile`,
 `docker-compose.yml`, `docker-compose.example.yml`, `Makefile`, `scripts/`
@@ -51,8 +56,8 @@ them; it needs to read the cost next to each one before proposing a change.
    the workflow reads, start it in push mode against the controller image, and
    drive a real command. This is the only place where the other repository's
    release can break this one, and today it is verified by hand.
-2. **QR codes** on the detail page, if an operator asks: a `.conf` and a `vpn://`
-   link are already downloadable; a QR is one dependency and one `<img>`.
+2. **QR codes** on the client card, if an operator asks: the `.conf` and the
+   `vpn://` link are already one read away; a QR is one dependency and one `<img>`.
 3. **The events ring is not history.** Retention is an open question in
    [DESIGN.md](DESIGN.md); a real store is a different feature.
 

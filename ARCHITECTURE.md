@@ -64,7 +64,13 @@ internal/server/app.go         the fiber app, routes, middleware, error mapping
 internal/server/beat.go        POST /api/register: verify, upsert, long poll
 internal/server/pages.go       login, logout, /status, the stylesheet
 internal/server/fleetpages.go  fleet, detail, keys, events, downloads, JSON reads
-internal/server/actions.go     queue a command, rename, revoke, route scopes
+internal/server/actions.go     the hand-written console, rename, revoke
+internal/server/ops.go         queueOp: the one gate every button goes through
+internal/server/forms.go       form fields to the installation's JSON
+internal/server/serveractions.go  create, import, start/stop/delete/update
+internal/server/clientactions.go  add, edit and the client verbs
+internal/server/readviews.go   the twelve named reads, and their answers
+internal/server/installationpages.go  the installation and server pages
 internal/server/keyactions.go  issue keys, rotate, revoke a key
 internal/server/password.go    argon2id, with ceilings on a stored hash
 internal/server/session.go     the signed session cookie, CSRF, login budget
@@ -173,12 +179,19 @@ Kinds: `enrolled`, `rotated`, `beat-refused`, `contract-too-new`, `conflict`,
 | `GET /login`, `POST /login` | none + CSRF on the POST | the way in |
 | `POST /logout` | session + CSRF | the way out |
 | `GET /` | session | the fleet table |
-| `GET /installations/{id}` | session | one row, its inventory, its commands |
+| `GET /installations/{id}` | session | one row, its server cards, its reads, its commands |
+| `GET /installations/{id}/servers/{sid}` | session | one server, in four tabs |
 | `GET /keys`, `GET /events` | session | join keys, the ring |
 | `GET /api/installations`, `GET /api/events` | session | the same data as JSON |
 | `GET /commands/{id}/body` | session | a result body as a download |
 | `GET /static/app.css` | none | the one stylesheet |
-| `POST /installations/{id}/command` | session + CSRF | queue a request |
+| `POST /installations/{id}/command` | session + CSRF | queue any allow-listed request |
+| `POST /installations/{id}/fetch` | session + CSRF | queue one named read |
+| `POST /installations/{id}/servers` | session + CSRF | create a server |
+| `POST /installations/{id}/servers/import` | session + CSRF | import a .conf |
+| `POST /installations/{id}/servers/{sid}/{action}` | session + CSRF | start, stop, delete, update |
+| `POST /installations/{id}/servers/{sid}/clients` | session + CSRF | add a client |
+| `POST /installations/{id}/servers/{sid}/clients/{cid}/{action}` | session + CSRF | suspend, activate, resettraffic, delete, update, allowedips, isettings, suspendtime |
 | `POST /installations/{id}/rename` | session + CSRF | rename the row |
 | `POST /installations/{id}/rotate` | session + CSRF | issue a single-use key for it |
 | `POST /installations/{id}/delete` | session + CSRF | revoke |
@@ -324,3 +337,40 @@ busybox (the base image's) and this program.
 The harness is the only way a test talks to an installation; a test that needs
 the outside world is a test that needs a fake. `scripts/e2e.sh` is the only place
 a port is opened, and it cleans up after itself.
+
+
+## Reads: how a page shows something it has not been told
+
+The beat carries an inventory - servers, clients, counters, expiry - and nothing
+else. Everything a page needs beyond that is a *read*: a named GET, queued as a
+command like any other, answered on the next beat.
+
+```
+ page            POST /fetch {view=server-info, sid=s9}
+   │                        │
+   │                        ├─ label = "view:server-info:s9"
+   │                        └─ command GET /api/servers/s9/info
+   │                                   │
+   │                                   ▼   next beat
+   │                        result body, base64
+   │                                   │
+   └──── page renders ────────────────►│  json.Indent if it is JSON,
+        the newest command with        │  as-is if it is a .conf or a link,
+        that label, plus its age       │  a download link always
+```
+
+`LatestByLabel` is the whole lookup: the label *is* the key, and a fresh read
+replaces the one before it. That is why no new collection was needed for reads -
+they are commands that happen to carry a body someone wants to look at.
+
+Replacing the read with a stored answer would have been wrong twice: it would be
+a cache with no invalidation (the box changes its own state), and it would grow
+the state file with copies of configs that carry private keys.
+
+## Why the pages know so little
+
+Every action the panel offers is one entry in `contract.Ops` - copied from the
+installation's `controllerRoutes`. A page names an operation (`server.start`),
+`queueOp` looks it up, checks the scope, substitutes the ids and queues it. There
+is no second list of endpoints in the templates and no route built from strings in
+a handler, so "what may a button do" is answerable by reading one table.

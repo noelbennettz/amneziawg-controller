@@ -3,32 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>{{.Title}} · AmneziaWG Controller</title>
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
-<header>
-  <a class="brand" href="/">AmneziaWG Controller</a>
-  {{if .User}}
-  <nav>
-    <a href="/">Fleet</a>
-    <a href="/keys">Join keys</a>
-    <a href="/events">Events</a>
-    <form method="post" action="/logout" class="inline">
+<div class="shell">
+  <header class="app-bar">
+    <a class="brand" href="/"><span class="mark">AW</span> Controller</a>
+    {{if .User}}
+    <span class="spacer"></span>
+    <span class="who">{{.User}}</span>
+    <form method="post" action="/logout">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
-      <button type="submit" class="link">Sign out ({{.User}})</button>
+      <button type="submit" class="text small">Sign out</button>
     </form>
-  </nav>
+    {{end}}
+  </header>
+
+  <div class="body-row">
+    {{if .User}}
+    <nav class="nav-rail" aria-label="Sections">
+      <a href="/"{{if eq .Nav "fleet"}} aria-current="page"{{end}}><span class="glyph">▤</span>Fleet</a>
+      <a href="/keys"{{if eq .Nav "keys"}} aria-current="page"{{end}}><span class="glyph">⚿</span>Keys</a>
+      <a href="/events"{{if eq .Nav "events"}} aria-current="page"{{end}}><span class="glyph">≡</span>Events</a>
+    </nav>
+    {{end}}
+
+    <main>
+      <div class="wrap">
+        {{.Body}}
+      </div>
+    </main>
+  </div>
+
+  {{if .User}}
+  <footer><span>AmneziaWG Controller {{.Version}}</span><span>api_version 4</span></footer>
   {{end}}
-</header>
-<main>
-{{if .Error}}<p class="flash error">{{.Error}}</p>{{end}}
-{{if .Flash}}<p class="flash">{{.Flash}}</p>{{end}}
-{{.Body}}
-</main>
-<footer>
-  <span>{{.Version}}</span>
-  <span>api_version 4</span>
-</footer>
+</div>
+{{if .Flash}}<div class="snackbar">{{.Flash}}</div>{{end}}
+{{if .Error}}<div class="snackbar error">{{.Error}}</div>{{end}}
 </body>
 </html>

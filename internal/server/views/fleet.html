@@ -1,67 +1,53 @@
 {{define "fleet"}}
-<section>
-  <h1>Fleet</h1>
-  {{if not .Rows}}
-  <p class="empty">
-    Nothing is enrolled yet. A box appears here on its first beat, and a beat
-    starts at the installation: put a join key from <a href="/keys">Join keys</a>
-    in its <code>WEB_UI_CONTROLLER_TOKEN</code>, its URL in
-    <code>WEB_UI_CONTROLLER_URL</code> (this panel's <code>/api/register</code>)
-    and turn <code>WEB_UI_CONTROLLER_PUSH</code> on.
-  </p>
-  {{else}}
-  <table>
-    <thead>
-      <tr>
-        <th>Name</th><th>Standing</th><th>Last seen</th><th>Holds</th>
-        <th>Build</th><th>Contract</th><th>Source</th>
-      </tr>
-    </thead>
-    <tbody>
-      {{range .Rows}}
-      <tr>
-        <td><a href="/installations/{{.ID}}">{{.Name}}</a>
-          {{if .Conflict}}<span class="tag warn">conflict</span>{{end}}</td>
-        <td><span class="tag {{.Status}}">{{.Status}}</span>
-          <span class="muted">every {{.Interval}}</span></td>
-        <td title="{{when .LastSeen}}">{{.Since}} ago</td>
-        <td>{{.Active}}/{{.Servers}} servers · {{.Clients}} clients</td>
-        <td class="mono">{{.Version}} <span class="muted">{{.Commit}}</span></td>
-        <td>{{.APIVersion}} · {{.Mode}}</td>
-        <td class="mono muted">{{.LastIP}}</td>
-      </tr>
-      {{end}}
-    </tbody>
-  </table>
-  {{end}}
-</section>
+<div class="page-head">
+  <div class="grow">
+    <h1>Fleet</h1>
+    <p class="sub">Every installation that called in, as its last beat described it.</p>
+  </div>
+  <a class="btn tonal" href="/keys">Issue a join key</a>
+</div>
+
+{{if not .Rows}}
+<div class="empty">
+  <strong>Nothing is enrolled yet</strong>
+  A box appears here on its first beat, and a beat starts at the installation: put a join key
+  in its <code>WEB_UI_CONTROLLER_TOKEN</code>, this panel's URL in
+  <code>WEB_UI_CONTROLLER_URL</code> and turn <code>WEB_UI_CONTROLLER_PUSH</code> on.
+  <div class="btn-row" style="justify-content:center;margin-top:1rem">
+    <a class="btn filled" href="/keys">Join keys</a>
+  </div>
+</div>
+{{else}}
+<div class="card filled" style="padding:0;overflow:hidden">
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th><th>Standing</th><th class="num">Last beat</th><th class="num">Servers</th>
+          <th class="num">Clients</th><th>Build</th><th>Contract</th><th>From</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Rows}}
+        <tr>
+          <td>
+            <a href="/installations/{{.ID}}">{{.Name}}</a>
+            {{if .Conflict}}<span class="chip conflict">conflict</span>{{end}}
+          </td>
+          <td><span class="chip {{.Status}}"><span class="dot"></span>{{.Status}}</span></td>
+          <td class="num" title="{{when .LastSeen}}">{{.Since}} ago</td>
+          <td class="num">{{.Active}}/{{.Servers}}</td>
+          <td class="num">{{.Clients}}</td>
+          <td class="mono">{{.Version}} <span class="muted">{{.Commit}}</span></td>
+          <td>{{.APIVersion}} · {{.Mode}}</td>
+          <td class="mono muted">{{.LastIP}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+<p class="muted small">Standing is measured, not reported: <strong>live</strong> inside two of the box's own intervals,
+<strong>stale</strong> to five, <strong>silent</strong> beyond. The interval is the gap between its beats.</p>
 {{end}}
-
-
-{{define "events"}}
-<section>
-  <h1>Events</h1>
-  <p class="muted">The newest 500 of a ring of 5000: what enrolled, what was refused, what was queued and what came back.</p>
-  {{if not .Events}}
-  <p class="empty">Nothing has happened yet.</p>
-  {{else}}
-  <table>
-    <thead>
-      <tr><th>When</th><th>What</th><th>Installation</th><th>By</th><th>Detail</th><th>Source</th></tr>
-    </thead>
-    <tbody>
-      {{range .Events}}
-      <tr>
-        <td class="mono" title="{{when .When}}">{{since .When}} ago</td>
-        <td><span class="tag {{.Kind}}">{{.Kind}}</span></td>
-        <td class="mono muted">{{.Installation}}</td>
-        <td>{{.Actor}}</td>
-        <td>{{.Detail}}</td>
-        <td class="mono muted">{{.IP}}</td>
-      </tr>
-      {{end}}
-    </tbody>
-  </table>
-  {{end}}
-</section>
 {{end}}

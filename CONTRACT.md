@@ -227,3 +227,56 @@ that took longer, even an empty `204`, sends the installation straight back.
 | a revoked credential is `401` | `internal/server/pipeline_test.go`, `scripts/e2e.sh` |
 | `api_version` 5 is `426` and the row is untouched | `internal/store/store_test.go`, `internal/server/pipeline_test.go`, `scripts/e2e.sh` |
 | an installation with heartbeat `0` appears once | not provable from the wire — see above; it appears and keeps beating |
+
+## The allow list, verbatim
+
+A controller credential is not an administrator of the installation: it reaches
+the tunnels and nothing else. The installation keeps that list by hand
+(`internal/httpapi/instance.go`, `controllerRoutes`) and the controller keeps a
+copy of it in `internal/contract/ops.go`. These are the thirty entries, which is
+also the exact ceiling of what a panel button can do:
+
+| Scope | Method | Route |
+|---|---|---|
+| instance | GET | `/api/instance` |
+| servers | GET | `/api/servers` |
+| servers | POST | `/api/servers` |
+| servers | POST | `/api/servers/import` |
+| servers | PUT | `/api/servers/:id` |
+| servers | DELETE | `/api/servers/:id` |
+| servers | POST | `/api/servers/:id/start` |
+| servers | POST | `/api/servers/:id/stop` |
+| servers | GET | `/api/servers/:id/info` |
+| servers | GET | `/api/servers/:id/config` |
+| servers | GET | `/api/servers/:id/config/download` |
+| clients | GET | `/api/clients` |
+| clients | GET | `/api/servers/:id/clients` |
+| clients | POST | `/api/servers/:id/clients` |
+| clients | PUT | `/api/servers/:id/clients/:clientId` |
+| clients | DELETE | `/api/servers/:id/clients/:clientId` |
+| clients | PUT | `/api/servers/:id/clients/:clientId/allowed-ips` |
+| clients | PUT | `/api/servers/:id/clients/:clientId/i-settings` |
+| clients | GET | `/api/servers/:id/clients/:clientId/config` |
+| clients | GET | `/api/servers/:id/clients/:clientId/config-both` |
+| clients | GET | `/api/servers/:id/clients/:clientId/link` |
+| clients | POST | `/api/servers/:id/clients/:clientId/suspend` |
+| clients | POST | `/api/servers/:id/clients/:clientId/activate` |
+| clients | POST | `/api/servers/:id/clients/:clientId/reset-traffic` |
+| clients | PUT | `/api/servers/:id/clients/:clientId/suspend-time` |
+| traffic | GET | `/api/traffic` |
+| diagnostics | GET | `/api/system/status` |
+| diagnostics | GET | `/api/system/diagnostics` |
+
+**Outside every scope, by the installation's decision:** `GET/PUT /api/settings`,
+`POST /api/settings/webhook/test`, `GET /api/system/audit-log`,
+`POST /api/system/refresh-ip`, `GET /api/system/iptables-test`, `GET /api/version`,
+`GET /api/default-i-settings`, `POST /api/backup`, `POST /api/backup/restore`.
+That comment in the installation's source says it plainly: a controller token is a
+second administrator *for the tunnels*, not for the installation. The panel
+inherits the boundary rather than working around it — the alternative is storing
+each box's admin password, which is exactly what the scopes exist to avoid.
+
+So "everything the box's own panel can do" is reachable in three ways, and the
+third is a limit worth stating once: the inventory on every beat (servers,
+clients, counters, expiry), the thirty routes above, and the box's own panel for
+the installation's settings, audit log and backup.

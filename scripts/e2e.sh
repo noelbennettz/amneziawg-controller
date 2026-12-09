@@ -209,6 +209,119 @@ check "the detail page shows it settled" 200 -b "$jar" -c "$jar" "${BASE}/instal
 grep -q 'acked' "$work/body" || fail "the command is not shown as acked"
 ok "the command is acked on the page"
 
+printf '== the server pages, against the real API\n'
+
+# The installation here is curl, so it executes a command only when this script
+# says so. Each step below is the real thing: queue from a page, receive the
+# command on a held beat, report the result and the inventory that follows.
+cat > "$work/beat.py" <<'PY'
+import json, sys, time
+spec = json.load(open(sys.argv[1]))
+beat = {
+    "instance_id": "e2e-instance-0001", "api_version": 4,
+    "version": "e2e", "commit": "e2e0000", "uptime_seconds": 90,
+    "timestamp": time.time(),
+    "controller": {"enabled": False, "mode": "push", "rpc": True,
+                   "scopes": ["instance", "servers", "clients", "traffic", "diagnostics"]},
+    "wait_seconds": spec.get("wait", 0),
+    "results": spec.get("results", []),
+}
+if "inventory" in spec:
+    beat["inventory"] = spec["inventory"]
+    servers = spec["inventory"].get("servers", [])
+    beat["total_servers"] = len(servers)
+    beat["total_clients"] = sum(len(s.get("clients", [])) for s in servers)
+    beat["active_servers"] = sum(1 for s in servers if s.get("status") == "running")
+print(json.dumps(beat))
+PY
+reply_field() { python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$work/body" "$1" 2>/dev/null; }
+command_field() { python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["commands"][0][sys.argv[2]])' "$work/body" "$1"; }
+
+csrf=$(csrf_of)
+check "create a server" 303 -b "$jar" -c "$jar" -X POST \
+  --data-urlencode "csrf=$csrf" --data-urlencode "name=e2e-01" \
+  --data-urlencode "endpoint=vpn.example.com" --data-urlencode "port=51999" \
+  --data-urlencode "auto_start=true" "${BASE}/installations/${row}/servers"
+
+printf '{"wait":5}' > "$work/spec.json"
+python3 "$work/beat.py" "$work/spec.json" > "$work/hold.json"
+check "a held beat carries the create" 200 -X POST -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer ${token}" --data @"$work/hold.json" "${BASE}/api/register"
+create_id=$(command_field id)
+create_path=$(command_field path)
+[ "$create_path" = "/api/servers" ] || fail "the create went to ${create_path}"
+ok "the create reached the box as POST ${create_path}"
+
+cat > "$work/spec.json" <<JSON
+{"results": [{"id": "${create_id}", "status": 200, "body": "eyJpZCI6InM5In0="}],
+ "inventory": {"servers": [{"id": "s9", "name": "e2e-01", "protocol": "amneziawg",
+   "status": "running", "public_ip": "203.0.113.9", "endpoint": "vpn.example.com",
+   "port": 51999, "subnet": "10.9.0.0/24", "clients_count": 0, "clients": []}]}}
+JSON
+python3 "$work/beat.py" "$work/spec.json" > "$work/inv.json"
+check "the beat with the new inventory" 204 -X POST -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer ${token}" --data @"$work/inv.json" "${BASE}/api/register"
+
+check "the installation page lists it" 200 -b "$jar" -c "$jar" "${BASE}/installations/${row}"
+grep -q 'e2e-01' "$work/body" || fail "the created server is not on the installation page"
+ok "the created server is on the installation page"
+
+check "the server page" 200 -b "$jar" -c "$jar" "${BASE}/installations/${row}/servers/s9"
+for want in Overview Clients Settings Danger; do
+  grep -q "$want" "$work/body" || fail "the server page has no ${want} tab"
+done
+ok "the server page renders its four tabs"
+csrf=$(csrf_of)
+
+check "add a client" 303 -b "$jar" -c "$jar" -X POST \
+  --data-urlencode "csrf=$csrf" --data-urlencode "name=e2e-phone" \
+  --data-urlencode "allowed_ips=0.0.0.0/0" \
+  --data-urlencode "traffic_limit=1" --data-urlencode "traffic_limit_unit=GB" \
+  --data-urlencode "suspend_at=2026-12-31T12:00" \
+  "${BASE}/installations/${row}/servers/s9/clients"
+
+check "ask for the server's details" 303 -b "$jar" -c "$jar" -X POST \
+  --data-urlencode "csrf=$csrf" --data-urlencode "view=server-info" \
+  --data-urlencode "sid=s9" --data-urlencode "back=/installations/${row}/servers/s9" \
+  "${BASE}/installations/${row}/fetch"
+
+printf '{"wait":5}' > "$work/spec.json"
+python3 "$work/beat.py" "$work/spec.json" > "$work/hold2.json"
+check "a held beat carries the reads" 200 -X POST -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer ${token}" --data @"$work/hold2.json" "${BASE}/api/register"
+
+python3 - "$work/body" "$work/spec2.json" <<'PY'
+import json, sys
+reply = json.load(open(sys.argv[1]))
+commands = reply.get("commands") or []
+if not commands:
+    sys.exit("the held beat carried no commands to answer")
+results = [{"id": c["id"], "status": 200,
+            "body": "eyJlbmRwb2ludCI6Ind2cG4uZXhhbXBsZS5jb20ifQ=="} for c in commands]
+json.dump({"results": results, "inventory": {"servers": [
+    {"id": "s9", "name": "e2e-01", "protocol": "amneziawg", "status": "running",
+     "public_ip": "203.0.113.9", "endpoint": "vpn.example.com", "port": 51999,
+     "subnet": "10.9.0.0/24", "clients_count": 1,
+     "clients": [{"id": "c9", "name": "e2e-phone", "status": "active",
+                  "client_ip": "10.9.0.2", "allowed_ips": "0.0.0.0/0",
+                  "traffic_used": 0, "traffic_limit": 1073741824}]}]}},
+    open(sys.argv[2], "w"))
+PY
+python3 "$work/beat.py" "$work/spec2.json" > "$work/answer.json"
+check "the results come back" 204 -X POST -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer ${token}" --data @"$work/answer.json" "${BASE}/api/register"
+
+check "the server page shows the answer" 200 -b "$jar" -c "$jar" "${BASE}/installations/${row}/servers/s9"
+grep -q 'vpn.example.com' "$work/body" || fail "the read did not settle on the page"
+grep -q 'e2e-phone' "$work/body" || fail "the client is not on the server page"
+ok "the named read settled, and the client is listed"
+
+# A route outside the installation's allow list is refused before it is queued.
+csrf=$(csrf_of)
+check "a route outside the allow list" 400 -b "$jar" -c "$jar" -X POST \
+  --data-urlencode "csrf=$csrf" --data-urlencode "method=POST" \
+  --data-urlencode "path=/api/settings" "${BASE}/installations/${row}/command"
+
 printf '== revocation\n'
 csrf=$(csrf_of)
 check "revoke the installation" 303 -b "$jar" -c "$jar" -X POST \

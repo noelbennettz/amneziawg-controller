@@ -1,62 +1,51 @@
 {{define "commands"}}
-<section>
-  <h2>Commands</h2>
-  <p class="muted">A command is an ordinary request against the installation's own API. Pending is not done: the row changes when the result arrives on the next beat.</p>
-  {{if .CanCommand}}
-  <details>
-    <summary>Queue a request</summary>
-    <form method="post" action="/installations/{{.Row.ID}}/command" class="row">
-      <input type="hidden" name="csrf" value="{{.CSRF}}">
-      <label>Method
-        <select name="method">
-          <option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option>
-        </select>
-      </label>
-      <label>Path <input type="text" name="path" placeholder="/api/servers" required></label>
-      <label>JSON body <input type="text" name="body" placeholder="{}"></label>
-      <label>Label <input type="text" name="label" placeholder="download name"></label>
-      <button type="submit">Queue</button>
-    </form>
-  </details>
-  {{end}}
-  {{if not .Commands}}
-  <p class="empty">Nothing has been queued for this installation.</p>
-  {{else}}
-  <table>
-    <thead><tr><th>Queued</th><th>Request</th><th>State</th><th>Attempts</th><th>Result</th></tr></thead>
-    <tbody>
-      {{range .Commands}}
-      <tr>
-        <td class="mono" title="{{when .When}}">{{since .When}} ago</td>
-        <td class="mono">{{.Method}} {{.Path}}{{if .Label}} <span class="muted">({{.Label}})</span>{{end}}</td>
-        <td><span class="tag {{.State}}">{{.State}}</span></td>
-        <td>{{.Attempts}}</td>
-        <td>
-          {{if .Error}}<span class="mono warn">{{.Error}}</span>{{else if .Status}}status {{.Status}}{{end}}
-          {{if .HasBody}}<a href="/commands/{{.ID}}/body">download</a>{{if .Truncated}} <span class="tag warn">truncated</span>{{end}}{{end}}
-        </td>
-      </tr>
-      {{end}}
-    </tbody>
-  </table>
-  {{end}}
-</section>
+{{$page := .}}
+<h2>Commands</h2>
+<p class="muted small">A command is an ordinary request against the installation's own API. <strong>pending</strong>
+is queued, <strong>offered</strong> is on its way, and the row settles when the result comes back on the next beat.</p>
 
-<section>
-  <h2>This installation's row</h2>
-  <form method="post" action="/installations/{{.Row.ID}}/rename" class="row">
-    <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <label>Name <input type="text" name="name" value="{{.Row.Name}}" required></label>
-    <button type="submit">Rename</button>
-  </form>
-  <form method="post" action="/installations/{{.Row.ID}}/rotate" class="row">
-    <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <button type="submit">Issue a rotation key</button>
-  </form>
-  <form method="post" action="/installations/{{.Row.ID}}/delete" class="row">
-    <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <button type="submit" class="danger">Revoke this installation</button>
-  </form>
-  <p class="muted small">Revoking drops the row: the installation's next beat is refused and it has no join key to fall back on. Rotation issues a single-use key for its <code>WEB_UI_CONTROLLER_TOKEN</code>; the credential is replaced the moment that key is used.</p>
-</section>
+{{if .CanCommand}}
+<details>
+  <summary>Send a request by hand</summary>
+  <div class="details-body">
+    <form method="post" action="/installations/{{.Row.ID}}/command" class="form-grid">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label class="field static"><label>Method</label><select name="method">
+        <option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option>
+      </select></label>
+      <label class="field"><input type="text" name="path" placeholder=" " required class="mono"><label>Path, e.g. /api/servers</label></label>
+      <label class="field"><input type="text" name="body" placeholder=" " class="mono"><label>JSON body</label></label>
+      <label class="field"><input type="text" name="label" placeholder=" "><label>Label</label></label>
+      <div class="form-actions wide"><button type="submit" class="tonal">Queue</button>
+        <span class="muted small">Only the routes in CONTRACT.md are reachable; anything else is refused before it is queued.</span></div>
+    </form>
+  </div>
+</details>
+{{end}}
+
+{{if not .Commands}}
+<div class="empty"><strong>Nothing queued yet</strong>A button press or a read appears here.</div>
+{{else}}
+<div class="card filled" style="padding:0;overflow:hidden">
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Queued</th><th>Request</th><th>State</th><th class="num">Tries</th><th>Result</th></tr></thead>
+      <tbody>
+        {{range .Commands}}
+        <tr>
+          <td class="mono" title="{{when .When}}">{{since .When}} ago</td>
+          <td class="mono">{{.Method}} {{.Path}}{{if .Label}} <span class="muted">({{.Label}})</span>{{end}}</td>
+          <td><span class="chip {{.State}}">{{.State}}</span></td>
+          <td class="num">{{.Attempts}}</td>
+          <td>
+            {{if .Error}}<span class="warn-text mono">{{.Error}}</span>{{else if .Status}}{{.Status}}{{end}}
+            {{if .HasBody}}<a href="/commands/{{.ID}}/body">download</a>{{end}}
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}
 {{end}}

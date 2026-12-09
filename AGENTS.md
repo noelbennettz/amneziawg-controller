@@ -36,10 +36,14 @@ operator running both should not have to learn two sets of behaviours.
 | Audit | JSON lines per event, never a request body, never a credential |
 | Version | `-X` injected `Version`, `Commit`, `BuildTime`, defaults `dev` / `unknown` |
 
-**One deliberate divergence:** there is no script at all. Every page is a form and
-a table, so `script-src` is `'none'` and no nonce is issued - a per-response nonce
-would allow strictly more than the panel needs. The stylesheet is one file served
-from `/static/app.css`, which is why `style-src` is `'self'` and not `'none'`.
+**One deliberate divergence:** there is no script at all, and the pages follow
+Material Design 3. `script-src` is `'none'`, the tabs are radios and `:checked`,
+the text fields float their label with `:placeholder-shown`, and every "dialog"
+is a `<details>`. The tokens in `views/app.css` are M3's own names
+(`--primary`, `--surface-container-high`, `--shape-md`, `--elev-1`), so a value can
+be traced to the spec instead of being invented; a second colour scheme is the
+`prefers-color-scheme` block and nothing else. A page that needs a library to be
+readable is a page that has stopped being a form.
 
 The password rule is not a starting point to tune later: 19 MiB / t=2 / p=1 is
 what the ecosystem settled on, and a fleet panel that hashes cheaply is a fleet

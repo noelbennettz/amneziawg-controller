@@ -1,23 +1,29 @@
 {{define "login"}}
-<section class="narrow">
-  <h1>Sign in</h1>
-  <p class="muted">One operator team, one password. What this account can do to every installation it manages is in SECURITY.md.</p>
-  <form method="post" action="/login">
+<div class="card elevated" style="max-width:26rem;margin:3rem auto;padding:1.75rem">
+  <h1 style="font:var(--title-lg)">Sign in</h1>
+  <p class="hint">One operator team, one password. What this account can do to every installation it
+  manages is in SECURITY.md.</p>
+  <form method="post" action="/login" class="stack">
     <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <label>User name
-      <input type="text" name="user" autocomplete="username" autofocus required>
+    <label class="field">
+      <input type="text" name="user" placeholder=" " autocomplete="username" autofocus required>
+      <label>User name</label>
     </label>
-    <label>Password
-      <input type="password" name="password" autocomplete="current-password" required>
+    <label class="field">
+      <input type="password" name="password" placeholder=" " autocomplete="current-password" required>
+      <label>Password</label>
     </label>
-    <button type="submit">Sign in</button>
+    <div class="form-actions">
+      <button type="submit" class="filled">Sign in</button>
+    </div>
   </form>
-</section>
+</div>
 {{end}}
 
 {{define "error"}}
-<section class="narrow">
-  <h1>{{.Error}}</h1>
-  <p class="muted">Nothing was changed. <a href="/">Back to the fleet</a>.</p>
-</section>
+<div class="card elevated" style="max-width:32rem;margin:3rem auto;padding:1.75rem">
+  <h1 style="font:var(--title-lg)">{{.Error}}</h1>
+  <p class="hint">Nothing was changed.</p>
+  <div class="btn-row"><a class="btn tonal" href="/">Back to the fleet</a></div>
+</div>
 {{end}}

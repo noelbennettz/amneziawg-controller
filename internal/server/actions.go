@@ -1,13 +1,11 @@
 package server
 
 import (
-	"encoding/base64"
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
 
 	"amneziawg-controller/internal/contract"
-	"amneziawg-controller/internal/store"
 )
 
 // queueCommand turns one form into one queued request. The route is checked
@@ -31,9 +29,13 @@ func (s *Server) queueCommand(c fiber.Ctx) error {
 	}
 
 	path := strings.Clone(strings.TrimSpace(c.FormValue("path")))
-	scope := scopeOf(path)
+	method := strings.ToUpper(strings.Clone(c.FormValue("method")))
+	// The scope comes from the installation's own allow list, matched against
+	// the concrete path: a route that is not in that table is not reachable by a
+	// command, whatever its shape looks like.
+	scope := contract.ScopeOfPath(method, path)
 	if scope == "" {
-		return fail(fiber.StatusBadRequest, "%q is not a route a command may reach", path)
+		return fail(fiber.StatusBadRequest, "%s %q is not a route a controller credential reaches; CONTRACT.md lists the ones that are", method, path)
 	}
 	if !hasScope(row.Scopes, scope) {
 		return fail(fiber.StatusForbidden, "%s's credential does not reach %q (it has %s)", row.Name, scope, joinStrings(row.Scopes))
@@ -41,22 +43,18 @@ func (s *Server) queueCommand(c fiber.Ctx) error {
 
 	body := ""
 	if raw := strings.TrimSpace(c.FormValue("body")); raw != "" {
-		body = base64.StdEncoding.EncodeToString([]byte(raw))
+		body = base64Encode(raw)
 	}
 	// Every string that outlives the request is cloned first: fiber hands out
 	// strings that alias the connection's buffer, and the next request on that
-	// connection writes over it. A stored path that grew a tail from somebody
-	// else's form was this bug.
-	method := strings.Clone(c.FormValue("method"))
+	// connection writes over it.
 	label := strings.Clone(c.FormValue("label"))
-	cmd, err := s.store.QueueCommand(rowID, method, path, body, label, s.cfg.User)
-	if err != nil {
+	if _, err := s.store.QueueCommand(rowID, method, path, body, label, s.cfg.User); err != nil {
 		return fail(fiber.StatusBadRequest, "%s", err.Error())
 	}
 	// Wake the beat waiting for this box, so the work leaves now rather than at
 	// the end of the hold.
 	s.reg.Notify(rowID)
-	_ = cmd
 	return c.Redirect().Status(fiber.StatusSeeOther).To("/installations/" + rowID)
 }
 
@@ -93,22 +91,7 @@ func (s *Server) deleteInstallation(c fiber.Ctx) error {
 	return c.Redirect().Status(fiber.StatusSeeOther).To("/")
 }
 
-// scopeOf names the credential area a path belongs to, from the installation's
-// own route table: anything else is out of reach for a command too.
-func scopeOf(path string) string {
-	switch {
-	case strings.Contains(path, "/clients"):
-		return contract.ScopeClients
-	case strings.HasPrefix(path, "/api/servers"):
-		return contract.ScopeServers
-	case strings.HasPrefix(path, "/api/instance"):
-		return contract.ScopeInstance
-	case strings.HasPrefix(path, "/api/traffic"):
-		return contract.ScopeTraffic
-	case strings.HasPrefix(path, "/api/system"):
-		return contract.ScopeDiagnostics
-	}
-	return ""
-}
-
-var _ = store.StatePending
+// The free-form console takes any request, and the installation's own allow
+// list decides whether it is reachable: a route outside it is refused before it
+// is queued, which is the same answer the installation would give a moment
+// later, minus the round trip.

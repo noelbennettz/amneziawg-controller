@@ -73,22 +73,52 @@ restored volume, a deliberate rotation — but no other box can.
 
 ## The pages
 
-The panel has four pages and no JavaScript. Every action is a form; every form is
-answered with a redirect or a page, and nothing is queued by accident.
+The panel has five pages, follows Material Design 3, and contains no script: every
+control is a form, a link or a native element, so it works with scripting off and
+there is nothing to load before the first pixel.
 
-**Fleet** (`/`) is every installation with its standing: `live`, `stale` or
-`silent` (see [standing](#standing)), how long ago its last beat arrived, what it
-holds, its build and the address it beats from.
+**Fleet** (`/`) is every installation with its standing, how long ago its last
+beat arrived, what it holds, its build and the address it beats from.
 
-**Detail** (`/installations/{id}`) is one box: its document as of the last beat,
-servers and clients, the buttons its credential's scopes allow, every command
-with its state and result, and the row's own actions — rename, issue a rotation
-key, revoke.
+**Installation** (`/installations/{id}`) is one box: what its last beat said, its
+servers as cards, the forms that create or import a server, the readers that ask
+it more, and every command it has been given.
+
+**Server** (`/installations/{id}/servers/{sid}`) is one server, in four tabs:
+
+| Tab | What is there |
+|---|---|
+| Overview | protocol, endpoint, port, subnet, public address, clients — all from the last beat; start and stop; the three readers (details, config, the box's client list) |
+| Clients | every client with its address, allowed IPs, counter, quota and expiry; add; and per client: the `.conf`, the `vpn://` link, both configs, the editor, suspend and activate, the counter reset, delete |
+| Settings | endpoint (with a *clear* switch), MTU, DNS list, the DNS-via-server switch, auto-start |
+| Danger | delete the server, behind typing its name |
 
 **Join keys** (`/keys`) issues batches and lists every key ever issued, with its
 use count and the boxes it enrolled. A revoked key stays in the list, marked.
 
 **Events** (`/events`) is the newest 500 lines of the audit ring.
+
+### Reads are one beat old, and the page says so
+
+The panel cannot call in (D1), so anything not already in the last beat's
+inventory is a *read*: a named GET queued as a command, answered on the next beat,
+shown on the card with its age. The twelve reads are: instance document, servers,
+clients, all clients, traffic, system status and diagnostics; per server: details,
+config, the box's client list; per client: `.conf`, both configs, and the
+`vpn://` link.
+
+The set is closed. A card queues a name, the name maps to one route of the
+installation's allow list, and a path outside that list is refused before it is
+queued — see [CONTRACT.md](CONTRACT.md#the-allow-list-verbatim).
+
+### What the panel cannot do, and why
+
+The installation's own settings, its audit log, its IP refresh and its
+backup/restore are outside every scope a controller credential has, by a decision
+recorded in that repository. The panel therefore does not offer them: reaching
+them would mean storing each box's admin password, which is the thing the scopes
+exist to prevent. Use the box's own panel for those four, and the fleet view for
+everything else.
 
 ### Standing
 
@@ -108,21 +138,32 @@ it appears `live`; there is no state for "registered and deliberately quiet".
 
 ## Commands
 
-A button on the detail page queues an ordinary request against the installation's
-own API:
+Every button queues an ordinary request against the installation's own API. The
+panel checks the route against the allow list and against the scopes the box
+reported before anything is queued: a route outside them is refused with the form
+rather than failing a minute later.
 
-| Button | Request | Scope |
+| Where | Button | Request |
 |---|---|---|
-| Stop | `POST /api/servers/{id}/stop` | `servers` |
-| Start | `POST /api/servers/{id}/start` | `servers` |
-| Suspend | `POST /api/servers/{sid}/clients/{cid}/suspend` | `clients` |
-| Activate | `POST /api/servers/{sid}/clients/{cid}/activate` | `clients` |
-| Config | `GET /api/servers/{sid}/clients/{cid}/config` | `clients` |
+| Installation | Create a server | `POST /api/servers` |
+| Installation | Import a .conf | `POST /api/servers/import` |
+| Installation | Start / Stop on a card | `POST /api/servers/{id}/start` · `/stop` |
+| Server · Overview | Start / Stop | `POST /api/servers/{id}/start` · `/stop` |
+| Server · Settings | Save | `PUT /api/servers/{id}` |
+| Server · Danger | Delete (typed name) | `DELETE /api/servers/{id}` |
+| Server · Clients | Add | `POST /api/servers/{id}/clients` |
+| Client card | Suspend / Activate | `POST …/clients/{cid}/suspend` · `/activate` |
+| Client card | Reset counter | `POST …/clients/{cid}/reset-traffic` |
+| Client card | Save the changes | `PUT …/clients/{cid}` |
+| Client card | Delete | `DELETE …/clients/{cid}` |
+| Any read card | Ask the box | one `GET`, by name |
+| Installation · Commands | Send a request by hand | any allow-listed route |
 
-The panel checks the route against the scopes the installation reported before it
-queues anything: a route outside them is refused with the form, not with a failed
-command. `Queue a request` on the same page takes any other method and path in the
-installation's API.
+The hand-written form takes any method and path the allow list carries, which is
+how an operator reaches the few routes no button happens to cover
+(`/api/traffic`, `PUT …/allowed-ips`, `PUT …/i-settings`,
+`PUT …/suspend-time`, `/api/instances`-shaped edge cases) without waiting for a
+template change.
 
 A command's states are `pending`, `offered`, `acked`, `failed` and `expired`:
 
@@ -138,8 +179,8 @@ A command's states are `pending`, `offered`, `acked`, `failed` and `expired`:
 - **expired** — nobody came back before its life ran out. Its life is three times
   the expected interval, between one minute and fifteen.
 
-A command id is executed once by the installation, and the panel ignores a
-result for a command it has already settled.
+A command id is executed once by the installation, and the panel ignores a result
+for a command it has already settled.
 
 ## Rotation, revocation and restores
 

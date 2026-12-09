@@ -28,13 +28,25 @@ type view struct {
 
 	Rows []rowView
 
-	Row        *rowView
-	Servers    []serverView
-	Commands   []commandView
+	Row     *rowView
+	Servers []serverView
+	// Server is the page of one server, and ServerReads the answers it shows.
+	Server      *serverDetailView
+	ServerReads []readCard
+	// Reads are the installation-level answers on the installation page.
+	Reads    []readCard
+	Commands []commandView
+	// Nav says which rail entry is the current page.
+	Nav        string
 	CanCommand bool
 	CanServers bool
 	CanClients bool
 	Scopes     string
+	// CanScopes answers "may this credential reach this area", for a card that
+	// shows its button only when the answer is yes.
+	CanInstance    bool
+	CanTraffic     bool
+	CanDiagnostics bool
 
 	Keys     []keyView
 	Issued   []store.IssuedKey
@@ -63,7 +75,8 @@ type rowView struct {
 	Interval   string
 }
 
-// serverView is one server of the last inventory.
+// serverView is one server of the last inventory, as a card on the
+// installation page.
 type serverView struct {
 	ID       string
 	Name     string
@@ -71,10 +84,59 @@ type serverView struct {
 	Status   string
 	Endpoint string
 	Subnet   string
+	PublicIP string
+	Port     int
 	Clients  []clientView
+	Reads    []readResult
+	Active   bool
 }
 
-// clientView is one client of the last inventory.
+// serverDetailView is the page of one server: what the last beat said about it,
+// which is the only thing the panel can show without asking, plus the readers
+// that ask.
+type serverDetailView struct {
+	ID           string
+	Name         string
+	Protocol     string
+	Status       string
+	Endpoint     string
+	Subnet       string
+	PublicIP     string
+	Port         int
+	ClientsCount int
+	Clients      []clientView
+	Known        bool // present in the last beat's inventory
+	Active       bool // running, per the last beat
+}
+
+// readCard is one read with the context its two forms need: the row the fetch
+// goes to, the token it must carry, and the page it returns to. It embeds the
+// result, so a template reads {{.Label}} and {{.RowID}} from the same value.
+type readCard struct {
+	readResult
+	RowID string
+	CSRF  string
+	Back  string
+}
+
+// cardCtx is what every read on a page is wrapped with.
+type cardCtx struct {
+	RowID string
+	CSRF  string
+	Back  string
+}
+
+// wrap turns results into cards for one page.
+func (c cardCtx) wrap(reads []readResult) []readCard {
+	out := make([]readCard, 0, len(reads))
+	for _, read := range reads {
+		out = append(out, readCard{readResult: read, RowID: c.RowID, CSRF: c.CSRF, Back: c.Back})
+	}
+	return out
+}
+
+// clientView is one client of the last inventory, with the answers its own
+// buttons produced.
 type clientView struct {
 	ID           string
 	Name         string
@@ -84,6 +146,10 @@ type clientView struct {
 	TrafficUsed  uint64
 	TrafficLimit uint64
 	Suspended    bool
+	Imported     bool
+	SuspendAt    float64
+	CreatedAt    float64
+	Reads        []readCard
 }
 
 // commandView is one queued or settled command.

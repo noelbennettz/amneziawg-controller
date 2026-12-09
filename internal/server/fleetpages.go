@@ -6,7 +6,6 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"amneziawg-controller/internal/contract"
 	"amneziawg-controller/internal/store"
 )
 
@@ -19,33 +18,10 @@ func (s *Server) fleetPage(c fiber.Ctx) error {
 	data := s.baseView(c)
 	data.Title = "Fleet"
 	data.Content = "fleet"
+	data.Nav = "fleet"
 	for _, row := range s.store.Installations() {
 		data.Rows = append(data.Rows, s.rowOf(row))
 	}
-	return c.Type("html").SendString(s.render(data))
-}
-
-// detailPage is one installation: its document, its inventory as of the last
-// beat, and its commands.
-func (s *Server) detailPage(c fiber.Ctx) error {
-	if _, ok := s.sessionUser(c); !ok {
-		return c.Redirect().Status(fiber.StatusSeeOther).To("/login")
-	}
-	row, ok := s.store.Installation(c.Params("id"))
-	if !ok {
-		return fail(fiber.StatusNotFound, "no such installation")
-	}
-	data := s.baseView(c)
-	data.Title = row.Name
-	data.Content = "detail"
-	projected := s.rowOf(row)
-	data.Row = &projected
-	data.Servers = s.serverViews(row)
-	data.Commands = s.commandViews(row.ID)
-	data.CanCommand = canCommand(row)
-	data.CanServers = data.CanCommand && hasScope(row.Scopes, contract.ScopeServers)
-	data.CanClients = data.CanCommand && hasScope(row.Scopes, contract.ScopeClients)
-	data.Scopes = joinStrings(row.Scopes)
 	return c.Type("html").SendString(s.render(data))
 }
 
@@ -59,6 +35,7 @@ func (s *Server) keysPage(c fiber.Ctx) error {
 	data := s.baseView(c)
 	data.Title = "Join keys"
 	data.Content = "keys"
+	data.Nav = "keys"
 	data.DefUses = s.cfg.EnrolUses
 	data.DefHours = s.cfg.EnrolHours
 	now := float64(time.Now().Unix())
@@ -87,6 +64,7 @@ func (s *Server) eventsPage(c fiber.Ctx) error {
 	data := s.baseView(c)
 	data.Title = "Events"
 	data.Content = "events"
+	data.Nav = "events"
 	for _, event := range s.store.Events(500) {
 		data.Events = append(data.Events, eventView{
 			When:         event.At,
