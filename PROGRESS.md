@@ -11,11 +11,6 @@ update with nothing to catch it drifting.
 
 ## State
 
-**2026-12-09 — third pass. Every route a controller credential reaches has a
-form, one installation and one server are five linked pages each, the look is
-headplane's structure in the installation's palette, and the pages are checked in
-a browser rather than imagined.**
-
 | | |
 |---|---|
 | Repository | `github.com/noelbennettz/amneziawg-controller`, branch `main` |
@@ -36,9 +31,35 @@ so the two products look like one. No script anywhere, so the CSP is
 
 Files: the Go module under `cmd/` and `internal/`, `Dockerfile`,
 `docker-compose.yml`, `docker-compose.example.yml`, `Makefile`, `scripts/`
-(`e2e.sh`, `check-licences.sh`, `prune-runs.sh`), `.github/workflows/` (five),
+(`e2e.sh`, `check-licences.sh`, `prune-runs.sh`), `.github/workflows/` (six),
 the eight documents plus this one, `LICENSE`, `THIRD_PARTY_NOTICES.md`.
 
+### Fourth pass, 2026-12-10 — a review of what the third one shipped
+
+The panel was driven in a browser page by page, which found a navigation bug no
+http test could see; the image, the packages and the documents were then checked
+against the code.
+
+The bug: every form posted from a section page was answered with a `303` to the
+server's summary, so **Add a client** dropped the operator out of the list they
+had just added to, and create, import and the raw console went to a page that did
+not hold their button. A form now returns to the page that owns it, and
+`TestAFormReturnsToThePageItWasOn` in `internal/server/redirects_test.go` holds
+all five to it. Found by clicking, not by reading: the http tests asserted the
+status and the queued path, never the `Location`.
+
+Two smaller things the same pass found: nothing served `/favicon.ico`, so every
+page load logged a 404 — there is now an icon, embedded beside the stylesheet;
+and the disclosure under every client was a full-width filled strip, which read
+as a section divider in a table and drowned it. It is a muted caption now and
+only the opened panel gets a surface.
+
+### Third pass, 2026-12-09
+
+Every route a controller credential reaches has a form, one installation and one
+server are five linked pages each, the look is headplane's structure in the
+installation's palette, and the pages were checked in a browser rather than
+imagined.
 ## Where the answers are
 
 | Question | File |

@@ -142,20 +142,27 @@ printed to the log exactly once, on the start that generated it.
 
 ## CI to add with the first code
 
-Same five workflows as the installation, same shape, so that contributing feels
-the same in both repositories:
+Six workflows, the installation's five plus one for the code itself, so that
+contributing feels the same in both repositories:
 
 | Workflow | Runs on | Does |
 |----------|---------|------|
 | `dco.yml` | pull requests | every commit carries `Signed-off-by:` |
 | `lint.yml` | push to `main`, PRs touching `.github/` | actionlint over the workflow files |
 | `licences.yml` | push to `main`, PRs | a strict dependency-licence allowlist |
+| `quality.yml` | push to `main`, PRs | `gofmt`, `vet`, staticcheck, `go test -race`, shellcheck and shfmt |
 | `e2e.yml` | push to `main`, PRs | builds both images, runs the conformance suite |
 | `docker.yml` | push to `main` | multi-arch image, SBOM, cosign keyless signature, `latest` plus a dated tag |
 
-All five keep only the newest three runs of themselves (`scripts/prune-runs.sh 3`),
+All six keep only the newest three runs of themselves (`scripts/prune-runs.sh 3`),
 because a workflow that keeps every run spends the repository's Actions budget
 on history.
+
+`quality.yml` exists apart from `e2e.yml` because nearly everything that breaks
+here breaks on a laptop: an unused import, a template that reads a field a
+handler stopped setting, a script whose quoting only shellcheck notices. A
+failure there reads "fix the code" and takes 90 seconds; the same mistake found
+by the conformance run reads "fix the container" and takes five minutes.
 
 The licence workflow needs the allowlist script from the first dependency that
 is not the standard library, not later.
