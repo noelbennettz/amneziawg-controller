@@ -38,6 +38,7 @@ installation executes against itself and reports on the next beat.
 | [CONTRACT.md](CONTRACT.md) | the wire protocol as the installations speak it today (`api_version` 4), copied from the installation repository |
 | [SECURITY.md](SECURITY.md) | what this service is trusted with, and the rules that keep that trust earned |
 | [AGENTS.md](AGENTS.md) | the conventions an implementation has to follow, and the parts of the installation's stack worth carrying over |
+| [PROGRESS.md](PROGRESS.md) | where the work stands today, and the exact next step |
 
 ## Requirements (when there is code)
 

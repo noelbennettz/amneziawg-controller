@@ -214,9 +214,13 @@ can hold a connection open. Everything it answers is either `200` with work,
 `expired` is reached two ways: a sweep every interval marks commands past
 `expires_at`, or the result arrives after expiry, in which case it is recorded
 and ignored. A command in `offered` that is never confirmed returns to the
-queue — the same `id` is offered again, and the installation's dedup makes that
-harmless. A failed command is never retried: the installation ran it, and the
-failure is an answer.
+queue — the same `id` is offered again, and the installation answers from its
+memory of that id: it runs once and re-sends the answer it gave. That memory
+holds 128 ids for an hour, which is why `expires_at` is capped at 15 minutes: a
+re-offer always falls inside the window, so a command cannot be run twice by
+being retried late. A duplicate result for an id already `acked` is ignored
+rather than applied twice. A failed command is never retried: the installation
+ran it, and the failure is an answer.
 
 ## Durability
 

@@ -135,11 +135,26 @@ installation's business.
   reply as empty, and the queue would fill with commands nobody runs.
 - **Bind `instance_id` once.** It is the primary key for everything after the
   first beat; a row whose `instance_id` changes is a conflict, not an update.
-- **Issue a credential only in the enrolling reply**, never in a later one: the
-  installation stores the first token it is given and does not look again.
+- **Issue a credential only in the enrolling reply**, never in a later one: a
+  later reply carrying `token` replaces the stored credential without asking,
+  which is a rotation nobody requested.
 - **Never trust `timestamp` for staleness.** Use the controller's own clock.
 - **Never log a credential, in either direction.** Prefixes only, and only where
   the operator needs to tell two rows apart.
+- **Keep the re-offer inside an hour.** The installation remembers executed ids
+  for one hour and the last 128 of them; past that a re-delivered command runs
+  again. `expires` (at most 15 minutes) is what keeps a re-offer inside the
+  window, so the two limits have to be reasoned about together.
+
+## Limits the installation enforces
+
+| Limit | Value | Consequence for the controller |
+|-------|-------|--------------------------------|
+| one command | 30 s | a slower request comes back as `error`, not as a status |
+| result body | 256 KiB | longer bodies arrive `truncated`; ask for less |
+| executed ids | 128, remembered 1 h | re-offer only inside the window |
+| long poll | 25 s (`wait_seconds` capped) | the controller must answer within it; its own client timeout is that plus 15 s |
+| beat body | whatever the controller accepts | 1 MiB is the controller's own cap |
 
 ## Conformance checks the controller's e2e must run
 

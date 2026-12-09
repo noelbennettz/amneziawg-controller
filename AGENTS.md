@@ -135,6 +135,7 @@ is not the standard library, not later.
 | `CONTRACT.md` | the copied wire protocol and the conformance list |
 | `SECURITY.md` | the trust model and the rules that keep it |
 | `AGENTS.md` | this file: stack, layout, conventions, CI |
+| `PROGRESS.md` | where the work stands and where the next session starts |
 
 The installation's `DOCS.md` stays authoritative for the protocol itself. When
 the two disagree, the installation is right and this repository is behind.
