@@ -1,0 +1,283 @@
+# AmneziaWG Controller — operator handbook
+
+This document describes AmneziaWG Controller **2026.12.09** and the wire it
+speaks, `api_version` 4. `README.md` is the two-minute version; this is the one
+to come back to.
+
+The controller is not a VPN and holds no keys. It receives a beat from each
+installation, answers with work, and shows the operator what the fleet holds.
+When this document says "installation", it means an
+[AmneziaWG Web UI](https://github.com/noelbennettz/amneziawg-ui) container with
+`WEB_UI_CONTROLLER_PUSH` on.
+
+## Contents
+
+- [What the panel holds](#what-the-panel-holds)
+- [How an installation enrols](#how-an-installation-enrols)
+- [The pages](#the-pages)
+- [Commands](#commands)
+- [Rotation, revocation and restores](#rotation-revocation-and-restores)
+- [Environment variables](#environment-variables)
+- [docker compose parameters](#docker-compose-parameters)
+- [TLS and the reverse proxy](#tls-and-the-reverse-proxy)
+- [Limits](#limits)
+- [Troubleshooting](#troubleshooting)
+- [Removal](#removal)
+
+## What the panel holds
+
+One JSON document, `/var/lib/awg-controller/state.json`, holding four things:
+
+| Collection | What is in it |
+|---|---|
+| installations | one row per enrolled box: its name, its `instance_id`, a `sha256` of its credential and its first eight characters, the last beat's counts and inventory, and when that beat arrived |
+| join keys | `sha256` of each key, its first eight characters, its label, its expiry and its use count |
+| commands | every request queued for a box, its state, and the result once it comes back |
+| events | a ring of 5000 lines: enrolments, refusals, commands, logins, revocations |
+
+The volume is a credential store. It holds no credential in the clear and no
+config, but a copy of it is enough to impersonate this controller to an operator,
+and restoring an older copy revokes every installation enrolled since.
+
+## How an installation enrols
+
+1. **Join keys → Issue.** One action, any number of keys. The table that answers
+   is the only time the plaintext keys exist: the panel stores hashes. Copy it.
+2. **On each installation**, four lines in its environment, then restart:
+
+   ```yaml
+   environment:
+     WEB_UI_CONTROLLER_PUSH: "true"
+     WEB_UI_CONTROLLER_URL: "https://panel.example.com/api/register"
+     WEB_UI_CONTROLLER_TOKEN: "awgj_..."
+     WEB_UI_CONTROLLER_HEARTBEAT_SECONDS: "60"
+   ```
+
+   `WEB_UI_CONTROLLER_URL` is this panel's route spelled out in full; the
+   installation posts to exactly that URL. The key must be at least 32
+   characters — every key this panel issues is 36 — or the installation refuses
+   to start.
+
+3. **The first beat** carries the join key. The panel answers with a credential
+   (`awgn_...`), the installation stores it on its own config volume and stops
+   sending the join key. The row appears in the fleet table, named after the
+   key's label.
+
+What you should see, in order: the key's use count going to 1 on the Join keys
+page; the box in the fleet table within one heartbeat; `enrolled` and then
+`rotated` or nothing further on the Events page; and in the installation's log,
+`controller link: enrolled with https://panel/api/register`.
+
+The join key is single use **per box**: the same box may enrol again with it — a
+restored volume, a deliberate rotation — but no other box can.
+
+## The pages
+
+The panel has four pages and no JavaScript. Every action is a form; every form is
+answered with a redirect or a page, and nothing is queued by accident.
+
+**Fleet** (`/`) is every installation with its standing: `live`, `stale` or
+`silent` (see [standing](#standing)), how long ago its last beat arrived, what it
+holds, its build and the address it beats from.
+
+**Detail** (`/installations/{id}`) is one box: its document as of the last beat,
+servers and clients, the buttons its credential's scopes allow, every command
+with its state and result, and the row's own actions — rename, issue a rotation
+key, revoke.
+
+**Join keys** (`/keys`) issues batches and lists every key ever issued, with its
+use count and the boxes it enrolled. A revoked key stays in the list, marked.
+
+**Events** (`/events`) is the newest 500 lines of the audit ring.
+
+### Standing
+
+The panel has no field for "is this box alive" — the wire does not carry one — so
+it measures arrival:
+
+| Standing | Meaning |
+|---|---|
+| `live` | heard from within two expected intervals |
+| `stale` | up to five |
+| `silent` | beyond five, or never heard from since enrolment |
+
+The expected interval is measured from the gap between the box's own beats, and
+is the number shown beside the standing. A box configured with
+`WEB_UI_CONTROLLER_HEARTBEAT_SECONDS=0` still posts at its default interval, so
+it appears `live`; there is no state for "registered and deliberately quiet".
+
+## Commands
+
+A button on the detail page queues an ordinary request against the installation's
+own API:
+
+| Button | Request | Scope |
+|---|---|---|
+| Stop | `POST /api/servers/{id}/stop` | `servers` |
+| Start | `POST /api/servers/{id}/start` | `servers` |
+| Suspend | `POST /api/servers/{sid}/clients/{cid}/suspend` | `clients` |
+| Activate | `POST /api/servers/{sid}/clients/{cid}/activate` | `clients` |
+| Config | `GET /api/servers/{sid}/clients/{cid}/config` | `clients` |
+
+The panel checks the route against the scopes the installation reported before it
+queues anything: a route outside them is refused with the form, not with a failed
+command. `Queue a request` on the same page takes any other method and path in the
+installation's API.
+
+A command's states are `pending`, `offered`, `acked`, `failed` and `expired`:
+
+- **pending** — queued, not yet handed to a beat.
+- **offered** — carried by a reply. Not done: if the installation comes back
+  without an answer, the same command is offered again, with the same id.
+- **acked** — a 2xx came back. A `download` link appears when the reply carried a
+  body, which is how a client's `.conf` leaves this panel; it is served from
+  memory, never written to the volume.
+- **failed** — a non-2xx, or an `error` in the result (an expired command, a body
+  that is not base64). **A failed command is never retried**: the installation ran
+  it, and the failure is an answer.
+- **expired** — nobody came back before its life ran out. Its life is three times
+  the expected interval, between one minute and fifteen.
+
+A command id is executed once by the installation, and the panel ignores a
+result for a command it has already settled.
+
+## Rotation, revocation and restores
+
+**Rotation** is three steps, because the panel cannot speak to an installation to
+hand it a new credential:
+
+1. Detail page → **Issue a rotation key**. A single-use key labelled with the
+   box's name appears; copy it.
+2. Put it in that box's `WEB_UI_CONTROLLER_TOKEN` and restart the container.
+3. The box notices its environment changed, sends the key, and receives a new
+   credential. The old one stops working the moment the new one is used, because
+   the row's hash is replaced rather than a second row added.
+
+**Revocation** is deletion: the row is dropped, the box's next beat is refused
+with `401`, and it does not fall back to its join key — that key was spent at
+enrolment. The box keeps trying, at its interval, forever; the panel writes one
+`beat-refused` event per source per five minutes, not one per beat.
+
+**Restoring an older `state.json`** revokes every installation enrolled after that
+copy, because their credentials' hashes are not in it. Each box then needs a fresh
+join key. Restore the volume and the fleet together, or not at all.
+
+## Environment variables
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `CONTROLLER_PORT` | `8443` | listen port |
+| `CONTROLLER_DATA_DIR` | `/var/lib/awg-controller` | where `state.json` and `secret.key` live |
+| `CONTROLLER_USER` | `admin` | the operator's login name |
+| `CONTROLLER_PASSWORD` | generated | twelve characters at least; hashed on start. Unset on the first start, one is generated and printed once |
+| `CONTROLLER_SESSION_HOURS` | `12` | how long a login lasts |
+| `CONTROLLER_TLS_CERT`, `CONTROLLER_TLS_KEY` | — | terminate TLS in the process; both or neither |
+| `CONTROLLER_SECURE_COOKIE` | `false` | mark the session cookie `Secure` without owning a certificate, for a proxy that terminates TLS |
+| `CONTROLLER_TRUST_PROXY` | `false` | read the client address from `X-Forwarded-For`; only behind a proxy that appends it |
+| `CONTROLLER_INSECURE_HTTP` | `false` | development only: start without TLS. Refused unless on, and warns on every start |
+| `CONTROLLER_ENROL_DEFAULT_USES` | `1` | default use count for a new join key |
+| `CONTROLLER_ENROL_HOURS` | `24` | default join-key lifetime |
+
+A value that changes what the service trusts is refused when it is malformed
+rather than ignored: a typo in `CONTROLLER_TRUST_PROXY` would otherwise look like
+a working deployment whose refusal throttle counts the proxy's address.
+`CONTROLLER_PASSWORD` is refused when it is shorter than twelve characters or is
+`changeme`, and it replaces the stored hash on the start that differs from it.
+
+## docker compose parameters
+
+`docker-compose.example.yml` is line-annotated. The keys:
+
+| Key | Meaning |
+|---|---|
+| `image` | `ghcr.io/noelbennettz/amneziawg-controller:latest`, or a dated tag that does not move |
+| `ports` | one TCP port. `127.0.0.1:8443:8443` with a proxy in front; `8443:8443` when this process terminates TLS |
+| `environment.*` | the variables above; `CONTROLLER_INSECURE_HTTP: "true"` is what the default file sets for a loopback deployment |
+| `volumes` | `data:/var/lib/awg-controller`. A host directory works the same way |
+| `restart` | `unless-stopped`; the process drains its connections on `SIGTERM` |
+| `cap_add`, `devices`, `sysctls`, `network_mode` | none of them. This service needs no capability, no tunnel device and no host network |
+
+## TLS and the reverse proxy
+
+**In the process.** `CONTROLLER_TLS_CERT` and `CONTROLLER_TLS_KEY`, both, with the
+certificate re-read on the next start rather than on renewal. The image runs as
+uid 65532, so the files must be readable by it.
+
+**In front.** Any proxy that passes a request body and does not time out early.
+The one setting that matters:
+
+```nginx
+proxy_read_timeout 75s;
+```
+
+The panel holds a beat for up to 25 seconds waiting for work, and the installation
+waits 40. A proxy that cuts at 15 turns every idle beat into a reconnect: nothing
+breaks, but a command then waits for the next beat. With the proxy terminating
+TLS, set `CONTROLLER_SECURE_COOKIE=true`, and `CONTROLLER_TRUST_PROXY=true` if it
+appends `X-Forwarded-For`.
+
+## Limits
+
+| Limit | Value | Why |
+|---|---|---|
+| a beat's body | 1 MiB | larger is `413` and one event |
+| a held beat | 25 s | under the installation's 40 s client timeout, and above its 1 s "answered at once" floor |
+| commands per reply | 4 | the installation runs them in order |
+| a command's life | `3 × interval`, 60 s to 15 min | under the installation's one-hour memory of executed ids |
+| result body | 256 KiB | the installation's cap; longer arrives marked truncated |
+| events ring | 5000 lines | not history; if it is not enough, that is a different feature |
+| command history | 24 h, 200 per installation | settled commands only |
+
+## Troubleshooting
+
+**The box never appears.** Check `docker logs` on the installation: it prints the
+URL it beats to on startup, and `controller link to ... failed` with the reason.
+The usual causes are a URL that is not this panel's `/api/register` spelled in
+full, a key that was already used by another box, and a key shorter than 32
+characters (the container refuses to start and says so).
+
+**`401` on every beat.** The box's credential is not in this panel's `state.json`:
+its row was deleted, or an older `state.json` was restored. Issue a fresh key, put
+it in `WEB_UI_CONTROLLER_TOKEN` and restart the box. Leaving the old key there does
+nothing — it was spent at enrolment.
+
+**`426` on every beat.** The installation speaks a newer contract than this build.
+Upgrade the panel; the row is left untouched in the meantime.
+
+**A row says `conflict`.** One credential was presented with a different
+`instance_id`, which usually means a volume was copied from another box. The row is
+marked and not rewritten; delete the copy, or enrol it with its own key.
+
+**A row flaps between two addresses.** Two boxes share one credential and one
+`instance_id` — a volume restored onto a second host. The panel cannot tell which
+is which; it shows the last address that beat. Delete the row and re-enrol one of
+them with a fresh key.
+
+**A command sits at `pending`.** No beat is arriving: check the standing column. If
+it is `live` and the command still does not leave, a proxy in front is cutting the
+hold — see [TLS and the reverse proxy](#tls-and-the-reverse-proxy).
+
+**Locked out of the login.** The password is in the volume as a hash and cannot be
+recovered. Set `CONTROLLER_PASSWORD` in the environment and restart: the panel
+replaces the stored hash on the start that differs from it.
+
+## Removal
+
+| Command | What it deletes |
+|---|---|
+| `docker compose stop` | the container process. The volume and `state.json` stay; every installation's credential survives, so restarting brings the fleet back as it was |
+| `docker compose down` | the container. The named volume stays. `up -d` again is the same panel |
+| `docker compose down -v` | the container **and the volume**: `state.json`, `secret.key`, every installation row, join key and command. Every enrolled box now beats into a `401`; re-enrol them with fresh keys |
+| `docker image rm ghcr.io/noelbennettz/amneziawg-controller:latest` | the image cache only; nothing in the volume is touched |
+| host firewall / reverse proxy rules | not touched. If a proxy rule forwards to this container, remove it by hand |
+
+Removing the panel does not touch the installations: they keep beating into a
+closed port, log one line per failure every five minutes, and keep serving their
+own operator. Nothing on a box has to change to stop using a controller except
+`WEB_UI_CONTROLLER_PUSH`, which can be set to `false`.
+
+## The wire
+
+`CONTRACT.md` is the copied protocol: the shape of a beat, the reply, a command
+and a result, the status code for each refusal, and the limits the installation
+enforces. That document is the reference for anything a page does not explain.

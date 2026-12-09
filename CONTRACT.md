@@ -1,6 +1,7 @@
 # The wire contract
 
-Copied from `noelbennettz/amneziawg-ui` at commit `2ddc79b`, from
+Copied from `noelbennettz/amneziawg-ui` at commit `f16f617` (unchanged since
+`2ddc79b`), from
 `web-ui/api/controller.go` and `web-ui/api/types.go`, where `ControllerAPIVersion`
 is **4**. The installation's `DOCS.md` (section *Central control panel*) is the
 authoritative prose; this file is the receiver's copy of the shapes, kept here so
@@ -168,3 +169,61 @@ installation's business.
 6. A beat with a revoked credential is `401`.
 7. A beat with `api_version` 5 is `426`, and the row is left untouched.
 8. An installation with `heartbeat: 0` appears once and is never marked offline.
+
+## What the receiver relies on, and what the wire does not say
+
+These are the places where the shape of the document is thinner than a receiver
+would like. Each was read out of the installation's source, not out of its prose.
+
+**`controller.heartbeat` means "push mode is on", not "the beats repeat".**
+`internal/httpapi/instance.go` fills it from `Controller.Pushes()`, which stays
+true for an installation started with `WEB_UI_CONTROLLER_HEARTBEAT_SECONDS=0`. No
+field carries "I will not beat again", so a receiver cannot learn it from the
+document: silence has to be measured, which is what the controller does
+(`observed_interval` and the standing column in `DOCS.md`).
+
+**There is no heartbeat interval on the wire.** `InstanceInfo` has
+`uptime_seconds` and `timestamp` and nothing about cadence, and `wait_seconds` is
+how long this beat may be held, not how often the next one comes. A receiver that
+wants to size staleness or a command's life has to measure the gap between beats,
+or steer it with `retry_after_seconds`.
+
+**A credential and a join key have a 32-character floor.**
+`internal/config/controller.go` refuses a `WEB_UI_CONTROLLER_TOKEN` shorter than
+`MinTokenLength` (32) at startup, before it ever beats. Every secret this service
+issues is `prefix + 32 characters of base64url` = 36–37 characters.
+
+**The registration URL is the installation's whole URL.**
+`internal/controllerlink/beat.go` posts to `WEB_UI_CONTROLLER_URL` as given, so the
+operator has to write this panel's route in full
+(`https://panel.example.com/api/register`). The installation's own
+`docker-compose.example.yml` shows `/instances/register`, which is an example of a
+path, not the path this service serves.
+
+**`id` and `expires` are required in practice, and both are `omitempty`.**
+`internal/controllerlink/execute.go` refuses to deduplicate a command with an
+empty id and skips the expiry check when `expires` is absent. A command without
+the id would run once per delivery; one without the expiry would run whenever it
+arrived.
+
+**A reply faster than one second is not a long poll.** `nextDelay` in
+`internal/controllerlink/beat.go` treats a reply inside `fastReply` (1 s) as
+the sign of a plain endpoint and falls back to the configured interval; a reply
+that took longer, even an empty `204`, sends the installation straight back.
+`retry_after_seconds` is clamped to 5 s … 1 h (`clampRetry`).
+
+**An empty reply can be `204` with no body at all.** The installation answers a
+`204` by decoding nothing and treating the wait as over.
+
+## Where the conformance checks live
+
+| Check | Where it runs |
+|-------|----------------|
+| a join key is answered `200` with `token`, and the next beat with it is accepted | `internal/server/pipeline_test.go`, `scripts/e2e.sh` |
+| a `POST` reaches an installation and the result carries its status and body | `scripts/e2e.sh` (against the image), and by hand against a real installation |
+| the same command id delivered twice runs once | `internal/server/command_test.go`, `internal/harness` |
+| a command past `expires` is not run and answers with `error` | `internal/harness` (`execute`), `internal/store` expiry sweep |
+| a route outside the scopes is refused | `internal/server/pages_test.go`, `scripts/e2e.sh` (400 before it is queued) |
+| a revoked credential is `401` | `internal/server/pipeline_test.go`, `scripts/e2e.sh` |
+| `api_version` 5 is `426` and the row is untouched | `internal/store/store_test.go`, `internal/server/pipeline_test.go`, `scripts/e2e.sh` |
+| an installation with heartbeat `0` appears once | not provable from the wire — see above; it appears and keeps beating |

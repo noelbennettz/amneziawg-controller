@@ -51,9 +51,8 @@ capability. What it would add is the requirement to store a credential that
 works against each box, and to be able to reach each box — which is the exact
 port-forward problem this service exists to remove.
 
-*Cost:* nothing arrives between beats. A box whose heartbeat is `0` registers
-once and then says nothing; the controller knows it exists and nothing more.
-That state is shown as `registered, silent`, not as `offline`.
+*Cost:* nothing arrives between beats, so "is it alive" can only be answered by
+when a beat last arrived. See D9: the wire has no field for it.
 
 ### D2 — Credentials are stored as hashes
 
@@ -146,6 +145,36 @@ strand a reply that can no longer be delivered. One waiter makes the queue's
 consumer unambiguous.
 
 
+### D9 - Silence is measured, not announced
+
+The controller stores the controller's own arrival time for every beat, and the
+gap between the last two, and decides `live` / `stale` / `silent` from those.
+
+*Why:* the wire has no heartbeat interval and no "I will stop beating" field.
+`controller.heartbeat` reports that push mode is on, which stays true for a box
+with `WEB_UI_CONTROLLER_HEARTBEAT_SECONDS=0` - and the installation's own code
+keeps beating at its default interval in that case, whatever its documentation
+says. A receiver that trusted either field would show a dead box as living.
+
+*Cost:* the first beats of a new installation have no measured gap, so the
+fallback is a minute and the first minutes of standing are approximate. A box that
+really does go quiet is called `silent` five intervals late, which is deliberate:
+false alarms cost more than a late one.
+
+### D10 - Mutations travel through forms, not a JSON write API
+
+There is a JSON read API (`/api/installations`, `/api/events`) and no JSON write
+API: every change is a form POST with a double-submit CSRF token.
+
+*Why:* the browser is the only client, the token is already in the page it came
+from, and a second write surface would be the same guard, the same scopes and no
+user. The route a command may reach is decided in one place (`scopeOf`), not in
+an API and a page.
+
+*Cost:* scripting the panel means either driving its forms or speaking the beat
+protocol directly, which is what `scripts/e2e.sh` does. A JSON write API is a
+small, additive change if something ever needs it.
+
 ## The operator's flows
 
 **Enrol a batch.** Generate N join keys in one action, each with a label. Copy
@@ -167,35 +196,38 @@ replaced, not appended.
 
 ## Roadmap
 
-Three cuts, each usable on its own.
+Three cuts, each usable on its own. The first two are built and shipped in the
+first release; the third is built except for the two items named at the end.
 
-### Cut 1 — visible
+### Cut 1 - visible (built)
 
 Store, operator login, `POST /api/register` (verify, upsert, `204`), join keys,
-the fleet table, and `last_seen` staleness.
+the fleet table, and the standing column.
 
-*Acceptance:* a `curl` beat makes a row appear; a beat with the wrong credential
-is `401`; a beat carrying `api_version` 9 is refused and logged; a deleted row's
-next beat is `401`; an installation with heartbeat `0` shows as
-`registered, silent`.
+*Acceptance:* all of it is in `scripts/e2e.sh` and the in-process suite, except
+the `heartbeat: 0` case, which the wire cannot express (D9).
 
-### Cut 2 — operable
+### Cut 2 - operable (built)
 
 Command queue, long poll, `start`/`stop` and `suspend`/`activate` buttons, the
 `token` field in the enrolment reply, the events page.
 
-*Acceptance:* pressing stop reaches the installation and comes back with its
-status; a resent command does not run twice; an expired command never runs; a
-failed command is shown as failed and not retried.
+*Acceptance:* a command reaches an installation and comes back with its status; a
+resent command does not run twice; an expired command never runs; a failed command
+is shown as failed and not retried. Verified against the real installation image
+(`f16f617a`) as well as in the suite.
 
-### Cut 3 — legible
+### Cut 3 - legible (built, except two items)
 
-Detail page with servers and clients, `.conf` and QR retrieval through command
-results, conflict detection, rotation guidance on the row, contract-version
-matrix in the e2e.
+Detail page with servers and clients, `.conf` retrieval through command results,
+conflict detection, rotation guidance on the row.
 
-*Acceptance:* the pinned-digest e2e passes, including a deliberate
-`api_version` mismatch which must be refused with an event.
+Not built: **QR codes** (a `.conf` and a `vpn://` link are what any QR encoder
+consumes, and a QR library is a dependency this image has not needed yet) and the
+**contract-version matrix in a cross-repository e2e** (the conformance suite runs
+against this image and the wire; pinning the installation's digest is the next
+step, and it is the one place where the other repository's release can break this
+one).
 
 ## Risks
 

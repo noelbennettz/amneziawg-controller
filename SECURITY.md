@@ -50,7 +50,7 @@ response they are given.
 
 | Attack | Answer |
 |--------|--------|
-| Password guessing | argon2id at 19 MiB / t=2 / p=1, so each attempt costs the attacker time and the service memory; per-source and global failure budgets |
+| Password guessing | argon2id at 19 MiB / t=2 / p=1, so each attempt costs the attacker time and the service memory; five failures from one address inside fifteen minutes block it, and a generated password is 24 characters of base64url |
 | Credential stuffing against the beat | uniform `401`, constant-time hash comparison, per-source throttle, one event per refusal |
 | A leaked join key | single use, expires, counted per newly bound `instance_id`; a used key is worthless |
 | Cross-site request forgery | double-submit cookie on every session route that changes state; the beat carries no cookie and needs none |
@@ -70,7 +70,8 @@ response they are given.
    place it appears; a page reload must not be able to show it again.
 3. **Refuse without TLS.** Starting without `CONTROLLER_TLS_CERT`/`KEY`, or
    behind a proxy, requires `CONTROLLER_INSECURE_HTTP=true` and logs a warning
-   on every start.
+   on every start. A password shorter than twelve characters, or `changeme`, is
+   refused: this one login reaches the whole fleet.
 4. **Trust `X-Forwarded-For` only when `CONTROLLER_TRUST_PROXY=true`**, or the
    throttle becomes a way to evade itself.
 5. **Hash before comparing, and compare in constant time.**
@@ -79,7 +80,11 @@ response they are given.
 7. **A failed command is not a retry.** Retrying an action that already ran is
    how a "stop" becomes a "start".
 8. **`state.json` is a credential store.** Any export of it is as sensitive as
-   the volume; the UI must say so where an operator would back it up.
+   the volume; `DOCS.md` says so where an operator backs it up.
+9. **A string from the HTTP layer is copied before it is stored.** fiber and
+   fasthttp hand out strings that alias the connection's buffer; a queued
+   command whose path was not copied was rewritten by the next request on that
+   connection, which is a bug this project shipped once and then fixed.
 
 ## Deletion, revocation and backups
 

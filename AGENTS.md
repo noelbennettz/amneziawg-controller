@@ -26,6 +26,7 @@ operator running both should not have to learn two sets of behaviours.
 | HTTP | `github.com/gofiber/fiber/v3` |
 | Templates | `html/template`, embedded with `embed`, one file per page |
 | Storage | one JSON file, write-temp-and-rename, debounced |
+| Dependencies | vendored: `vendor/` is committed, the image builds with `-mod=vendor`, and a dependency bump is `go get` + `go mod tidy` + `go mod vendor` in one commit |
 | Password | argon2id, RFC 9106's second recommended option: 19 MiB, t=2, p=1, 16-byte salt, 32-byte key |
 | Password ceilings | refuse to hash or verify above 256 MiB, t=10, p=8 — a hash string can be attacker-supplied |
 | Legacy hashes | `base64(sha256)` is refused, not migrated |
@@ -35,11 +36,10 @@ operator running both should not have to learn two sets of behaviours.
 | Audit | JSON lines per event, never a request body, never a credential |
 | Version | `-X` injected `Version`, `Commit`, `BuildTime`, defaults `dev` / `unknown` |
 
-**One deliberate divergence:** the installation's CSP nonce is generated once per
-process because its loader page is cached in memory. The controller renders every
-page per request, so it uses a per-response nonce, and it does **not** fall back
-to `unsafe-inline` — that fallback exists for a front end that could fail to
-prepare, and the controller has no front end to prepare.
+**One deliberate divergence:** there is no script at all. Every page is a form and
+a table, so `script-src` is `'none'` and no nonce is issued - a per-response nonce
+would allow strictly more than the panel needs. The stylesheet is one file served
+from `/static/app.css`, which is why `style-src` is `'self'` and not `'none'`.
 
 The password rule is not a starting point to tune later: 19 MiB / t=2 / p=1 is
 what the ecosystem settled on, and a fleet panel that hashes cheaply is a fleet
@@ -48,12 +48,18 @@ panel that has been attacked.
 ## Module layout
 
 ```
-cmd/awg-controller/     main: flags, TLS, startup line, shutdown
-internal/contract/      the copied wire types and ControllerAPIVersion
-internal/store/         state.json, debounce, atomic write, collections
-internal/registry/      one waiter per installation, long poll
-internal/server/        fiber app, routes, middleware, sessions, CSRF
-internal/server/views/  templates
+cmd/awg-controller/     main.go (environment, TLS, startup line, shutdown)
+                        config.go (the variables, the password bootstrap)
+internal/contract/      the copied wire types and APIVersion
+internal/store/         store.go (file, lock, debounce), model.go, installations.go
+                        (the beat pipeline), join.go, queue.go, history.go,
+                        fleet.go (staleness), ring.go, credentials.go
+internal/registry/      one waiter per installation, long poll, queue hand-off
+internal/server/        app.go (routes, middleware), beat.go, pages.go,
+                        fleetpages.go, actions.go, keyactions.go, password.go,
+                        session.go, views.go, viewfuncs.go
+internal/server/views/  layout.html, fleet.html, detail.html, commands.html,
+                        keys.html, login.html, app.css
 internal/harness/       a scripted installation, for tests only
 ```
 
@@ -82,10 +88,11 @@ import upwards is a package that is doing two things.
 | `CONTROLLER_PORT` | `8443` | listen port |
 | `CONTROLLER_DATA_DIR` | `/var/lib/awg-controller` | `state.json`, `secret.key` |
 | `CONTROLLER_USER` | `admin` | operator login name |
-| `CONTROLLER_PASSWORD` | generated | hashed on first start into `state.json`; the generated one is printed once |
+| `CONTROLLER_PASSWORD` | generated | at least 12 characters, `changeme` refused; hashed on start and replaced when the environment differs. Generated on a first start with none, and printed exactly once |
 | `CONTROLLER_SESSION_HOURS` | `12` | session lifetime |
 | `CONTROLLER_TLS_CERT`, `CONTROLLER_TLS_KEY` | — | terminate TLS in-process |
 | `CONTROLLER_TRUST_PROXY` | `false` | read the client address from `X-Forwarded-For` |
+| `CONTROLLER_SECURE_COOKIE` | `false` | mark the session cookie `Secure` behind a proxy that terminates TLS |
 | `CONTROLLER_INSECURE_HTTP` | `false` | development only; refuse to start without TLS or this |
 | `CONTROLLER_ENROL_DEFAULT_USES` | `1` | default use count for a new join key |
 | `CONTROLLER_ENROL_HOURS` | `24` | default join-key lifetime |
@@ -140,11 +147,18 @@ is not the standard library, not later.
 The installation's `DOCS.md` stays authoritative for the protocol itself. When
 the two disagree, the installation is right and this repository is behind.
 
-## Definition of done for the first cut
+## Definition of done for a release
 
-- `go build ./...`, `go vet ./...`, `go test ./...` clean, `gofmt -l` empty.
-- The store, the registry and the beat pipeline have unit tests, including the
-  negative table from [CONTRACT.md](CONTRACT.md#answers-the-controller-must-produce).
-- `internal/harness` enrols, receives work and reports it, all in-process.
-- `docs` updated in the same commit as the behaviour: this repository's rule is
-  that a behaviour change without its documentation is an unfinished change.
+- `go build ./...`, `go vet ./...`, `go test ./...` clean, `gofmt -l cmd internal`
+  empty.
+- `scripts/e2e.sh` passes against the built image: enrolment, every refusal in
+  `CONTRACT.md`, a command reaching a held beat, its result settling it, and
+  revocation.
+- The suite covers the negative table from
+  [CONTRACT.md](CONTRACT.md#answers-the-controller-must-produce), including the
+  `api_version` mismatch and the row it must leave untouched.
+- `internal/harness` enrols, receives work and reports it, all in process.
+- `scripts/check-licences.sh` passes: no dependency outside the allowlist, and no
+  exception list unless one is written down with its reason.
+- docs updated in the same commit as the behaviour: this repository's rule is that
+  a behaviour change without its documentation is an unfinished change.

@@ -11,67 +11,70 @@ update with nothing to catch it drifting.
 
 ## State
 
-**2026-12-09 — design only. No Go code, no `go.mod`, no CI, no remote.**
+**2026-12-09 — first release. Cut 1 and Cut 2 are built; Cut 3 is built except
+QR codes and a cross-repository pinned-digest e2e.**
 
 | | |
 |---|---|
-| Repository | local, `/home/bro/cline/repo/amneziawg-controller`, branch `main`, never pushed |
-| Licence | AGPL-3.0, copied from the installation |
-| Implements | `api_version` 4, copied from `noelbennettz/amneziawg-ui` at `2ddc79b` — see [CONTRACT.md](CONTRACT.md) |
-| The installation side | finished and live; nothing there changes for this service to exist |
+| Repository | `github.com/noelbennettz/amneziawg-controller`, branch `main` |
+| Image | `ghcr.io/noelbennettz/amneziawg-controller`, tags `latest` and `YYYY.MM.DD` |
+| Licence | AGPL-3.0 |
+| Implements | `api_version` 4, copied from `noelbennettz/amneziawg-ui` at `f16f617` — see [CONTRACT.md](CONTRACT.md) |
+| Verified against | the published installation image, commit `f16f617a`: enrolment, a beat, a `GET /api/servers` command over the long poll, its result, and revocation |
+| Dependencies | vendored in `vendor/`; the image builds offline with `-mod=vendor` |
 
-Files: `README.md`, `DESIGN.md`, `ARCHITECTURE.md`, `CONTRACT.md`, `SECURITY.md`,
-`AGENTS.md`, `PROGRESS.md`, `LICENSE`, `.gitignore`.
+Files: the Go module under `cmd/` and `internal/`, `Dockerfile`,
+`docker-compose.yml`, `docker-compose.example.yml`, `Makefile`, `scripts/`
+(`e2e.sh`, `check-licences.sh`, `prune-runs.sh`), `.github/workflows/` (five),
+the seven documents, `LICENSE`, `THIRD_PARTY_NOTICES.md`.
 
 ## Where the answers are
 
 | Question | File |
 |----------|------|
 | What may a credential reach, and what does a beat look like? | [CONTRACT.md](CONTRACT.md) |
-| Why is it push-only, and why hashes instead of tokens? | [DESIGN.md](DESIGN.md), decisions D1–D8, each with its cost |
-| Which stack, which packages, which environment variables? | [AGENTS.md](AGENTS.md) |
-| Which tables, which routes, which port, which volume? | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| What does an operator do, and what does each variable mean? | [DOCS.md](DOCS.md) |
+| Why is it push-only, why hashes, why is silence measured? | [DESIGN.md](DESIGN.md), decisions D1–D10, each with its cost |
+| Which packages, which tables, which routes, which pipeline? | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| Which stack and which conventions? | [AGENTS.md](AGENTS.md) |
 
-The decisions are D1 (push only, it never dials), D2 (hashes only), D3
-(single-use join keys), D4 (rotation is a manual three-step), D5 (deletion is
-revocation), D6 (the command vocabulary is the REST API), D7 (at-least-once,
-deduplicated by the installation), D8 (one waiter per installation). A session
-does not need to relitigate any of them; it needs to read the cost next to each
-one before proposing a change.
+The decisions are D1 (push only), D2 (hashes only), D3 (single-use join keys),
+D4 (rotation is a manual three-step), D5 (deletion is revocation), D6 (the command
+vocabulary is the REST API), D7 (at-least-once, deduplicated by the installation),
+D8 (one waiter per installation), D9 (silence is measured, not announced), D10
+(mutations travel through forms). A session does not need to relitigate any of
+them; it needs to read the cost next to each one before proposing a change.
 
 ## Next session starts here
 
-Cut 1 of [the roadmap](DESIGN.md#roadmap), in this order:
-
-1. `go.mod`, `cmd/awg-controller/main.go`, flags, the one startup line.
-2. `internal/contract/` — copy the wire types with a provenance header; declare
-   the supported `api_version` range.
-3. `internal/store/` — `state.json`, debounce, atomic write, installations,
-   join keys, the events ring.
-4. `internal/server/` — fiber app, operator login (argon2id, session cookie),
-   `POST /api/register` (verify → upsert → `204`), join-key issue and revoke.
-5. Views: the fleet table, staleness, `registered, silent`.
-6. `internal/harness/` — the scripted installation the tests use.
-7. CI with the first code: `dco`, `lint`, `licences`, `docker`; `e2e` once
-   there is a controller image to start.
-
-Its acceptance conditions are in the roadmap section, not repeated here.
+1. **The cross-repository e2e.** Pin the installation image by digest in a file
+   the workflow reads, start it in push mode against the controller image, and
+   drive a real command. This is the only place where the other repository's
+   release can break this one, and today it is verified by hand.
+2. **QR codes** on the detail page, if an operator asks: a `.conf` and a `vpn://`
+   link are already downloadable; a QR is one dependency and one `<img>`.
+3. **The events ring is not history.** Retention is an open question in
+   [DESIGN.md](DESIGN.md); a real store is a different feature.
 
 ## Open questions
 
 - Warning on importing an older `state.json`, or a "re-enrol all" helper.
-- Retention for the events ring: a ring is not history, and history would be a
-  different feature with a different store.
+- Retention for the events ring, and whether "who stopped that server last week"
+  is ever a question this panel must answer.
 - TOTP: not before the service faces the public internet.
+- Whether a box that shares one credential and one `instance_id` with another
+  (a volume restored onto a second host) can be detected at all. Today the row
+  flaps between two addresses and the panel says so; it cannot tell them apart.
 
 ## Environment notes
 
-- This machine runs **rootless Docker**, and a container cannot reach a port
-  listening on the host through the bridge gateway. Tests that start the
-  controller and an installation as separate containers belong in CI; locally,
-  skip them and say why in the test's own output.
+- This machine runs **rootless Docker**. `go mod download` inside a BuildKit step
+  hangs here (the Go resolver against the rootless DNS), which is why the module
+  is vendored and the image builds with `-mod=vendor`. The same Dockerfile works
+  on a GitHub runner either way, and the vendor directory is what makes a build
+  here and a build there produce the same binary.
 - `amneziawg-ui` at `/home/bro/cline/repo/amneziawg-ui` is the authoritative
   source for the contract. If its `ControllerAPIVersion` moves past 4, re-copy
   `CONTRACT.md` and record the new commit in its header and in the table above.
-- When the GitHub repository is created: **Public**, default branch `main`,
-  secret scanning and push protection on, then add the remote and push.
+- `scripts/e2e.sh` opens `127.0.0.1:18443` and removes its container and volume
+  on exit, including on failure. It is the only test that needs Docker.

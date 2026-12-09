@@ -8,20 +8,20 @@ installations other than a single HTTP route.
 
 ```
                        operator
-                          │  HTTPS, argon2id + session cookie
+                          │  HTTPS, argon2id + signed session cookie
                           ▼
- ┌────────────────────────────────────────────────────────────────────────┐
- │ controller process                                                     │
- │                                                                        │
- │  server (fiber v3)                                                     │
- │   ├─ UI:      /, /installations/{id}, /keys, /events, /login           │
- │   ├─ API:     /api/installations, /api/join-keys, /api/events          │
- │   └─ beat:    POST /api/register  ◄── the only unauthenticated route   │
- │        │                                                               │
- │        ├──► registry: one waiter per installation, long poll           │
- │        ├──► store:    installations, commands, join keys, events       │
- │        └──► views:    html/template, one file per page                 │
- └───────┬────────────────────────────────────────────────────────────────┘
+ ┌───────────────────────────────────────────────────────────────────────┐
+ │ controller process                                                    │
+ │                                                                       │
+ │  internal/server (fiber v3)                                           │
+ │   ├─ pages:   /, /installations/{id}, /keys, /events, /login          │
+ │   ├─ reads:   /api/installations, /api/events, /status                │
+ │   └─ beat:    POST /api/register  ◄── the only route without a session │
+ │        │                                                              │
+ │        ├──► internal/registry: one waiter per installation, long poll  │
+ │        ├──► internal/store:    installations, commands, join keys, events │
+ │        └──► views:             html/template, embedded, one file per page │
+ └───────┬───────────────────────────────────────────────────────────────┘
          │ volume /var/lib/awg-controller
          ▼
    state.json     debounced atomic write, 1 s
@@ -34,20 +34,20 @@ The installations point at `POST /api/register` and hold it open:
  installation          controller
       │                     │
       │ beat + join key     │
-      ├────────────────────►│ hash, look up, enrol
-      │◄────────────────────┤ 200 {"token":"awgn_…"}
+      ├────────────────────►│ hash, look up, issue a credential
+      │◄────────────────────┤ 200 {"token":"awgn_…","retry_after_seconds":5}
       │                     │
       │ beat + new token    │
       ├────────────────────►│  ── holds the request up to 25 s ──
       │                     │      ▲
       │                     │      └─ operator presses stop
-      │◄────────────────────┤ 200 {"commands":[{id,method,path,…}]}
+      │◄────────────────────┤ 200 {"commands":[{id,method,path,expires,…}]}
       │                     │
       │ runs the request    │
       │ against itself      │
       │                     │
       │ beat + results      │
-      ├────────────────────►│ command acked, event written
+      ├────────────────────►│ command settled, event written
       │◄────────────────────┤ 204
 ```
 
@@ -58,19 +58,29 @@ depends on `registry` and `store`; `registry` depends on `store`; nothing under
 `store` imports anything above it.
 
 ```
-cmd/awg-controller/main.go    flags, TLS, startup summary, graceful shutdown
-internal/server/              fiber app, routes, middleware, session, views
-internal/server/views/        html/template: fleet, detail, keys, events, login
-internal/registry/            waiter table, long poll, queue hand-off
-internal/store/               state.json, atomic write, debounce
-internal/store/join.go        join keys: issue, redeem, revoke
-internal/store/commands.go    queue, states, expiry sweep
-internal/contract/            the wire types, copied from the installation
-internal/harness/             a fake installation for tests
+cmd/awg-controller/main.go     environment, TLS, startup line, graceful shutdown
+cmd/awg-controller/config.go   the variables and the password bootstrap
+internal/server/app.go         the fiber app, routes, middleware, error mapping
+internal/server/beat.go        POST /api/register: verify, upsert, long poll
+internal/server/pages.go       login, logout, /status, the stylesheet
+internal/server/fleetpages.go  fleet, detail, keys, events, downloads, JSON reads
+internal/server/actions.go     queue a command, rename, revoke, route scopes
+internal/server/keyactions.go  issue keys, rotate, revoke a key
+internal/server/password.go    argon2id, with ceilings on a stored hash
+internal/server/session.go     the signed session cookie, CSRF, login budget
+internal/server/views*.go      the view structs and the template functions
+internal/server/views/         html/template: layout, fleet, detail, keys, events, login
+internal/registry/             waiter table, long poll, queue hand-off
+internal/store/                state.json, atomic write, debounce, collections
+internal/store/installations.go  the beat pipeline and identity
+internal/store/join.go         join keys: issue, redeem, revoke
+internal/store/queue.go        command queue, states, expiry
+internal/contract/             the wire types, copied from the installation
+internal/harness/              a scripted installation, for tests only
 ```
 
 | Package | Owns | Never does |
-|---------|------|-----------|
+|---------|------|------------|
 | `main` | reading the environment, building the app, the one summary line | business logic |
 | `server` | HTTP, sessions, CSRF, templates, status codes | goroutines that outlive a request, except the registry's waiters |
 | `registry` | "which request is waiting for this installation" | storage, HTML |
@@ -94,39 +104,46 @@ at start and held in memory.
 | Field | Type | Notes |
 |-------|------|-------|
 | `id` | string | the controller's row id, stable across credential rotation |
-| `name` | string | from the join key's label; editable |
+| `name` | string | from the join key's label; editable, and never overwritten by a beat |
 | `instance_id` | string | the installation's own, bound on the first beat and immutable after |
 | `token_hash` | string | `sha256` hex of the credential; the lookup key |
 | `token_prefix` | string | first 8 characters, so the operator can recognise a row |
-| `enrolled_via` | string | join key id, for "which key made this row" |
+| `enrolled_via` | string | the join key id, for "which key made this row" |
 | `enrolled_at` | float64 | epoch seconds |
 | `api_version` | int | last reported |
 | `version`, `commit` | string | last reported build |
-| `mode` | string | `pull`, `push` or `both` |
-| `rpc` | bool | whether the reply to its beat is executed |
+| `mode`, `rpc`, `token_auth`, `heartbeat` | string, bool | last reported, as the document describes them |
 | `scopes`, `capabilities` | []string | last reported |
-| `interval` | int | heartbeat seconds, as configured on the box |
 | `last_seen` | float64 | **controller's** clock, when the last beat arrived |
 | `reported_at` | float64 | the installation's own `timestamp`, informational only |
-| `uptime` | float64 | last reported, for conflict detection |
+| `uptime` | float64 | last reported |
+| `last_ip` | string | the address the last beat came from |
+| `observed_interval` | float64 | measured gap between beats, smoothed; the wire carries no interval, so this is the only source |
+| `requested_retry` | int | the `retry_after_seconds` this service last asked for |
 | `inventory` | object | servers and clients from the last beat |
-| `conflict_of` | string | set when two rows share one `instance_id` |
+| `conflict` | string | set when an identity check fails, for a human |
 
 `last_seen` is the controller's clock on purpose: a box's clock is not something
 this service can verify, and staleness is a statement about arrival.
+
+`observed_interval` exists because the contract has no field for the
+installation's heartbeat interval. Staleness and command expiry are sized by the
+measured gap, falling back to what this service asked for, then to a minute.
 
 ### commands
 
 | Field | Type | Notes |
 |-------|------|-------|
-| `id` | string | also the installation's dedup key |
+| `id` | string | also the installation's dedup key; never regenerated |
 | `installation` | string | row id |
-| `method`, `path`, `body` | string | the request, body base64 |
+| `method`, `path` | string | the request |
+| `body` | string | base64 |
+| `label` | string | what the operator called it; the download's filename |
 | `created_at` | float64 | |
 | `expires_at` | float64 | `now + 3 × interval`, clamped to 60 s … 15 min |
 | `state` | string | `pending`, `offered`, `acked`, `failed`, `expired` |
 | `attempts` | int | how many times offered |
-| `result` | object | `{status, body, truncated, error}` |
+| `result` | object | `{status, body, truncated, error, at}` |
 
 ### join_keys
 
@@ -135,60 +152,81 @@ this service can verify, and staleness is a statement about arrival.
 | `id`, `name` | string | the label becomes the installation's name |
 | `hash`, `prefix` | string | stored the same way as credentials |
 | `created_at`, `expires_at` | float64 | 24 h default |
-| `max_uses`, `uses` | int | 1 by default; counted per newly bound `instance_id` |
+| `max_uses`, `uses` | int | 1 by default, counted per newly bound `instance_id` |
+| `installations` | []string | the `instance_id`s this key enrolled |
 | `revoked_at` | float64 | set instead of deleted, so the audit trail survives |
 
 ### events
 
 A ring of 5000, newest first: `{at, kind, installation, actor, detail, ip}`.
-Kinds include `enrolled`, `beat-refused`, `contract-too-new`, `conflict`,
+Kinds: `enrolled`, `rotated`, `beat-refused`, `contract-too-new`, `conflict`,
 `command-queued`, `command-acked`, `command-failed`, `command-expired`,
-`join-key-issued`, `join-key-revoked`, `login`, `login-failed`, `revoked`.
+`join-key-issued`, `join-key-revoked`, `login`, `login-failed`, `renamed`,
+`revoked`, `store-error`.
 
 ## HTTP surface
 
 | Route | Auth | Purpose |
 |-------|------|---------|
 | `POST /api/register` | Bearer (credential or join key) | the beat; long-polls for work |
-| `GET /api/installations` | session | the fleet, as JSON |
-| `GET /api/installations/{id}` | session | one row, with its commands |
-| `POST /api/installations/{id}/commands` | session + CSRF | queue a request for that box |
-| `POST /api/installations/{id}/rotate` | session + CSRF | issue a single-use key for it |
-| `DELETE /api/installations/{id}` | session + CSRF | revoke |
-| `POST /api/join-keys` | session + CSRF | issue N keys with one label prefix |
-| `DELETE /api/join-keys/{id}` | session + CSRF | revoke a key |
-| `GET /api/events` | session | the ring |
-| `GET /status` | none | uptime, for `HEALTHCHECK` |
-| `GET /`, `/installations/{id}`, `/keys`, `/events` | session | the pages |
-| `GET /login`, `POST /login`, `POST /logout` | none / session | the way in |
+| `GET /status` | none | uptime and counts, for `HEALTHCHECK`; no credential |
+| `GET /login`, `POST /login` | none + CSRF on the POST | the way in |
+| `POST /logout` | session + CSRF | the way out |
+| `GET /` | session | the fleet table |
+| `GET /installations/{id}` | session | one row, its inventory, its commands |
+| `GET /keys`, `GET /events` | session | join keys, the ring |
+| `GET /api/installations`, `GET /api/events` | session | the same data as JSON |
+| `GET /commands/{id}/body` | session | a result body as a download |
+| `GET /static/app.css` | none | the one stylesheet |
+| `POST /installations/{id}/command` | session + CSRF | queue a request |
+| `POST /installations/{id}/rename` | session + CSRF | rename the row |
+| `POST /installations/{id}/rotate` | session + CSRF | issue a single-use key for it |
+| `POST /installations/{id}/delete` | session + CSRF | revoke |
+| `POST /keys/new` | session + CSRF | issue N keys with one label prefix |
+| `POST /keys/{id}/revoke` | session + CSRF | revoke a key |
 
 `POST /api/register` is the only route without a session and the only one that
-can hold a connection open. Everything it answers is either `200` with work,
-`204` with nothing, `401` for a credential it cannot place, `426` for an
-`api_version` it does not speak, or `413` for a body over 1 MiB.
+can hold a connection open. Everything it answers is either `200` with work or a
+credential, `204` with nothing, `400` for a body that is not a beat, `401` for a
+credential it cannot place, `409` for an identity mismatch, `413` for a body over
+1 MiB, or `426` for an `api_version` it does not speak.
+
+There is no JSON write API. Mutations travel through the pages' forms, which is
+where the CSRF token already is; a write API would be a second surface with the
+same guard and no user.
 
 ## The beat pipeline
 
-1. Body limit and read. A malformed JSON body is `400` and a `beat-refused`
-   event; the body is never logged.
-2. Credential. Hash the Bearer value, look it up among installations; if it is
-   not there, look it up among join keys that are unexpired, unrevoked and under
-   their use count.
-3. `api_version`. Above what the controller speaks: `426` and
-   `contract-too-new`, refused rather than guessed.
-4. Identity. A known credential whose `instance_id` differs from the row's is a
-   conflict: refuse and mark the row.
-5. Upsert. Counts, mode, scopes, inventory, interval, uptime and `reported_at`
-   are replaced wholesale — a beat is a snapshot, never a patch. `last_seen` is
-   set from the controller's clock.
-6. Enrolment. If the credential was a join key, generate `awgn_…`, store its
-   hash, bump the key's `uses`, and put the plaintext in `token`. This reply
-   carries no commands: the next beat comes immediately with the new credential.
-7. Results. Apply every result in the beat to its command: `acked` for a 2xx,
-   `failed` for anything else, event either way. Remove it from the queue.
-8. Work. Hand the waiter the oldest pending commands, up to 4, marking them
-   `offered`. Hold until a result existed, work was found, the installation
-   disconnects, or `min(wait_seconds, 25)` elapses.
+1. **Body limit and read.** Over 1 MiB is `413`; a body that is not a beat is
+   `400`. Both write one `beat-refused` event, throttled per source, and the body
+   is never logged.
+2. **Contract.** An `api_version` above what this build speaks is `426` and
+   `contract-too-new`, and nothing of the document is written: a revision above
+   ours may have redefined any field of it.
+3. **Credential.** Hash the Bearer value and look it up among installations; if it
+   is not there, look it up among join keys that are unexpired, unrevoked and
+   under their use count. One answer for every failure: `401`.
+4. **Identity.** A known credential whose `instance_id` differs from its row's is
+   `409` and a `conflict` event, and the row is marked rather than rewritten. A
+   join key for an `instance_id` that already has a row is a rotation: the row is
+   reused and its hash replaced.
+5. **Upsert.** Counts, mode, scopes, inventory, uptime and `reported_at` are
+   replaced wholesale — a beat is a snapshot, never a patch. `last_seen` comes from
+   the controller's clock, `observed_interval` from the gap since the last beat.
+6. **Enrolment.** A join key is exchanged for a fresh `awgn_…`: its hash is
+   stored on the row, the key's use count moves, and the plaintext travels in
+   `token`, in this reply and nowhere else. The reply asks for
+   `retry_after_seconds: 5`, because an installation answered in under a second
+   falls back to its configured interval and would idle for a minute first.
+7. **Results.** Every result in the beat is applied to its command: `acked` for a
+   2xx, `failed` for anything else, an event either way, and a result for an
+   already-settled command is ignored rather than applied twice.
+8. **Work.** The waiter hands over the oldest four pending commands, marking them
+   `offered`, and holds until there is work, the installation goes away, a newer
+   beat of the same installation takes the queue, or `min(wait_seconds, 25)`
+   elapses. An idle reply is never faster than one second, because the
+   installation treats a fast reply as "not a long poll" and drops back to its own
+   interval.
 
 ## Command lifecycle
 
@@ -211,35 +249,44 @@ can hold a connection open. Everything it answers is either `200` with work,
                         (nobody ever comes back)
 ```
 
-`expired` is reached two ways: a sweep every interval marks commands past
-`expires_at`, or the result arrives after expiry, in which case it is recorded
-and ignored. A command in `offered` that is never confirmed returns to the
-queue — the same `id` is offered again, and the installation answers from its
-memory of that id: it runs once and re-sends the answer it gave. That memory
-holds 128 ids for an hour, which is why `expires_at` is capped at 15 minutes: a
-re-offer always falls inside the window, so a command cannot be run twice by
-being retried late. A duplicate result for an id already `acked` is ignored
-rather than applied twice. A failed command is never retried: the installation
-ran it, and the failure is an answer.
+`expired` is reached two ways: a sweep every 30 s settles commands past
+`expires_at`, or a result arrives after expiry, in which case it is recorded and
+ignored. A command in `offered` that is never confirmed returns to the queue — the
+same `id` is offered again, and the installation answers from its memory of that
+id: it runs once and re-sends the answer it gave. That memory holds 128 ids for
+an hour, which is why `expires_at` is capped at 15 minutes: a re-offer always
+falls inside the window, so a command cannot be run twice by being retried late.
+A duplicate result for an id already settled is ignored. A failed command is
+never retried: the installation ran it, and the failure is an answer.
+
+A second beat from the same installation releases the first, which answers with
+`retry_after_seconds: 5` rather than a bare `204` — a `204` in a millisecond is
+what makes the installation fall back to its interval, and a duplicate process
+would then idle for a minute instead of five seconds.
 
 ## Durability
 
-- Writes are debounced: the in-memory state is authoritative, a dirty flag is
-  set on every change, and a writer goroutine flushes at most once a second with
-  the same write-temp-and-rename the installation uses.
+- Writes are debounced: the in-memory state is authoritative, a dirty flag is set
+  on every change, and a writer goroutine flushes at most once a second with
+  write-temp-and-rename, `0600`.
 - A flush failure (read-only volume, full disk) is logged once per cause and the
   service keeps serving from memory. Refusing requests because the disk is full
   would take the fleet view down for a reason unrelated to the fleet.
-- `secret.key` is generated on first start, `0600`, and signs the session
-  cookie. Losing it logs operators out; losing `state.json` revokes the fleet
-  (see [DESIGN.md](DESIGN.md)).
+- `state.json` that cannot be parsed stops the process instead of starting empty:
+  a fresh file would revoke every installation in the fleet (see
+  [DESIGN.md](DESIGN.md), D5).
+- `secret.key` is generated on first start, `0600`, and signs the session cookie.
+  Losing it logs operators out; losing `state.json` revokes the fleet.
+- The operator's password hash is written with a synchronous flush before the
+  listener starts, so a crash cannot leave the panel without a way in.
 
 ## Deployment
 
 One container, one volume, one port. TLS is terminated by the process
 (`CONTROLLER_TLS_CERT`/`KEY`) or by a reverse proxy in front of it, with
-`CONTROLLER_TRUST_PROXY` set so the client address is read from the forwarded
-header rather than the proxy's.
+`CONTROLLER_TRUST_PROXY` set so the client address comes from the forwarded
+header, and `CONTROLLER_SECURE_COOKIE` when the proxy terminates TLS and this
+build cannot see it.
 
 ```
         operator ──► :443 Caddy/nginx ──► controller :8443 ──► volume
@@ -247,32 +294,33 @@ header rather than the proxy's.
         installations ──► https://panel.example.com/api/register ──┘
 ```
 
-The proxy's read timeout must exceed 30 s (nginx: `proxy_read_timeout 75s`).
-A proxy that cuts at 15 s turns every idle beat into a reconnect and is the one
+The proxy's read timeout must exceed 30 s (nginx: `proxy_read_timeout 75s`). A
+proxy that cuts at 15 s turns every idle beat into a reconnect and is the one
 deployment mistake this service cannot work around.
 
 There is no `NET_ADMIN`, no `/dev/net/tun`, no privileged port and no host
-network. The image runs as a non-root user on a static binary.
+network. The image runs as uid 65532 on a static binary; its only executables are
+busybox (the base image's) and this program.
 
 ## Observability
 
 - One startup line: version, commit, port, data directory, and the counts of
-  installations and live waiters.
-- `GET /status`: uptime and counts, no credentials.
+  installations, keys and live waiters. The generated password is the one thing
+  printed once and never again.
+- `GET /status`: uptime, counts, the contract version. No credentials.
 - The events ring is the audit trail; the operator's page is a view of it.
-- A beat that is refused logs one line and one event, throttled per source to
-  one per five minutes, so a misconfigured box cannot fill a disk.
+- A refused beat writes one event per source per five minutes, so a revoked box
+  beating forever cannot fill a disk.
 
 ## Testing
 
 | Layer | What it proves |
 |-------|----------------|
-| `internal/store` unit | debounce, atomic write, expiry, rings, join-key use counting |
-| `internal/registry` unit | one waiter per installation, FIFO, the 4-command cap, release on reconnect |
-| `internal/harness` | a scripted installation: enrol, receive work, report results, time out |
-| cross-repo e2e | the real controller image and the real installation image, pinned by digest: enrol, run a command, revoke, and a deliberate `api_version` mismatch |
+| `internal/store` unit | debounce, atomic write, restart, join-key use counting, the command lifecycle, expiry, staleness |
+| `internal/server` in process | the whole pipeline through the real router and middleware: enrol, refuse, 426, 409, revoke, a command reaching a held beat and its result settling it, the login form and CSRF, the pages rendering |
+| `internal/harness` | a scripted installation: beat in, work out, an id runs once, an expired command is not run |
+| `scripts/e2e.sh` | the real image over TCP: enrol, beat, every refusal, queue, acknowledge, revoke, and the page showing it settled |
 
-The e2e pins the installation digest in a file the workflow reads, so bumping it
-is a commit that says which contract revision was verified. `latest` is never
-used: the contract is a version, and a test that follows `latest` tests nothing
-twice.
+The harness is the only way a test talks to an installation; a test that needs
+the outside world is a test that needs a fake. `scripts/e2e.sh` is the only place
+a port is opened, and it cleans up after itself.
