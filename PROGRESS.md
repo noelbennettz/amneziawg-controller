@@ -113,8 +113,17 @@ them; it needs to read the cost next to each one before proposing a change.
 - **One push adds about nine package versions, not one.** Each build publishes an
   index, a manifest per platform, the SBOM attestation and cosign's bundle
   (tagged `sha256-<subject digest>`), and `latest` moves while the old ones stay.
-  Prune with `gh api 'user/packages/container/amneziawg-controller/versions'` and
-  delete every version older than the index that carries `latest` — never a
-  manifest *of* that index, because deleting a platform manifest breaks pulls of
-  the index. cosign v3 stores bundles as OCI referrers when the registry supports
-  them; GHCR answers `MANIFEST_UNKNOWN` there and takes the tag form instead.
+  Pruning is **not** "delete everything older than the index": a timestamp
+  cut-off deleted the platform manifests of the live index, and a set of the
+  index's children deleted the manifests *inside* cosign's bundle, which is an
+  index of its own. Both left `latest` answering `manifest unknown` or
+  `no signatures found`. The keep set is the **transitive closure** of the index
+  behind `latest` plus the bundle named after it, and anything created in the
+  same minute as that build, because `cosign attest` writes one manifest that is
+  not a child of the bundle:
+  `gh api 'user/packages/container/amneziawg-controller/versions'` lists them,
+  `curl https://ghcr.io/v2/noelbennettz/amneziawg-controller/manifests/<digest>`
+  walks them. Verify afterwards with `docker pull`, `docker buildx imagetools
+  inspect` (two platforms), `cosign verify` and `cosign verify-attestation`.
+  cosign v3 stores bundles as OCI referrers when the registry supports them;
+  GHCR answers `MANIFEST_UNKNOWN` there and takes the tag form instead.
