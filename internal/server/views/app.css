@@ -302,7 +302,7 @@ th.shrink, td.shrink { width: 1%; white-space: nowrap; }
 th.wide, td.wide { width: 42%; }
 td.actions .btn-row { flex-wrap: nowrap; justify-content: flex-end; }
 td.actions .btn, td.actions button { height: 26px; padding: 0 var(--space-2); font-size: var(--fs-caption); }
-.detail-row > td { padding: 0; background: var(--canvas); }
+.detail-row > td { padding: 0; background: transparent; }
 .detail-row:hover { background: transparent; }
 
 /* ── Fields: label above the control, as headplane draws them ───────────── */
@@ -415,9 +415,26 @@ details > .body { padding: var(--space-2) 0 var(--space-3) 15px; display: grid; 
 details > .body > .card, details > .body > form > .card { max-width: calc(100vw - 64px); }
 
 /* A disclosure that behaves like a card, for a form hiding under a row. */
-details.card-details { background: var(--canvas); border-top: 1px solid var(--line); }
-details.card-details > summary { padding: var(--space-3) var(--space-5); width: auto; }
-details.card-details > .body { padding: var(--space-4) var(--space-5) var(--space-5); }
+/* A client's extra controls hang under its row. The bar is deliberately quiet:
+   a full-width filled strip under every client reads as a section divider and
+   drowns the table, so the summary is a small muted line and only the opened
+   panel gets a surface. */
+details.card-details { background: transparent; }
+details.card-details > summary {
+  padding: var(--space-1) var(--space-5) var(--space-3);
+  width: auto;
+  border: 0;
+  font-size: var(--fs-caption);
+  color: var(--muted);
+}
+details.card-details > summary:hover { color: var(--fg); }
+details.card-details > .body {
+  margin: 0 var(--space-5) var(--space-4);
+  padding: var(--space-4);
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+}
 
 /* ── A body of text the box sent: a .conf, a link, an answer ──────────── */
 

@@ -102,6 +102,14 @@ One page shows one thing. A section that shares a page with four others cannot b
 linked to, keeps a laptop screen showing content nobody asked for, and puts the
 thing an operator wants below the thing they do not.
 
+![The clients page: one row per client, its config and state on the row, the rest one press away](docs/clients.png)
+
+The panel under a client carries what an operator reaches for after the address
+is right — the `.conf` for the other protocol, the `vpn://` link, the editor, the
+counter reset and delete:
+
+![A client's panel, open under its row](docs/client-more.png)
+
 **Join keys** (`/keys`) issues batches and lists every key ever issued, with its
 use count and the boxes it enrolled. A revoked key stays in the list, marked.
 
@@ -122,9 +130,9 @@ answers 403 unless the box's own pull switch is on, so asking for it would have
 been a button that always fails.
 
 While work is in flight the page reloads itself every four seconds and comes back
-to the section the operator was in, so **Get .conf** is one press: the card
-returns with **Download .conf** on it. That is a `meta http-equiv=refresh` the
-server emits only while a command is pending - still no script.
+to the same page, so **Get .conf** is one press: the client row returns with a
+**Download** button on it. That is a `meta http-equiv=refresh` the server emits
+only while a command is pending - still no script.
 
 The set is closed. A card queues a name, the name maps to one route of the
 installation's allow list, and a path outside that list is refused before it is
@@ -164,19 +172,20 @@ rather than failing a minute later.
 
 | Where | Button | Request |
 |---|---|---|
-| Installation | Create a server | `POST /api/servers` |
-| Installation | Import a .conf | `POST /api/servers/import` |
-| Installation | Start / Stop on a card | `POST /api/servers/{id}/start` · `/stop` |
-| Server · Overview | Start / Stop | `POST /api/servers/{id}/start` · `/stop` |
+| Installation · Instance | Create a server | `POST /api/servers` |
+| Installation · Instance | Import a .conf | `POST /api/servers/import` |
+| Installation · Instance | Start / Stop on a server row | `POST /api/servers/{id}/start` · `/stop` |
+| Server · Summary | Start / Stop | `POST /api/servers/{id}/start` · `/stop` |
 | Server · Settings | Save | `PUT /api/servers/{id}` |
 | Server · Danger | Delete (typed name) | `DELETE /api/servers/{id}` |
-| Server · Clients | Add | `POST /api/servers/{id}/clients` |
-| Client card | Suspend / Activate | `POST …/clients/{cid}/suspend` · `/activate` |
-| Client card | Reset counter | `POST …/clients/{cid}/reset-traffic` |
-| Client card | Save the changes | `PUT …/clients/{cid}` |
-| Client card | Delete | `DELETE …/clients/{cid}` |
+| Server · Clients | Add a client | `POST /api/servers/{id}/clients` |
+| Client row | Config (or Download once answered) | `GET …/clients/{cid}/config` |
+| Client row | Suspend / Activate | `POST …/clients/{cid}/suspend` · `/activate` |
+| Client row · More | Reset the counter | `POST …/clients/{cid}/reset-traffic` |
+| Client row · More | Save the changes | `PUT …/clients/{cid}` |
+| Client row · More | Delete | `DELETE …/clients/{cid}` |
 | Any read card | Read / Read again | one `GET`, by name |
-| Installation · Commands | Send a request by hand | any allow-listed route |
+| Installation · Advanced | Send a request by hand | any allow-listed route |
 
 The hand-written form takes any method and path the allow list carries, which is
 how an operator reaches the routes no button happens to cover
