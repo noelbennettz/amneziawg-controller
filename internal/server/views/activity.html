@@ -1,40 +1,41 @@
 {{define "activity"}}
 {{if not .Activity}}
-<div class="empty"><strong>Nothing has been asked yet</strong>
-A button press or a read appears here, with what came of it.</div>
+<div class="card"><div class="empty">Nothing has been asked yet. A button press or a read appears here.</div></div>
 {{else}}
-<ul class="activity">
-  {{range .Activity}}
-  <li>
-    <span class="what">{{.Sentence}}</span>
-    <span class="chip {{.State}}">{{.StateWord}}</span>
-    <span class="when muted small">{{since .When}} ago</span>
-    {{if .HasBody}}<a class="small" href="/commands/{{.ID}}/body">download</a>{{end}}
-    {{if .Error}}<span class="warn-text small">{{.Error}}</span>{{end}}
-  </li>
-  {{end}}
-</ul>
-{{end}}
+<div class="card flush">
+  <ul class="activity">
+    {{range .Activity}}
+    <li>
+      <span>{{.Sentence}}</span>
+      <span class="chip {{.State}}">{{.StateWord}}</span>
+      {{if .Error}}<span class="warn-text small">{{.Error}}</span>{{end}}
+      {{if .HasBody}}<a class="small" href="/commands/{{.ID}}/body">download</a>{{end}}
+      <span class="when">{{since .When}} ago</span>
+    </li>
+    {{end}}
+  </ul>
+</div>
 
-{{if .Activity}}
-<details>
+<details style="margin-top:8px">
   <summary>The request behind each of those</summary>
-  <div class="details-body">
-    <div class="table-scroll">
-      <table>
-        <thead><tr><th>When</th><th>Request</th><th>State</th><th class="num">Tries</th><th>Result</th></tr></thead>
-        <tbody>
-          {{range .Activity}}
-          <tr>
-            <td class="mono" title="{{when .When}}">{{since .When}} ago</td>
-            <td class="mono">{{.Method}} {{.Path}}</td>
-            <td>{{.StateWord}}</td>
-            <td class="num">{{.Attempts}}</td>
-            <td>{{if .Error}}<span class="warn-text">{{.Error}}</span>{{else if .Status}}{{.Status}}{{end}}</td>
-          </tr>
-          {{end}}
-        </tbody>
-      </table>
+  <div class="body">
+    <div class="card flush">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>When</th><th>Request</th><th>State</th><th class="num">Tries</th><th class="num">Result</th></tr></thead>
+          <tbody>
+            {{range .Activity}}
+            <tr>
+              <td class="mono" title="{{when .When}}">{{since .When}} ago</td>
+              <td class="mono">{{.Method}} {{.Path}}</td>
+              <td>{{.StateWord}}</td>
+              <td class="num">{{.Attempts}}</td>
+              <td class="num">{{if .Error}}<span class="warn-text">{{.Error}}</span>{{else if .Status}}{{.Status}}{{end}}</td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
     </div>
   </div>
 </details>
@@ -42,22 +43,24 @@ A button press or a read appears here, with what came of it.</div>
 
 {{if .Events}}
 <details>
-  <summary>What this installation reported</summary>
-  <div class="details-body">
-    <div class="table-scroll">
-      <table>
-        <thead><tr><th>When</th><th>What</th><th>By</th><th>Detail</th></tr></thead>
-        <tbody>
-          {{range .Events}}
-          <tr>
-            <td class="mono" title="{{when .When}}">{{since .When}} ago</td>
-            <td><span class="chip {{.Kind}}">{{.Kind}}</span></td>
-            <td>{{.Actor}}</td>
-            <td>{{.Detail}}</td>
-          </tr>
-          {{end}}
-        </tbody>
-      </table>
+  <summary>What this box reported</summary>
+  <div class="body">
+    <div class="card flush">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>When</th><th>What</th><th>By</th><th>Detail</th></tr></thead>
+          <tbody>
+            {{range .Events}}
+            <tr>
+              <td class="mono" title="{{when .When}}">{{since .When}} ago</td>
+              <td><span class="chip {{.Kind}}">{{.Kind}}</span></td>
+              <td>{{.Actor}}</td>
+              <td class="muted">{{.Detail}}</td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
     </div>
   </div>
 </details>

@@ -36,20 +36,30 @@ operator running both should not have to learn two sets of behaviours.
 | Audit | JSON lines per event, never a request body, never a credential |
 | Version | `-X` injected `Version`, `Commit`, `BuildTime`, defaults `dev` / `unknown` |
 
-**One deliberate divergence:** there is no script at all, and the pages are drawn
-in the installation's own palette. `script-src` is `'none'`; the tabs are radios
-with `:checked`, the fields float their label with `:placeholder-shown`, and a
-dialog is a `<details>` element.
+**One deliberate divergence:** there is no script at all, and the look is a
+synthesis of three sources that must not drift apart:
 
-Colour, radius, type and the shape of the bar come from `amneziawg-ui`'s
-`web-ui/internal/ui/style/style.go` and `widgets/` and are not re-derived: one
-palette, dark, whatever the browser reports, with `--primary #a8c7fa` as the only
-accent, four tonal steps for page/card/input/floating, the 8/16/24/28 shape
-scale, the 36/24/22/20/15/13/12 type scale at regular weight, and one app bar
-holding a 22-point title, a status pill and the actions at its right - sections
-live in that bar as pills, not in a rail of glyphs. Two products an operator
-reads side by side must not have two blues, or two navigation idioms. A value
-that needs to change is changed there first, then copied here.
+| What | From |
+|---|---|
+| layout, density, control shapes | headplane (`tale/headplane`): a 52px bar with an accent underline for the current section, one action in the page header, dense table rows (36px header, 10px cells, a hairline each), 1px borders instead of shadows, 32/28px buttons, fields labelled above the control |
+| colour roles | `amneziawg-ui`'s `web-ui/internal/ui/style/style.go`: one dark palette, `#a8c7fa` as the only accent, pastel state colours |
+| type sizes, shape scale | Material Design 3, as that file uses it |
+
+Borrowing both is deliberate: headplane solves "a list of machines and their
+state" better than the installation's canvas widgets do, and the installation
+ows the colours because the two panels are read side by side. A colour is
+changed there first; a layout idea is taken from headplane's components and
+translated into plain CSS.
+
+The rules that keep it from turning back into a pile:
+
+- depth is a border and one tonal step, never a shadow except over a floating
+  layer
+- hierarchy is size and weight; nothing is coloured that is not a state
+- a page describes itself in one line and explains itself in a `<details>`
+- a page is sections in the order an operator needs them, never tabs
+- a dialog is a `<details>`, a page with work in flight reloads with a
+  `meta refresh` that carries `?at=<section>`, and a field is a native control
 
 The password rule is not a starting point to tune later: 19 MiB / t=2 / p=1 is
 what the ecosystem settled on, and a fleet panel that hashes cheaply is a fleet

@@ -1,76 +1,88 @@
 {{define "keys"}}
-<div class="page-head">
-  <div class="grow">
+<div class="page-header">
+  <div class="text">
     <h1>Join keys</h1>
-    <p class="sub">A join key turns one installation into an enrolled one. Single use by default, and it expires:
-    a key that has enrolled its box is dead, so leaving it in a compose file costs nothing.</p>
+    <p class="sub">A join key turns one installation into an enrolled one. Single use by default, and it expires.</p>
+  </div>
+  <div class="actions">
+    <details>
+      <summary>Issue a batch</summary>
+      <div class="body">
+        <form method="post" action="/keys/new" class="card" style="width:360px;max-width:calc(100vw - 64px)">
+          <input type="hidden" name="csrf" value="{{.CSRF}}">
+          <div class="form-grid" style="grid-template-columns:1fr 1fr">
+            <label class="field"><span class="label">Label</span><input type="text" name="label" placeholder="edge" required></label>
+            <label class="field"><span class="label">How many</span><input type="number" name="count" value="1" min="1" max="100"></label>
+            <label class="field"><span class="label">Uses each</span><input type="number" name="uses" value="{{.DefUses}}" min="1" max="20"></label>
+            <label class="field"><span class="label">Valid hours</span><input type="number" name="hours" value="{{.DefHours}}" min="1" max="720"></label>
+          </div>
+          <div class="form-actions"><button type="submit" class="primary">Issue</button>
+            <span class="faint small">Numbered label-1, label-2.</span></div>
+        </form>
+      </div>
+    </details>
   </div>
 </div>
 
 {{if .Issued}}
-<div class="card hero">
-  <header><div class="grow"><h2>These keys exist once</h2></div><span class="chip primary">copy now</span></header>
-  <p class="hint">This page is the only time the plaintext is shown: the panel stores a hash and eight characters
-  for recognition, so a lost key is replaced rather than recovered.</p>
-  <div class="table-scroll">
-    <table>
-      <thead><tr><th>Name</th><th>Key</th><th>Expires</th><th class="num">Uses</th></tr></thead>
-      <tbody>
-        {{range .Issued}}
-        <tr><td>{{.Name}}</td><td class="mono">{{.Token}}</td><td>{{when .ExpiresAt}}</td><td class="num">{{.MaxUses}}</td></tr>
-        {{end}}
-      </tbody>
-    </table>
+<div class="card notice-ok">
+  <div class="row">
+    <h2 class="grow">These keys exist once</h2>
+    <span class="chip accent">copy now</span>
+  </div>
+  <p class="muted small">The panel stores a hash and eight characters. A lost key is replaced, not recovered.</p>
+  <div class="card flush">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Name</th><th>Key</th><th>Expires</th><th class="num">Uses</th></tr></thead>
+        <tbody>
+          {{range .Issued}}
+          <tr><td>{{.Name}}</td><td class="mono">{{.Token}}</td><td class="small muted">{{when .ExpiresAt}}</td><td class="num">{{.MaxUses}}</td></tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
   </div>
 </div>
 {{end}}
 
-<div class="card">
-  <header><h2>Issue</h2></header>
-  <form method="post" action="/keys/new" class="form-grid">
-    <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <div class="field"><input type="number" name="count" value="1" min="1" max="100" placeholder=" "><label>How many</label></div>
-    <div class="field"><input type="text" name="label" placeholder=" " required><label>Label (becomes the name)</label></div>
-    <div class="field"><input type="number" name="uses" value="{{.DefUses}}" min="1" max="20" placeholder=" "><label>Uses each</label></div>
-    <div class="field"><input type="number" name="hours" value="{{.DefHours}}" min="1" max="720" placeholder=" "><label>Valid for hours</label></div>
-    <div class="form-actions"><button type="submit" class="filled">Issue</button></div>
-  </form>
-  <p class="muted small">A batch is numbered <code>label-1</code>, <code>label-2</code>. Uses are counted per newly bound
-  box, so a box that restores its volume can enrol again with the same key.</p>
-</div>
-
-<h2>Issued keys</h2>
-{{if not .Keys}}
-<div class="empty"><strong>No key has been issued yet</strong>Issue one above, then put it in a box's
-<code>WEB_UI_CONTROLLER_TOKEN</code>.</div>
-{{else}}
-<div class="card tight">
-  <div class="table-scroll">
-    <table>
-      <thead><tr><th>Name</th><th>Recognise by</th><th>Issued</th><th>Expires</th><th class="num">Uses</th><th class="num">Boxes</th><th></th></tr></thead>
-      <tbody>
-        {{range .Keys}}
-        <tr>
-          <td>{{.Name}}</td>
-          <td class="mono">{{.Prefix}}…</td>
-          <td>{{when .Created}}</td>
-          <td>{{when .Expires}}{{if .Expired}} <span class="chip expired">expired</span>{{end}}</td>
-          <td class="num">{{.Uses}}/{{.MaxUses}}</td>
-          <td class="num">{{.Bound}}</td>
-          <td class="actions">
-            {{if .Revoked}}<span class="chip failed">revoked</span>
-            {{else}}
-            <form method="post" action="/keys/{{.ID}}/revoke">
-              <input type="hidden" name="csrf" value="{{$.CSRF}}">
-              <button type="submit" class="text small">Revoke</button>
-            </form>
-            {{end}}
-          </td>
-        </tr>
-        {{end}}
-      </tbody>
-    </table>
+<section>
+  <div class="section-head">
+    <h2>Issued keys</h2>
+    <span class="sub">{{len .Keys}} total</span>
   </div>
-</div>
-{{end}}
+  {{if not .Keys}}
+  <div class="card"><div class="empty"><strong>No key has been issued yet</strong>Issue one above, then put it in a box.
+  </div></div>
+  {{else}}
+  <div class="card flush">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Name</th><th>Prefix</th><th>Issued</th><th>Expires</th><th class="num">Uses</th><th class="num">Boxes</th><th class="actions"></th></tr></thead>
+        <tbody>
+          {{range .Keys}}
+          <tr>
+            <td>{{.Name}}</td>
+            <td class="mono">{{.Prefix}}…</td>
+            <td class="small muted">{{when .Created}}</td>
+            <td class="small muted">{{when .Expires}}{{if .Expired}} <span class="chip expired">expired</span>{{end}}</td>
+            <td class="num">{{.Uses}}/{{.MaxUses}}</td>
+            <td class="num">{{.Bound}}</td>
+            <td class="actions">
+              {{if .Revoked}}<span class="chip failed">revoked</span>
+              {{else}}
+              <form method="post" action="/keys/{{.ID}}/revoke">
+                <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                <button type="submit" class="ghost sm">Revoke</button>
+              </form>
+              {{end}}
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {{end}}
+</section>
 {{end}}

@@ -1,16 +1,16 @@
 {{define "events"}}
-<div class="page-head">
-  <div class="grow">
+<div class="page-header">
+  <div class="text">
     <h1>Events</h1>
-    <p class="sub">The newest 500 of a ring of 5000: what enrolled, what was refused, what was queued and what came back.</p>
+    <p class="sub">The newest 500 of a ring of 5000: what enrolled, what was refused, what was asked.</p>
   </div>
 </div>
 
 {{if not .Events}}
-<div class="empty"><strong>Nothing has happened yet</strong>An enrolment, a refusal or a button press lands here.</div>
+<div class="card"><div class="empty">Nothing has happened yet.</div></div>
 {{else}}
-<div class="card tight">
-  <div class="table-scroll">
+<div class="card flush">
+  <div class="table-wrap">
     <table>
       <thead><tr><th>When</th><th>What</th><th>Installation</th><th>By</th><th>Detail</th><th>From</th></tr></thead>
       <tbody>
@@ -18,10 +18,10 @@
         <tr>
           <td class="mono" title="{{when .When}}">{{since .When}} ago</td>
           <td><span class="chip {{.Kind}}">{{.Kind}}</span></td>
-          <td class="mono muted">{{.Installation}}</td>
+          <td class="mono">{{.Installation}}</td>
           <td>{{.Actor}}</td>
-          <td>{{.Detail}}</td>
-          <td class="mono muted">{{.IP}}</td>
+          <td class="muted">{{.Detail}}</td>
+          <td class="mono">{{.IP}}</td>
         </tr>
         {{end}}
       </tbody>

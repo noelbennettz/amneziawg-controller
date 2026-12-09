@@ -73,9 +73,11 @@ restored volume, a deliberate rotation — but no other box can.
 
 ## The pages
 
-The panel has five pages, follows Material Design 3, and contains no script: every
-control is a form, a link or a native element, so it works with scripting off and
-there is nothing to load before the first pixel.
+The panel has five pages and contains no script: every control is a form, a link
+or a native element, so it works with scripting off and there is nothing to load
+before the first pixel. Its density and its control shapes follow
+[headplane](https://github.com/tale/headplane), and its colours are the
+installation's own palette, so the two panels read as one product.
 
 **Fleet** (`/`) is every installation with its standing, how long ago its last
 beat arrived, what it holds, its build and the address it beats from.

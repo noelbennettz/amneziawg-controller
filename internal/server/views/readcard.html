@@ -1,43 +1,43 @@
 {{define "readcard"}}
 {{/* One named read: ask, or show what came back. The panel cannot call in, so an
      answer is always one beat old and the card says how old. */}}
-<div class="card outlined" id="read-{{.Name}}">
-  <header>
-    <div class="grow">
-      <h3>{{.Label}}</h3>
-    </div>
-    {{if .Fresh}}<span class="chip {{if .Error}}failed{{else}}acked{{end}}">{{if .Error}}failed{{else}}{{.Status}}{{end}}</span>{{end}}
-    {{if .State}}{{if not .Fresh}}<span class="chip {{.State}}">{{.State}}</span>{{end}}{{end}}
-  </header>
+<div class="card" id="read-{{.Name}}">
+  <div class="row" style="margin-bottom:12px">
+    <h3 class="grow">{{.Label}}</h3>
+    {{if .Fresh}}
+      {{if .Error}}<span class="chip failed">failed</span>{{else}}<span class="chip acked">{{.Status}}</span>{{end}}
+    {{else if .State}}
+      <span class="chip {{.State}}">{{.State}}</span>
+    {{end}}
+  </div>
 
   {{if .Fresh}}
-    {{if .Error}}<p class="warn-text">{{.Error}}</p>{{end}}
+    {{if .Error}}<p class="warn-text small">{{.Error}}</p>{{end}}
     {{if .Binary}}
-      <p class="hint muted">The answer is binary; download it.</p>
-    {{else if .Text}}
+      <p class="muted small">The answer is binary; download it.</p>
+    {{else if .HTML}}
       <pre class="body">{{.HTML}}</pre>
     {{else}}
-      <p class="muted">The answer carried no body.</p>
+      <p class="muted small">The answer carried no body.</p>
     {{end}}
-    {{if .Truncated}}<p class="muted small">The installation capped this body; the download has the same bytes it sent.</p>{{end}}
-    <div class="btn-row">
-      <a class="btn text small" href="/commands/{{.CommandID}}/body">Download</a>
-      <span class="muted small">answered {{.Age}} ago</span>
+    <div class="row" style="margin-top:12px">
+      <a class="btn sm" href="/commands/{{.CommandID}}/body">Download</a>
+      <span class="faint small">answered {{.Age}} ago</span>
     </div>
   {{else if .State}}
-    <p class="muted">Queued {{.Age}} ago; the box answers on its next beat.</p>
+    <p class="muted small">Queued {{.Age}} ago; the box answers on its next beat.</p>
   {{else}}
-    <p class="muted">Not asked yet. The panel reads nothing until you ask, and the answer arrives on the next beat.</p>
+    <p class="muted small">Read from the box's own API. The answer arrives on its next beat.</p>
   {{end}}
 
-  <form method="post" action="/installations/{{.RowID}}/fetch" class="form-actions">
+  <form method="post" action="/installations/{{.RowID}}/fetch" class="btn-row" style="margin-top:12px">
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     <input type="hidden" name="view" value="{{.Name}}">
     {{if .Sid}}<input type="hidden" name="sid" value="{{.Sid}}">{{end}}
     {{if .Cid}}<input type="hidden" name="cid" value="{{.Cid}}">{{end}}
     <input type="hidden" name="back" value="{{.Back}}">
     <input type="hidden" name="at" value="{{.At}}">
-    <button type="submit" class="tonal small">{{if .Fresh}}Read again{{else}}Read it{{end}}</button>
+    <button type="submit" class="sm">{{if .Fresh}}Read again{{else}}Read it{{end}}</button>
   </form>
 </div>
 {{end}}

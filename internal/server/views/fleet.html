@@ -1,53 +1,58 @@
 {{define "fleet"}}
-<div class="page-head">
-  <div class="grow">
+<div class="page-header">
+  <div class="text">
     <h1>Fleet</h1>
-    <p class="sub">Every installation that called in, as its last beat described it.</p>
+    <p class="sub">Every installation that has called in, as its last beat described it.</p>
   </div>
-  <a class="btn tonal" href="/keys">Issue a join key</a>
+  <div class="actions">
+    <a class="btn primary" href="/keys">Issue a join key</a>
+  </div>
 </div>
 
 {{if not .Rows}}
-<div class="empty">
-  <strong>Nothing is enrolled yet</strong>
-  A box appears here on its first beat, and a beat starts at the installation: put a join key
-  in its <code>WEB_UI_CONTROLLER_TOKEN</code>, this panel's URL in
-  <code>WEB_UI_CONTROLLER_URL</code> and turn <code>WEB_UI_CONTROLLER_PUSH</code> on.
-  <div class="btn-row" style="justify-content:center;margin-top:1rem">
-    <a class="btn filled" href="/keys">Join keys</a>
+<div class="card">
+  <div class="empty">
+    <strong>Nothing is enrolled yet</strong>
+    Put a join key in a box's <code>WEB_UI_CONTROLLER_TOKEN</code>, this panel's
+    <code>/api/register</code> in its <code>WEB_UI_CONTROLLER_URL</code>, and restarts it.
   </div>
+  <div class="btn-row"><a class="btn primary" href="/keys">Issue a join key</a></div>
 </div>
 {{else}}
-<div class="card tight">
-  <div class="table-scroll">
+<div class="card flush">
+  <div class="table-wrap">
     <table>
       <thead>
         <tr>
-          <th>Name</th><th>Standing</th><th class="num">Last beat</th><th class="num">Servers</th>
-          <th class="num">Clients</th><th>Build</th><th>Contract</th><th>From</th>
+          <th>Name</th>
+          <th>Standing</th>
+          <th class="num">Last beat</th>
+          <th class="num">Servers</th>
+          <th class="num">Clients</th>
+          <th>Version</th>
+          <th>From</th>
+          <th class="actions"><span class="faint small">{{len .Rows}}</span></th>
         </tr>
       </thead>
       <tbody>
         {{range .Rows}}
         <tr>
-          <td>
-            <a href="/installations/{{.ID}}">{{.Name}}</a>
-            {{if .Conflict}}<span class="chip conflict">conflict</span>{{end}}
-          </td>
+          <td><a href="/installations/{{.ID}}">{{.Name}}</a>
+            {{if .Conflict}}<span class="chip conflict">conflict</span>{{end}}</td>
           <td><span class="chip {{.Status}}"><span class="dot"></span>{{.Status}}</span></td>
-          <td class="num" title="{{when .LastSeen}}">{{.Since}} ago</td>
+          <td class="num mono" title="{{when .LastSeen}}">{{.Since}}</td>
           <td class="num">{{.Active}}/{{.Servers}}</td>
           <td class="num">{{.Clients}}</td>
-          <td class="mono">{{.Version}} <span class="muted">{{.Commit}}</span></td>
-          <td>{{.APIVersion}} · {{.Mode}}</td>
-          <td class="mono muted">{{.LastIP}}</td>
+          <td class="mono">{{.Version}}</td>
+          <td class="mono">{{.LastIP}}</td>
+          <td class="actions"><a class="btn sm" href="/installations/{{.ID}}">Open</a></td>
         </tr>
         {{end}}
       </tbody>
     </table>
   </div>
 </div>
-<p class="muted small">Standing is measured, not reported: <strong>live</strong> inside two of the box's own intervals,
-<strong>stale</strong> to five, <strong>silent</strong> beyond. The interval is the gap between its beats.</p>
+<p class="faint small" style="margin-top:12px">Standing is measured from arrival: <strong>live</strong> inside two of the box's
+own intervals, <strong>stale</strong> to five, <strong>silent</strong> beyond.</p>
 {{end}}
 {{end}}
