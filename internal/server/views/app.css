@@ -250,7 +250,6 @@ footer {
 .btn.ghost:hover, button.ghost:hover { background: var(--hover); color: var(--fg); }
 .btn.danger, button.danger { background: transparent; border-color: rgba(255, 180, 171, .45); color: var(--bad); }
 .btn.danger:hover, button.danger:hover { background: var(--bad-subtle); }
-.btn.danger-solid, button.danger-solid { background: var(--bad); border-color: var(--bad); color: var(--on-bad); }
 .btn.quiet, button.quiet { border-color: transparent; background: transparent; color: var(--accent); padding: 0 var(--space-1); }
 .btn.quiet:hover, button.quiet:hover { background: var(--accent-subtle); }
 .btn.sm, button.sm { height: 28px; padding: 0 var(--space-2); font-size: var(--fs-caption); }
@@ -271,18 +270,6 @@ footer {
 .card.callout-danger { border-color: rgba(255, 180, 171, .35); background: var(--bad-subtle); }
 .card.notice-ok { border-color: rgba(168, 199, 250, .35); background: var(--accent-subtle); }
 
-.card-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  padding: var(--space-4) var(--space-5);
-  border-bottom: 1px solid var(--line);
-}
-.card-head .text { flex: 1 1 auto; min-width: 0; }
-.card-head .sub { color: var(--faint); font-size: var(--fs-caption); margin-top: 2px; }
-.card-body { padding: var(--space-5); }
-.card-body > * + * { margin-top: var(--space-4); }
 
 .grow { flex: 1 1 auto; min-width: 0; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
@@ -315,7 +302,6 @@ th.shrink, td.shrink { width: 1%; white-space: nowrap; }
 th.wide, td.wide { width: 42%; }
 td.actions .btn-row { flex-wrap: nowrap; justify-content: flex-end; }
 td.actions .btn, td.actions button { height: 26px; padding: 0 var(--space-2); font-size: var(--fs-caption); }
-.table-empty td { color: var(--muted); text-align: center; padding: 32px var(--space-4); }
 .detail-row > td { padding: 0; background: var(--canvas); }
 .detail-row:hover { background: transparent; }
 
@@ -346,7 +332,6 @@ form { margin: 0; }
   border-color: var(--accent);
 }
 .field > input::placeholder, .field > textarea::placeholder { color: var(--faint); }
-.field .help { font-size: var(--fs-caption); color: var(--faint); }
 .field select option { background: var(--raised); color: var(--fg); }
 
 .form-grid { display: grid; gap: var(--space-3) var(--space-4); grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
@@ -512,14 +497,6 @@ pre.body {
 td .names { display: flex; flex-direction: column; gap: 1px; }
 td .names .sub { color: var(--faint); font-size: var(--fs-caption); }
 
-/* ── A disclosure that is a button, for "Add a client" and "Issue a batch" ── */
-
-details.popover > summary { padding: 0; width: fit-content; list-style: none; }
-details.popover > summary::-webkit-details-marker { display: none; }
-details.popover > summary::before { content: none; }
-details.popover > summary:hover { color: inherit; }
-details.popover > .body { padding: var(--space-3) 0 0; }
-
 /* ── The answer behind a read: closed until somebody wants it ───────────── */
 
 .read h3 { font-size: var(--fs-label); font-weight: 500; }
@@ -534,7 +511,6 @@ details.popover > .body { padding: var(--space-3) 0 0; }
 .mt-1 { margin-top: var(--space-1); }
 .mt-2 { margin-top: var(--space-2); }
 .mt-3 { margin-top: var(--space-3); }
-.mt-4 { margin-top: var(--space-4); }
 .mt-5 { margin-top: var(--space-5); }
 .mb-3 { margin-bottom: var(--space-3); }
 .mb-4 { margin-bottom: var(--space-4); }
@@ -542,7 +518,6 @@ details.popover > .body { padding: var(--space-3) 0 0; }
 .form-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .form-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .field.narrow { max-width: 260px; }
-.popover-card { width: 400px; max-width: calc(100vw - 64px); }
 .read details { margin-top: var(--space-1); }
 
 /* ── The panel a page action opens ────────────────────────────────────────

@@ -23,21 +23,21 @@ allowed_licences='Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC,MIT'
 
 bin=${GO_LICENSES:-}
 if [ -z "$bin" ]; then
-  if command -v go-licenses >/dev/null 2>&1; then
-    bin=$(command -v go-licenses)
-  else
-    bin="$(go env GOPATH)/bin/go-licenses"
-  fi
+	if command -v go-licenses >/dev/null 2>&1; then
+		bin=$(command -v go-licenses)
+	else
+		bin="$(go env GOPATH)/bin/go-licenses"
+	fi
 fi
 if [ ! -x "$bin" ]; then
-  echo "check-licences: go-licenses not found at $bin" >&2
-  echo "  install it with: go install github.com/google/go-licenses/v2@${GO_LICENSES_VERSION:-v2.0.1}" >&2
-  exit 1
+	echo "check-licences: go-licenses not found at $bin" >&2
+	echo "  install it with: go install github.com/google/go-licenses/v2@${GO_LICENSES_VERSION:-v2.0.1}" >&2
+	exit 1
 fi
 
 if ! "$bin" check ./... --allowed_licenses="$allowed_licences" --ignore "$own_module"; then
-  echo "check-licences: this module links a dependency outside $allowed_licences" >&2
-  exit 1
+	echo "check-licences: this module links a dependency outside $allowed_licences" >&2
+	exit 1
 fi
 
 # The inventory, so a reviewer can see what changed without reading go.sum.

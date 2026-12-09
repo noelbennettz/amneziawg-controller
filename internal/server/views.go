@@ -3,7 +3,6 @@ package server
 import (
 	"bytes"
 	"html/template"
-	"time"
 
 	"github.com/gofiber/fiber/v3"
 
@@ -24,7 +23,6 @@ type view struct {
 	Version string
 	Flash   string
 	Error   string
-	Now     float64
 
 	Rows []rowView
 
@@ -38,11 +36,8 @@ type view struct {
 	// Reads are the installation-level answers on the installation page.
 	Reads    []readCard
 	Commands []commandView
-	// Nav says which section the bar highlights, and BarNote is the pill the bar
-	// carries - the same shape the installation's own bar puts there.
-	Nav        string
-	BarNote    string
-	BarNoteTag string
+	// Nav says which section of the bar is the current page.
+	Nav string
 	// Refresh, when set, is a whole <meta http-equiv=refresh> attribute list: the
 	// page reloads itself while work is in flight, because a read is answered on
 	// the box's next beat and an operator should not have to guess when to
@@ -59,11 +54,6 @@ type view struct {
 	CanServers bool
 	CanClients bool
 	Scopes     string
-	// CanScopes answers "may this credential reach this area", for a card that
-	// shows its button only when the answer is yes.
-	CanInstance    bool
-	CanTraffic     bool
-	CanDiagnostics bool
 
 	Keys     []keyView
 	Issued   []store.IssuedKey
@@ -97,20 +87,13 @@ type rowView struct {
 // GET /api/instance unless its own pull switch is on. What the operator needs to
 // know about the box is here, from what it last said.
 type instanceView struct {
-	InstanceID   string
-	APIVersion   int
-	Version      string
-	Commit       string
-	Mode         string
-	RPC          bool
-	TokenAuth    bool
-	Heartbeat    bool
-	Scopes       string
-	Capabilities int
-	UptimeAge    float64
-	Observed     string
-	Requested    int
-	Totals       string
+	InstanceID string
+	APIVersion int
+	Version    string
+	Commit     string
+	Mode       string
+	Scopes     string
+	UptimeAge  float64
 }
 
 // serverView is one server of the last inventory, as a card on the
@@ -184,9 +167,7 @@ type clientView struct {
 	TrafficUsed  uint64
 	TrafficLimit uint64
 	Suspended    bool
-	Imported     bool
 	SuspendAt    float64
-	CreatedAt    float64
 	// The three answers a client has, named rather than listed: the .conf is the
 	// one an ordinary operator wants, and it should be a button, not a search
 	// through a set of cards.
@@ -210,8 +191,6 @@ type commandView struct {
 	Attempts  int
 	Status    int
 	Error     string
-	HasBody   bool
-	Truncated bool
 }
 
 // keyView is one join key. The plaintext is never part of it.
@@ -246,7 +225,6 @@ func (s *Server) baseView(c fiber.Ctx) view {
 		User:    user,
 		CSRF:    s.csrfToken(c),
 		Version: s.cfg.Version,
-		Now:     float64(time.Now().Unix()),
 	}
 }
 

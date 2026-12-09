@@ -140,10 +140,7 @@ func title(name string) string {
 // every card asks these instead of repeating the lookup.
 func (s *Server) fillScopeFlags(data *view, row store.Installation) {
 	data.CanCommand = canCommand(row)
-	data.CanInstance = data.CanCommand && hasScope(row.Scopes, contract.ScopeInstance)
 	data.CanServers = data.CanCommand && hasScope(row.Scopes, contract.ScopeServers)
 	data.CanClients = data.CanCommand && hasScope(row.Scopes, contract.ScopeClients)
-	data.CanTraffic = data.CanCommand && hasScope(row.Scopes, contract.ScopeTraffic)
-	data.CanDiagnostics = data.CanCommand && hasScope(row.Scopes, contract.ScopeDiagnostics)
 	data.Scopes = joinStrings(row.Scopes)
 }

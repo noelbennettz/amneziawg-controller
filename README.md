@@ -24,6 +24,8 @@ itself and reports on the next beat.
                           └───────── commands in the reply ────────┘
 ```
 
+![The fleet: one row per installation, its standing, what it holds, and the page's one action](docs/fleet.png)
+
 ## Quick start
 
 Two commands. The first start generates the operator password and prints it once.

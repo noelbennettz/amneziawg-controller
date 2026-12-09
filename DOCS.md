@@ -73,9 +73,9 @@ restored volume, a deliberate rotation — but no other box can.
 
 ## The pages
 
-The panel has five pages and contains no script: every control is a form, a link
-or a native element, so it works with scripting off and there is nothing to load
-before the first pixel. Its density and its control shapes follow
+The panel is eleven pages and contains no script: every control is a form, a
+link or a native element, so it works with scripting off and there is nothing to
+load before the first pixel. Its density and its control shapes follow
 [headplane](https://github.com/tale/headplane), and its colours are the
 installation's own palette, so the two panels read as one product.
 
@@ -111,10 +111,10 @@ use count and the boxes it enrolled. A revoked key stays in the list, marked.
 
 The panel cannot call in (D1), so anything not already in the last beat's
 inventory is a *read*: a named GET queued as a command, answered on the next beat,
-shown on the card with its age. There are eleven: servers, all clients, traffic,
-system status and diagnostics on the installation page; details, config and the
-box's client list per server; the `.conf`, both configs and the `vpn://` link per
-client.
+shown on the card with its age. There are seven: traffic, system status and
+diagnostics on an installation's Advanced page; the config and the client list on
+a server's; and the `.conf` and `vpn://` link on a client row. What the tables
+already show is not a read.
 
 The instance document is *not* one of them, because the beat is that document: the
 installation page renders it from what the box last said. `GET /api/instance`
@@ -175,14 +175,14 @@ rather than failing a minute later.
 | Client card | Reset counter | `POST …/clients/{cid}/reset-traffic` |
 | Client card | Save the changes | `PUT …/clients/{cid}` |
 | Client card | Delete | `DELETE …/clients/{cid}` |
-| Any read card | Ask the box | one `GET`, by name |
+| Any read card | Read / Read again | one `GET`, by name |
 | Installation · Commands | Send a request by hand | any allow-listed route |
 
 The hand-written form takes any method and path the allow list carries, which is
-how an operator reaches the few routes no button happens to cover
-(`/api/traffic`, `PUT …/allowed-ips`, `PUT …/i-settings`,
-`PUT …/suspend-time`, `/api/instances`-shaped edge cases) without waiting for a
-template change.
+how an operator reaches the routes no button happens to cover
+(`PUT …/clients/{id}/allowed-ips`, `PUT …/clients/{id}/i-settings`,
+`PUT …/clients/{id}/suspend-time`, `GET /api/servers/{id}/config/download`)
+without waiting for a template change.
 
 A command's states are `pending`, `offered`, `acked`, `failed` and `expired`:
 

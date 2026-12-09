@@ -20,7 +20,6 @@
         <a href="/events"{{if eq .Nav "events"}} aria-current="page"{{end}}>Events</a>
       </nav>
       <span class="spacer"></span>
-      {{if .BarNote}}<span class="chip {{.BarNoteTag}}"><span class="dot"></span>{{.BarNote}}</span>{{end}}
       <span class="who">{{.User}}</span>
       <form method="post" action="/logout">
         <input type="hidden" name="csrf" value="{{.CSRF}}">

@@ -26,26 +26,30 @@ INSTANCE_ID=${INSTANCE_ID:-e2e-instance-0001}
 
 work=$(mktemp -d)
 cleanup() {
-  docker rm -f "$NAME" >/dev/null 2>&1 || true
-  docker volume rm -f "$VOLUME" >/dev/null 2>&1 || true
-  rm -rf "$work"
+	docker rm -f "$NAME" >/dev/null 2>&1 || true
+	docker volume rm -f "$VOLUME" >/dev/null 2>&1 || true
+	rm -rf "$work"
 }
 trap cleanup EXIT
 
-fail() { printf '\n::error::%s\n' "$*" >&2; exit 1; }
-ok()   { printf '  ok   %s\n' "$*"; }
+fail() {
+	printf '\n::error::%s\n' "$*" >&2
+	exit 1
+}
+ok() { printf '  ok   %s\n' "$*"; }
 
 # check <name> <expected status> <curl args...>
 check() {
-  local name=$1 want=$2; shift 2
-  local status
-  status=$(curl -sS -o "$work/body" -w '%{http_code}' "$@" || true)
-  if [ "$status" != "$want" ]; then
-    printf '\n::error::%s: got HTTP %s, want %s\n' "$name" "$status" "$want" >&2
-    sed -n '1,20p' "$work/body" >&2
-    exit 1
-  fi
-  ok "$name → $want"
+	local name=$1 want=$2
+	shift 2
+	local status
+	status=$(curl -sS -o "$work/body" -w '%{http_code}' "$@" || true)
+	if [ "$status" != "$want" ]; then
+		printf '\n::error::%s: got HTTP %s, want %s\n' "$name" "$status" "$want" >&2
+		sed -n '1,20p' "$work/body" >&2
+		exit 1
+	fi
+	ok "$name → $want"
 }
 
 # csrf_of reads the token out of whatever page or error body is in $work/body.
@@ -53,7 +57,7 @@ csrf_of() { sed -n 's/.*name="csrf" value="\([^"]*\)".*/\1/p' "$work/body" | hea
 
 # beat_body <api_version> <wait_seconds> prints a beat.
 beat_body() {
-  cat <<JSON
+	cat <<JSON
 {
   "instance_id": "${INSTANCE_ID}",
   "api_version": $1,
@@ -81,25 +85,25 @@ JSON
 
 printf '== image\n'
 if [ "${SKIP_BUILD:-0}" != 1 ]; then
-  docker buildx build --load -t "$IMAGE" . >/dev/null
+	docker buildx build --load -t "$IMAGE" . >/dev/null
 fi
 docker rm -f "$NAME" >/dev/null 2>&1 || true
 docker volume rm -f "$VOLUME" >/dev/null 2>&1 || true
 docker run -d --name "$NAME" -p "127.0.0.1:${PORT}:8443" \
-  -e CONTROLLER_PASSWORD="$PASSWORD" \
-  -e CONTROLLER_INSECURE_HTTP=true \
-  -v "$VOLUME:/var/lib/awg-controller" \
-  "$IMAGE" >/dev/null
+	-e CONTROLLER_PASSWORD="$PASSWORD" \
+	-e CONTROLLER_INSECURE_HTTP=true \
+	-v "$VOLUME:/var/lib/awg-controller" \
+	"$IMAGE" >/dev/null
 ok "container started"
 
 printf '== the service answers\n'
 deadline=$(($(date +%s) + 60))
 until curl -fsS -o /dev/null "${BASE}/status" 2>/dev/null; do
-  if [ "$(date +%s)" -ge "$deadline" ]; then
-    docker logs "$NAME" >&2
-    fail "the service never answered /status"
-  fi
-  sleep 1
+	if [ "$(date +%s)" -ge "$deadline" ]; then
+		docker logs "$NAME" >&2
+		fail "the service never answered /status"
+	fi
+	sleep 1
 done
 ok "/status answers"
 check "an anonymous page is redirected" 303 "${BASE}/"
@@ -111,25 +115,25 @@ check "GET /login" 200 -c "$jar" "${BASE}/login"
 csrf=$(csrf_of)
 [ -n "$csrf" ] || fail "the login page carries no CSRF token"
 check "POST /login without the token" 403 -X POST \
-  --data-urlencode "user=admin" --data-urlencode "password=$PASSWORD" "${BASE}/login"
+	--data-urlencode "user=admin" --data-urlencode "password=$PASSWORD" "${BASE}/login"
 check "POST /login" 303 -b "$jar" -c "$jar" -X POST \
-  --data-urlencode "csrf=$csrf" --data-urlencode "user=admin" \
-  --data-urlencode "password=$PASSWORD" "${BASE}/login"
+	--data-urlencode "csrf=$csrf" --data-urlencode "user=admin" \
+	--data-urlencode "password=$PASSWORD" "${BASE}/login"
 
 printf '== a join key is issued\n'
 check "GET /keys" 200 -b "$jar" -c "$jar" "${BASE}/keys"
 csrf=$(csrf_of)
 check "POST /keys/new" 200 -b "$jar" -c "$jar" -X POST \
-  --data-urlencode "csrf=$csrf" --data-urlencode "count=1" \
-  --data-urlencode "label=e2e" --data-urlencode "uses=1" \
-  --data-urlencode "hours=1" "${BASE}/keys/new"
+	--data-urlencode "csrf=$csrf" --data-urlencode "count=1" \
+	--data-urlencode "label=e2e" --data-urlencode "uses=1" \
+	--data-urlencode "hours=1" "${BASE}/keys/new"
 join_key=$(grep -o 'awgj_[A-Za-z0-9_-]*' "$work/body" | head -1)
 [ -n "$join_key" ] || fail "the issued key is not in the answer"
 [ "${#join_key}" -ge 32 ] || fail "the issued key is ${#join_key} characters; the installation refuses fewer than 32"
 printf '== enrolment\n'
-beat_body 4 0 > "$work/beat.json"
+beat_body 4 0 >"$work/beat.json"
 check "the enrolling beat" 200 -X POST -H 'Content-Type: application/json' \
-  -H "Authorization: Bearer ${join_key}" --data @"$work/beat.json" "${BASE}/api/register"
+	-H "Authorization: Bearer ${join_key}" --data @"$work/beat.json" "${BASE}/api/register"
 token=$(sed -n 's/.*"token":"\([^"]*\)".*/\1/p' "$work/body")
 [ -n "$token" ] || fail "the enrolling reply carried no credential"
 retry=$(sed -n 's/.*"retry_after_seconds":\([0-9]*\).*/\1/p' "$work/body")
@@ -138,18 +142,18 @@ ok "a credential of ${#token} characters, retry after ${retry}s"
 
 printf '== the beat pipeline\n'
 check "a beat with the issued credential" 204 -X POST -H 'Content-Type: application/json' \
-  -H "Authorization: Bearer ${token}" --data @"$work/beat.json" "${BASE}/api/register"
+	-H "Authorization: Bearer ${token}" --data @"$work/beat.json" "${BASE}/api/register"
 
-beat_body 5 0 > "$work/newer.json"
+beat_body 5 0 >"$work/newer.json"
 check "a beat from a newer contract" 426 -X POST -H 'Content-Type: application/json' \
-  -H "Authorization: Bearer ${token}" --data @"$work/newer.json" "${BASE}/api/register"
+	-H "Authorization: Bearer ${token}" --data @"$work/newer.json" "${BASE}/api/register"
 
 check "a credential nobody issued" 401 -X POST -H 'Content-Type: application/json' \
-  -H "Authorization: Bearer awgn_0123456789012345678901234567890123" \
-  --data @"$work/beat.json" "${BASE}/api/register"
+	-H "Authorization: Bearer awgn_0123456789012345678901234567890123" \
+	--data @"$work/beat.json" "${BASE}/api/register"
 
 check "a body that is not a beat" 400 -X POST -H 'Content-Type: application/json' \
-  -H "Authorization: Bearer ${token}" --data 'not json' "${BASE}/api/register"
+	-H "Authorization: Bearer ${token}" --data 'not json' "${BASE}/api/register"
 
 printf '== a command reaches the box and comes back\n'
 check "GET / (the fleet)" 200 -b "$jar" -c "$jar" "${BASE}/"
@@ -158,17 +162,17 @@ row=$(grep -o '/installations/[A-Za-z0-9_-]*' "$work/body" | head -1 | sed 's|/i
 check "GET the detail page" 200 -b "$jar" -c "$jar" "${BASE}/installations/${row}"
 csrf=$(csrf_of)
 check "queue a stop" 303 -b "$jar" -c "$jar" -X POST \
-  --data-urlencode "csrf=$csrf" --data-urlencode "method=POST" \
-  --data-urlencode "path=/api/servers/s1/stop" --data-urlencode "label=e2e-stop" \
-  "${BASE}/installations/${row}/command"
+	--data-urlencode "csrf=$csrf" --data-urlencode "method=POST" \
+	--data-urlencode "path=/api/servers/s1/stop" --data-urlencode "label=e2e-stop" \
+	"${BASE}/installations/${row}/command"
 
 check "a route outside the scopes is not queued" 400 -b "$jar" -c "$jar" -X POST \
-  --data-urlencode "csrf=$csrf" --data-urlencode "method=POST" \
-  --data-urlencode "path=/api/settings" "${BASE}/installations/${row}/command"
+	--data-urlencode "csrf=$csrf" --data-urlencode "method=POST" \
+	--data-urlencode "path=/api/settings" "${BASE}/installations/${row}/command"
 
-beat_body 4 5 > "$work/hold.json"
+beat_body 4 5 >"$work/hold.json"
 check "a held beat carries the work" 200 -X POST -H 'Content-Type: application/json' \
-  -H "Authorization: Bearer ${token}" --data @"$work/hold.json" "${BASE}/api/register"
+	-H "Authorization: Bearer ${token}" --data @"$work/hold.json" "${BASE}/api/register"
 command_id=$(sed -n 's/.*"id":"\([^"]*\)".*/\1/p' "$work/body")
 expires=$(sed -n 's/.*"expires":\([0-9.]*\).*/\1/p' "$work/body")
 [ -n "$command_id" ] || fail "the held beat carried no command"
@@ -189,7 +193,7 @@ if not command.get("expires"):
 PY
 ok "command ${command_id} offered with an expiry"
 
-cat > "$work/result.json" <<JSON
+cat >"$work/result.json" <<JSON
 {
   "instance_id": "${INSTANCE_ID}",
   "api_version": 4,
@@ -203,7 +207,7 @@ cat > "$work/result.json" <<JSON
 }
 JSON
 check "the result settles the command" 204 -X POST -H 'Content-Type: application/json' \
-  -H "Authorization: Bearer ${token}" --data @"$work/result.json" "${BASE}/api/register"
+	-H "Authorization: Bearer ${token}" --data @"$work/result.json" "${BASE}/api/register"
 
 check "the activity page shows it settled" 200 -b "$jar" -c "$jar" "${BASE}/installations/${row}/activity"
 grep -q 'acked' "$work/body" || fail "the command is not shown as acked"
@@ -214,7 +218,7 @@ printf '== the server pages, against the real API\n'
 # The installation here is curl, so it executes a command only when this script
 # says so. Each step below is the real thing: queue from a page, receive the
 # command on a held beat, report the result and the inventory that follows.
-cat > "$work/beat.py" <<'PY'
+cat >"$work/beat.py" <<'PY'
 import json, sys, time
 spec = json.load(open(sys.argv[1]))
 beat = {
@@ -239,28 +243,28 @@ command_field() { python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))
 
 csrf=$(csrf_of)
 check "create a server" 303 -b "$jar" -c "$jar" -X POST \
-  --data-urlencode "csrf=$csrf" --data-urlencode "name=e2e-01" \
-  --data-urlencode "endpoint=vpn.example.com" --data-urlencode "port=51999" \
-  --data-urlencode "auto_start=true" "${BASE}/installations/${row}/servers"
+	--data-urlencode "csrf=$csrf" --data-urlencode "name=e2e-01" \
+	--data-urlencode "endpoint=vpn.example.com" --data-urlencode "port=51999" \
+	--data-urlencode "auto_start=true" "${BASE}/installations/${row}/servers"
 
-printf '{"wait":5}' > "$work/spec.json"
-python3 "$work/beat.py" "$work/spec.json" > "$work/hold.json"
+printf '{"wait":5}' >"$work/spec.json"
+python3 "$work/beat.py" "$work/spec.json" >"$work/hold.json"
 check "a held beat carries the create" 200 -X POST -H 'Content-Type: application/json' \
-  -H "Authorization: Bearer ${token}" --data @"$work/hold.json" "${BASE}/api/register"
+	-H "Authorization: Bearer ${token}" --data @"$work/hold.json" "${BASE}/api/register"
 create_id=$(command_field id)
 create_path=$(command_field path)
 [ "$create_path" = "/api/servers" ] || fail "the create went to ${create_path}"
 ok "the create reached the box as POST ${create_path}"
 
-cat > "$work/spec.json" <<JSON
+cat >"$work/spec.json" <<JSON
 {"results": [{"id": "${create_id}", "status": 200, "body": "eyJpZCI6InM5In0="}],
  "inventory": {"servers": [{"id": "s9", "name": "e2e-01", "protocol": "amneziawg",
    "status": "running", "public_ip": "203.0.113.9", "endpoint": "vpn.example.com",
    "port": 51999, "subnet": "10.9.0.0/24", "clients_count": 0, "clients": []}]}}
 JSON
-python3 "$work/beat.py" "$work/spec.json" > "$work/inv.json"
+python3 "$work/beat.py" "$work/spec.json" >"$work/inv.json"
 check "the beat with the new inventory" 204 -X POST -H 'Content-Type: application/json' \
-  -H "Authorization: Bearer ${token}" --data @"$work/inv.json" "${BASE}/api/register"
+	-H "Authorization: Bearer ${token}" --data @"$work/inv.json" "${BASE}/api/register"
 
 check "the instance page lists it" 200 -b "$jar" -c "$jar" "${BASE}/installations/${row}/instance"
 grep -q 'e2e-01' "$work/body" || fail "the created server is not on the instance page"
@@ -268,29 +272,29 @@ ok "the created server is on the instance page"
 
 check "the server page" 200 -b "$jar" -c "$jar" "${BASE}/installations/${row}/servers/s9"
 for page in summary clients settings advanced danger; do
-  path="${BASE}/installations/${row}/servers/s9"
-  [ "$page" = summary ] || path="${path}/${page}"
-  check "the server's ${page} page" 200 -b "$jar" -c "$jar" "$path"
+	path="${BASE}/installations/${row}/servers/s9"
+	[ "$page" = summary ] || path="${path}/${page}"
+	check "the server's ${page} page" 200 -b "$jar" -c "$jar" "$path"
 done
 ok "every section of a server is its own page"
 csrf=$(csrf_of)
 
 check "add a client" 303 -b "$jar" -c "$jar" -X POST \
-  --data-urlencode "csrf=$csrf" --data-urlencode "name=e2e-phone" \
-  --data-urlencode "allowed_ips=0.0.0.0/0" \
-  --data-urlencode "traffic_limit=1" --data-urlencode "traffic_limit_unit=GB" \
-  --data-urlencode "suspend_at=2026-12-31T12:00" \
-  "${BASE}/installations/${row}/servers/s9/clients"
+	--data-urlencode "csrf=$csrf" --data-urlencode "name=e2e-phone" \
+	--data-urlencode "allowed_ips=0.0.0.0/0" \
+	--data-urlencode "traffic_limit=1" --data-urlencode "traffic_limit_unit=GB" \
+	--data-urlencode "suspend_at=2026-12-31T12:00" \
+	"${BASE}/installations/${row}/servers/s9/clients"
 
-check "ask for the server's details" 303 -b "$jar" -c "$jar" -X POST \
-  --data-urlencode "csrf=$csrf" --data-urlencode "view=server-info" \
-  --data-urlencode "sid=s9" --data-urlencode "back=/installations/${row}/servers/s9/advanced" \
-  "${BASE}/installations/${row}/fetch"
+check "ask for the server's config" 303 -b "$jar" -c "$jar" -X POST \
+	--data-urlencode "csrf=$csrf" --data-urlencode "view=server-config" \
+	--data-urlencode "sid=s9" --data-urlencode "back=/installations/${row}/servers/s9/advanced" \
+	"${BASE}/installations/${row}/fetch"
 
-printf '{"wait":5}' > "$work/spec.json"
-python3 "$work/beat.py" "$work/spec.json" > "$work/hold2.json"
+printf '{"wait":5}' >"$work/spec.json"
+python3 "$work/beat.py" "$work/spec.json" >"$work/hold2.json"
 check "a held beat carries the reads" 200 -X POST -H 'Content-Type: application/json' \
-  -H "Authorization: Bearer ${token}" --data @"$work/hold2.json" "${BASE}/api/register"
+	-H "Authorization: Bearer ${token}" --data @"$work/hold2.json" "${BASE}/api/register"
 
 python3 - "$work/body" "$work/spec2.json" <<'PY'
 import json, sys
@@ -309,9 +313,9 @@ json.dump({"results": results, "inventory": {"servers": [
                   "traffic_used": 0, "traffic_limit": 1073741824}]}]}},
     open(sys.argv[2], "w"))
 PY
-python3 "$work/beat.py" "$work/spec2.json" > "$work/answer.json"
+python3 "$work/beat.py" "$work/spec2.json" >"$work/answer.json"
 check "the results come back" 204 -X POST -H 'Content-Type: application/json' \
-  -H "Authorization: Bearer ${token}" --data @"$work/answer.json" "${BASE}/api/register"
+	-H "Authorization: Bearer ${token}" --data @"$work/answer.json" "${BASE}/api/register"
 
 check "the client page shows the answer" 200 -b "$jar" -c "$jar" "${BASE}/installations/${row}/servers/s9/clients"
 grep -q 'vpn.example.com' "$work/body" || fail "the read did not settle on the page"
@@ -321,14 +325,14 @@ ok "the named read settled, and the client is listed"
 # A route outside the installation's allow list is refused before it is queued.
 csrf=$(csrf_of)
 check "a route outside the allow list" 400 -b "$jar" -c "$jar" -X POST \
-  --data-urlencode "csrf=$csrf" --data-urlencode "method=POST" \
-  --data-urlencode "path=/api/settings" "${BASE}/installations/${row}/command"
+	--data-urlencode "csrf=$csrf" --data-urlencode "method=POST" \
+	--data-urlencode "path=/api/settings" "${BASE}/installations/${row}/command"
 
 printf '== revocation\n'
 csrf=$(csrf_of)
 check "revoke the installation" 303 -b "$jar" -c "$jar" -X POST \
-  --data-urlencode "csrf=$csrf" "${BASE}/installations/${row}/delete"
+	--data-urlencode "csrf=$csrf" "${BASE}/installations/${row}/delete"
 check "the revoked box's next beat" 401 -X POST -H 'Content-Type: application/json' \
-  -H "Authorization: Bearer ${token}" --data @"$work/beat.json" "${BASE}/api/register"
+	-H "Authorization: Bearer ${token}" --data @"$work/beat.json" "${BASE}/api/register"
 
 printf '\nPASS: the image answers the wire in CONTRACT.md\n'

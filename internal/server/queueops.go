@@ -63,20 +63,6 @@ func (s *Server) guarded(c fiber.Ctx) (store.Installation, error) {
 	return row, nil
 }
 
-// queueAndReturn queues one action and sends the operator back to the page it
-// came from. The evidence is on that page: the command's state, then its result
-// on the next beat.
-func (s *Server) queueAndReturn(c fiber.Ctx, opName, sid, cid, rawBody, label, back string) error {
-	row, err := s.guarded(c)
-	if err != nil {
-		return err
-	}
-	if _, err := s.queueOp(c, row, opName, sid, cid, rawBody, label); err != nil {
-		return err
-	}
-	return c.Redirect().Status(fiber.StatusSeeOther).To(back)
-}
-
 // serverBack is the page a server action returns to.
 func serverBack(rowID, sid string) string {
 	return "/installations/" + rowID + "/servers/" + sid

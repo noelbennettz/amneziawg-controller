@@ -35,18 +35,22 @@ type readView struct {
 }
 
 var readViews = []readView{
-	{"servers", "server.list", "Servers, as the box reports them", "servers"},
-	{"server-info", "server.info", "Server details", "servers"},
 	{"server-config", "server.config", "Server config", "servers"},
 	{"server-clients", "client.list", "Clients, as the box reports them", "clients"},
 	{"client-config", "client.config", "Client .conf", "clients"},
-	{"client-config-both", "client.configboth", "Both .conf files", "clients"},
 	{"client-link", "client.link", "vpn:// link", "clients"},
-	{"all-clients", "clients.all", "Every client on the box", "clients"},
 	{"traffic", "traffic", "Traffic", "traffic"},
 	{"system-status", "system.status", "System status", "diagnostics"},
 	{"diagnostics", "system.diagnostics", "Diagnostics", "diagnostics"},
 }
+
+// The three pages ask for these, and nothing else does: a read that no page
+// requests would be a route with no test and a name nobody clicks.
+var (
+	installationReadsUsed = []string{"traffic", "system-status", "diagnostics"}
+	serverReadsUsed       = []string{"server-config", "server-clients"}
+	clientReadsUsed       = []string{"client-config", "client-link"}
+)
 
 func readViewByName(name string) (readView, bool) {
 	for _, view := range readViews {
@@ -127,8 +131,8 @@ func (s *Server) readResultOf(row store.Installation, view readView, sid, cid st
 		out.Fresh = true
 		return out
 	}
-	out.Text = prettyBody(raw)
-	out.HTML = template.HTML(escapeBody(out.Text)) // escaped first, then marked safe
+	text := prettyBody(raw)
+	out.HTML = template.HTML(escapeBody(text)) // escaped first, then marked safe
 	out.Fresh = true
 	return out
 }

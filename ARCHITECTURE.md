@@ -69,7 +69,7 @@ internal/server/ops.go         queueOp: the one gate every button goes through
 internal/server/forms.go       form fields to the installation's JSON
 internal/server/serveractions.go  create, import, start/stop/delete/update
 internal/server/clientactions.go  add, edit and the client verbs
-internal/server/readviews.go   the eleven named reads, and their answers
+internal/server/readviews.go   the named reads, and how an answer is shown
 internal/server/activity.go    a command as a sentence, a state as a word
 internal/server/refresh.go     the self-reload while work is in flight
 internal/server/eventviews.go  the ring, whole or for one box
@@ -398,7 +398,7 @@ labels them `Read it`, and it turns a queued command into a sentence
 method, a path and the word `acked`.
 
 A page with a pending command carries a `meta http-equiv=refresh` built in Go
-(`refreshFor`): it reloads every four seconds and returns to `?at=<section>#<section>`,
+(`refreshFor`): it reloads every four seconds and comes back to the same page,
 so pressing **Get .conf** ends with the file one press away instead of with an
 operator guessing when to reload. The tag is emitted only while something is
 pending, which is what keeps it from fighting somebody who is typing.

@@ -60,7 +60,8 @@ The rules that keep it from turning back into a pile:
 - an object is five pages (summary, instance/clients, activity/settings,
   advanced, danger), each a route, never one long scroll and never tabs
 - a dialog is a `<details>`, a page with work in flight reloads with a
-  `meta refresh` that carries `?at=<section>`, and a field is a native control
+  `meta refresh` that returns to the page it was on, and a field is a native
+  control
 
 **Looking at the UI.** Never judge it from the HTML. This machine has Chrome
 (`/usr/bin/google-chrome`) and node (`tools/node/bin`); `puppeteer-core` drives it
@@ -95,8 +96,9 @@ internal/registry/      one waiter per installation, long poll, queue hand-off
 internal/server/        app.go (routes, middleware), beat.go, pages.go,
                         fleetpages.go, actions.go, keyactions.go, password.go,
                         session.go, views.go, viewfuncs.go
-internal/server/views/  layout.html, fleet.html, detail.html, commands.html,
-                        keys.html, login.html, app.css
+internal/server/views/  layout.html, fleet.html, installation.html, server.html,
+                        activity.html, readcard.html, keys.html, events.html,
+                        login.html, app.css
 internal/harness/       a scripted installation, for tests only
 ```
 

@@ -1,13 +1,12 @@
 name: End to end
 
-# The conformance run. Two halves:
+# The conformance run: scripts/e2e.sh builds the image, starts it as a container
+# and walks the wire over TCP with curl - enrol, beat, refuse, queue, acknowledge,
+# read, revoke.
 #
-#   - `go test ./...`, which drives the whole pipeline in process through the
-#     real router and middleware, including the harness (a scripted
-#     installation) and the negative table from CONTRACT.md;
-#   - scripts/e2e.sh, which builds the image, starts it as a container and walks
-#     the wire over TCP with curl: enrol, beat, refuse, queue, acknowledge,
-#     revoke.
+# The in-process half - the harness, the negative table, the pages - runs in
+# quality.yml with the other fast checks, so a broken test does not wait for a
+# container to build.
 #
 # The installation itself is not started here. It is a client of this service,
 # and what would break first is this service - so the conformance suite pins the
@@ -38,24 +37,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/prune-runs.sh 3
 
-  in-process:
-    name: Pipeline, harness and the negative table
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Vet and test
-        run: |
-          go vet ./...
-          go test ./... -count=1 -race
-
   image:
     name: The image answers the wire
     runs-on: ubuntu-latest
@@ -74,7 +55,7 @@ jobs:
 
   prune-runs-after:
     name: Keep the three newest runs (after)
-    needs: [in-process, image]
+    needs: [image]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

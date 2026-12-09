@@ -1,0 +1,123 @@
+name: Quality
+
+# The checks that need nothing but a Go toolchain and a shell, run on the code as
+# it is committed: format, vet, staticcheck and the unit tests, plus shellcheck
+# over the scripts the workflows call.
+#
+# This is separate from the conformance run, which builds the image and speaks the
+# wire; a failure here is faster to read and says "fix the code", not "fix the
+# container".
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Pinned: a new staticcheck release must not turn a green branch red overnight.
+  STATICCHECK_VERSION: 2026.2.2
+  SHFMT_VERSION: v3.12.0
+
+jobs:
+  prune-runs-before:
+    name: Keep the three newest runs (before)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Keep the newest three runs of this workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/prune-runs.sh 3
+
+  go:
+    name: Format, vet, staticcheck and the tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # The build uses the vendored tree, so a dependency that is missing from
+      # vendor/ fails here rather than in the image.
+      - name: Build
+        run: go build -mod=vendor ./...
+
+      - name: Format
+        run: |
+          out=$(gofmt -l cmd internal)
+          if [ -n "$out" ]; then
+            echo "::error::not gofmt'd:"
+            echo "$out"
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Install staticcheck
+        run: go install "honnef.co/go/tools/cmd/staticcheck@${STATICCHECK_VERSION}"
+
+      - name: staticcheck
+        run: |
+          "$(go env GOPATH)/bin/staticcheck" -version
+          "$(go env GOPATH)/bin/staticcheck" ./...
+
+      - name: Test
+        run: go test -mod=vendor ./... -count=1 -race
+
+  scripts:
+    name: The scripts are shellcheck-clean
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install shfmt
+        run: go install "mvdan.cc/sh/v3/cmd/shfmt@${SHFMT_VERSION}"
+
+      - name: shellcheck and shfmt
+        run: |
+          shellcheck --version
+          shellcheck -x scripts/*.sh
+          out=$("$(go env GOPATH)/bin/shfmt" -l scripts)
+          if [ -n "$out" ]; then
+            echo "::error::not shfmt'd:"
+            echo "$out"
+            exit 1
+          fi
+
+  prune-runs-after:
+    name: Keep the three newest runs (after)
+    needs: [go, scripts]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Keep the newest three runs of this workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/prune-runs.sh 3

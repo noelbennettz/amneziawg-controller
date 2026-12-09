@@ -148,7 +148,7 @@ func (s *Server) serverViews(row store.Installation, ctx cardCtx) []serverView {
 	return out
 }
 
-// clientViewOf is one client row. Its three reads are looked up, not queued: a
+// clientViewOf is one client row. Its two reads are looked up, not queued: a
 // row shows an answer that exists, and offers the button that asks otherwise.
 func (s *Server) clientViewOf(row store.Installation, sid string, client contract.InventoryClient, ctx cardCtx) clientView {
 	now := float64(time.Now().Unix())
@@ -161,8 +161,6 @@ func (s *Server) clientViewOf(row store.Installation, sid string, client contrac
 		TrafficUsed:  client.TrafficUsed,
 		TrafficLimit: client.TrafficLimit,
 		Suspended:    client.SuspendAt != nil,
-		Imported:     client.Imported,
-		CreatedAt:    client.CreatedAt,
 	}
 	if client.SuspendAt != nil {
 		cv.SuspendAt = *client.SuspendAt
@@ -175,29 +173,20 @@ func (s *Server) clientViewOf(row store.Installation, sid string, client contrac
 		return ctx.wrapOne(s.readResultOf(row, view, sid, client.ID, now))
 	}
 	cv.Config = read("client-config")
-	cv.ConfigBoth = read("client-config-both")
 	cv.Link = read("client-link")
 	return cv
 }
 
-// instanceOf projects the document the last beat carried.
+// instanceOf projects the facts the summary page shows from the document.
 func (s *Server) instanceOf(row store.Installation) instanceView {
-	totals := fmt.Sprintf("%d of %d servers active, %d clients", row.ActiveServers, row.TotalServers, row.TotalClients)
 	return instanceView{
-		InstanceID:   row.InstanceID,
-		APIVersion:   row.APIVersion,
-		Version:      row.Version,
-		Commit:       shortCommit(row.Commit),
-		Mode:         row.Mode,
-		RPC:          row.RPC,
-		TokenAuth:    row.TokenAuth,
-		Heartbeat:    row.Heartbeat,
-		Scopes:       joinStrings(row.Scopes),
-		Capabilities: len(row.Capabilities),
-		UptimeAge:    uptimeAge(row.Uptime, float64(time.Now().Unix())),
-		Observed:     fmt.Sprintf("%.0fs", store.EffectiveInterval(row)),
-		Requested:    row.RequestedRetry,
-		Totals:       totals,
+		InstanceID: row.InstanceID,
+		APIVersion: row.APIVersion,
+		Version:    row.Version,
+		Commit:     shortCommit(row.Commit),
+		Mode:       row.Mode,
+		Scopes:     joinStrings(row.Scopes),
+		UptimeAge:  uptimeAge(row.Uptime, float64(time.Now().Unix())),
 	}
 }
 
@@ -205,7 +194,7 @@ func (s *Server) instanceOf(row store.Installation) instanceView {
 func (s *Server) installationReads(row store.Installation) []readResult {
 	now := float64(time.Now().Unix())
 	out := make([]readResult, 0, len(readViews))
-	for _, name := range []string{"traffic", "system-status", "diagnostics"} {
+	for _, name := range installationReadsUsed {
 		if view, ok := readViewByName(name); ok {
 			out = append(out, s.readResultOf(row, view, "", "", now))
 		}
@@ -243,7 +232,7 @@ func (s *Server) serverDetail(row store.Installation, sid string, ctx cardCtx) (
 		}
 	}
 	reads := make([]readResult, 0, 3)
-	for _, name := range []string{"server-config", "server-clients"} {
+	for _, name := range serverReadsUsed {
 		if view, ok := readViewByName(name); ok {
 			reads = append(reads, s.readResultOf(row, view, sid, "", now))
 		}
@@ -269,8 +258,6 @@ func (s *Server) commandViews(rowID string) []commandView {
 		if cmd.Result != nil {
 			cv.Status = cmd.Result.Status
 			cv.Error = cmd.Result.Error
-			cv.Truncated = cmd.Result.Truncated
-			cv.HasBody = cmd.Result.Body != ""
 		}
 		out = append(out, cv)
 	}

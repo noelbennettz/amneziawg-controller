@@ -13,13 +13,13 @@ set -euo pipefail
 
 keep="${1:-3}"
 if ! [[ "$keep" =~ ^[0-9]+$ ]] || [ "$keep" -lt 1 ]; then
-  echo "::error::keep must be a positive integer (got '$keep')"
-  exit 1
+	echo "::error::keep must be a positive integer (got '$keep')"
+	exit 1
 fi
 
 if ! command -v gh >/dev/null 2>&1; then
-  echo "::warning::gh is not available; skipping the run cleanup"
-  exit 0
+	echo "::warning::gh is not available; skipping the run cleanup"
+	exit 0
 fi
 
 # Inside a run: owner/repo/.github/workflows/build.yml@refs/heads/main
@@ -29,8 +29,8 @@ workflow="$(basename "$workflow")"
 repo="${GITHUB_REPOSITORY:-}"
 
 if [ -z "$workflow" ] || [ -z "$repo" ]; then
-  echo "::warning::GITHUB_WORKFLOW_REF/GITHUB_REPOSITORY are not set; skipping"
-  exit 0
+	echo "::warning::GITHUB_WORKFLOW_REF/GITHUB_REPOSITORY are not set; skipping"
+	exit 0
 fi
 
 # Let gh find the repository without repeating --repo on every call.
@@ -42,26 +42,26 @@ deleted=0
 # `gh run list` is paged, so repeat until a pass frees nothing: either every
 # older run is gone, or the token may not delete them (then stop, don't spin).
 while :; do
-  if ! listing="$(gh run list --workflow "$workflow" --limit 100 \
-      --json databaseId --jq '.[].databaseId')"; then
-    echo "::warning::could not list runs of $workflow; nothing pruned"
-    exit 0
-  fi
+	if ! listing="$(gh run list --workflow "$workflow" --limit 100 \
+		--json databaseId --jq '.[].databaseId')"; then
+		echo "::warning::could not list runs of $workflow; nothing pruned"
+		exit 0
+	fi
 
-  mapfile -t stale < <(printf '%s\n' "$listing" | sed '/^$/d' | tail -n "+$((keep + 1))")
-  [ "${#stale[@]}" -eq 0 ] && break
+	mapfile -t stale < <(printf '%s\n' "$listing" | sed '/^$/d' | tail -n "+$((keep + 1))")
+	[ "${#stale[@]}" -eq 0 ] && break
 
-  progress=0
-  for id in "${stale[@]}"; do
-    if gh run delete "$id" >/dev/null 2>&1; then
-      progress=$((progress + 1))
-    else
-      # In progress, or the token lacks actions: write.
-      echo "::warning::could not delete run $id"
-    fi
-  done
-  deleted=$((deleted + progress))
-  [ "$progress" -eq 0 ] && break
+	progress=0
+	for id in "${stale[@]}"; do
+		if gh run delete "$id" >/dev/null 2>&1; then
+			progress=$((progress + 1))
+		else
+			# In progress, or the token lacks actions: write.
+			echo "::warning::could not delete run $id"
+		fi
+	done
+	deleted=$((deleted + progress))
+	[ "$progress" -eq 0 ] && break
 done
 
 echo "Pruned $deleted run(s) of $workflow; kept the newest $keep."
