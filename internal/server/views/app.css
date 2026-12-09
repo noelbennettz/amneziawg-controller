@@ -292,22 +292,27 @@ footer {
 
 /* ── Tables: headplane's density. 36px header, 10px rows, a hairline each. ─ */
 
-.table-wrap { overflow-x: auto; margin: 0 calc(var(--space-2) * -1); }
+.table-wrap { overflow-x: auto; }
+.card.flush .table-wrap { padding: 0 var(--space-2); }
 table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: var(--fs-body); }
 th {
   height: 36px;
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-3);
   text-align: left;
   font-size: var(--fs-caption);
   font-weight: 500;
   color: var(--faint);
   white-space: nowrap;
 }
-td { padding: 10px var(--space-2); vertical-align: middle; }
+td { padding: 10px var(--space-3); vertical-align: middle; }
 tbody tr { border-top: 1px solid var(--line); }
 tbody tr:hover { background: var(--hover); }
-td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+th:first-child, td:first-child { padding-left: var(--space-3); }
+th:last-child, td:last-child { padding-right: var(--space-3); }
 td.actions { text-align: right; white-space: nowrap; width: 1%; }
+th.shrink, td.shrink { width: 1%; white-space: nowrap; }
+th.wide, td.wide { width: 42%; }
 td.actions .btn-row { flex-wrap: nowrap; justify-content: flex-end; }
 td.actions .btn, td.actions button { height: 26px; padding: 0 var(--space-2); font-size: var(--fs-caption); }
 .table-empty td { color: var(--muted); text-align: center; padding: 32px var(--space-4); }
@@ -386,6 +391,7 @@ form { margin: 0; }
 section { scroll-margin-top: 72px; }
 section + section { margin-top: var(--space-6); }
 .section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); }
+.card + .section-head, .grid-2 + .section-head, .table-wrap + .section-head { margin-top: var(--space-5); }
 .section-head .sub { color: var(--faint); font-size: var(--fs-caption); }
 .section-head .actions { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); max-width: 100%; }
 
@@ -400,6 +406,7 @@ section + section { margin-top: var(--space-6); }
   color: var(--faint);
 }
 .section-nav a:hover { background: var(--hover); color: var(--fg); text-decoration: none; }
+.section-nav a[aria-current="page"] { background: var(--accent-subtle); color: var(--accent); }
 
 /* ── A note: the paragraph that would otherwise be a wall ──────────────── */
 
@@ -483,9 +490,9 @@ pre.body {
 
 /* ── The one page that is a card in the middle ────────────────────────── */
 
-.login { max-width: 340px; margin: 64px auto 96px; }
-.login h1 { font-size: 20px; margin-bottom: var(--space-1); }
-.login .sub { color: var(--muted); font-size: var(--fs-label); margin-bottom: var(--space-4); }
+.signin { max-width: 340px; margin: 64px auto 96px; }
+.signin h1 { font-size: 20px; margin-bottom: var(--space-1); }
+.signin .sub { color: var(--muted); font-size: var(--fs-label); margin-bottom: var(--space-4); }
 
 /* ── Activity: one line each, the state at the right ──────────────────── */
 
@@ -537,3 +544,56 @@ details.popover > .body { padding: var(--space-3) 0 0; }
 .field.narrow { max-width: 260px; }
 .popover-card { width: 400px; max-width: calc(100vw - 64px); }
 .read details { margin-top: var(--space-1); }
+
+/* ── The panel a page action opens ────────────────────────────────────────
+ * "Add a client" and "Issue a batch" are links to an anchor; the browser marks
+ * it :target and the panel appears in place, full width, where the form's own
+ * labels can use the whole grid. Cancel is a link back to the page. */
+
+.target-panel { display: none; }
+.target-panel:target { display: block; margin-bottom: var(--space-4); }
+.target-panel:target + * { margin-top: 0; }
+
+/* ── On a phone: one column, no side columns, a nav that scrolls ───────── */
+
+@media (max-width: 760px) {
+  .hide-sm { display: none; }
+}
+
+@media (max-width: 640px) {
+  /* The bar keeps the brand and the account on one line and puts the sections
+   * on a second, full width, where they can be scrolled with a thumb. */
+  .topbar-inner {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 52px;
+    padding: var(--space-2) var(--space-4) 0;
+  }
+  .tabs-nav {
+    order: 3;
+    flex: 1 0 100%;
+    height: 40px;
+    margin: 0 calc(var(--space-4) * -1);
+    padding: 0 var(--space-4);
+  }
+  .tabs-nav a { padding: 0 var(--space-3); }
+  .who { display: none; }
+
+  .form-grid, .form-grid.two, .form-grid.three { grid-template-columns: 1fr; }
+  .page-header { flex-direction: column; align-items: stretch; }
+  .page-header .actions { justify-content: flex-start; }
+  .section-head .actions { margin-left: 0; }
+  .section-nav { flex-wrap: nowrap; overflow-x: auto; }
+  .facts { grid-template-columns: 1fr 1fr; }
+  table { min-width: 0; }
+  td, th { padding-left: var(--space-2); padding-right: var(--space-2); }
+  /* A name is one word: "edge-1" breaking after the hyphen is unreadable. */
+  td .names, td .names a, td .names span, td a { white-space: nowrap; }
+  main { padding: var(--space-4) var(--space-3) 48px; }
+  .activity li { padding-left: var(--space-4); padding-right: var(--space-4); }
+}
+
+@media (max-width: 420px) {
+  /* Below a narrow phone the wordmark costs more than it says. */
+  .brand .wordmark { display: none; }
+}

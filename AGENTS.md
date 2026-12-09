@@ -57,7 +57,8 @@ The rules that keep it from turning back into a pile:
   layer
 - hierarchy is size and weight; nothing is coloured that is not a state
 - a page describes itself in one line and explains itself in a `<details>`
-- a page is sections in the order an operator needs them, never tabs
+- an object is five pages (summary, instance/clients, activity/settings,
+  advanced, danger), each a route, never one long scroll and never tabs
 - a dialog is a `<details>`, a page with work in flight reloads with a
   `meta refresh` that carries `?at=<section>`, and a field is a native control
 
@@ -71,6 +72,10 @@ then read as images. Two things that only a screenshot shows:
   included (`mt-2`, `mb-3`, `form-grid three`).
 - "a section that renders" and "a section that reads" are different results; the
   first has been true of pages that were unusable.
+- a class name is global. `.login` was the sign-in card's, and an event kind is
+  also called `login`: every event row inherited the card's margins and grew by
+  160px. Measure rows with `getBoundingClientRect` when a table looks wrong, and
+  keep page-level class names away from data values.
 
 
 The password rule is not a starting point to tune later: 19 MiB / t=2 / p=1 is

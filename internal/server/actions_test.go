@@ -133,7 +133,7 @@ func TestAFetchQueuesANamedReadAndThePageShowsTheAnswer(t *testing.T) {
 	csrf := cookieValue(jar, csrfCookie)
 
 	status := postForm(t, client, "/installations/"+rowID+"/fetch", url.Values{
-		"csrf": {csrf}, "view": {"server-config"}, "sid": {sid}, "back": {"/installations/" + rowID + "/servers/" + sid},
+		"csrf": {csrf}, "view": {"server-config"}, "sid": {sid}, "back": {"/installations/" + rowID + "/servers/" + sid + "/advanced"},
 	})
 	if status != http.StatusSeeOther {
 		t.Fatalf("fetch = %d, want 303", status)
@@ -155,7 +155,7 @@ func TestAFetchQueuesANamedReadAndThePageShowsTheAnswer(t *testing.T) {
 		ID: cmd.ID, Status: 200,
 		Body: base64Encode(`{"server_id":"s1","config_path":"/etc/amnezia/wg-s1.conf"}`),
 	}})
-	resp, err := client.Get("http://panel/installations/" + rowID + "/servers/" + sid)
+	resp, err := client.Get("http://panel/installations/" + rowID + "/servers/" + sid + "/advanced")
 	if err != nil {
 		t.Fatalf("GET the server page: %v", err)
 	}

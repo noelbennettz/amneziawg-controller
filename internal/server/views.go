@@ -51,8 +51,10 @@ type view struct {
 	Refresh template.HTMLAttr
 	// Activity is what this installation was asked to do, in words.
 	Activity []commandView
-	// Section is the anchor a page should return to, from ?at=.
+	// Section is the page of the object being shown, and Sections is the row of
+	// links that reaches the others.
 	Section    string
+	Sections   []sectionLink
 	CanCommand bool
 	CanServers bool
 	CanClients bool
@@ -153,8 +155,6 @@ type readCard struct {
 	RowID string
 	CSRF  string
 	Back  string
-	// At is the section a reload should land on, "clients" or "advanced".
-	At string
 }
 
 // cardCtx is what every read on a page is wrapped with.
@@ -162,11 +162,7 @@ type cardCtx struct {
 	RowID string
 	CSRF  string
 	Back  string
-	At    string
 }
-
-// at is the same context pointing at another section.
-func (c cardCtx) at(section string) cardCtx { c.At = section; return c }
 
 // wrap turns results into cards for one page.
 func (c cardCtx) wrap(reads []readResult) []readCard {

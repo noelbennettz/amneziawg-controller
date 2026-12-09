@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"html"
 	"html/template"
-	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -29,9 +28,6 @@ const refreshWindow = 60
 // The anchor travels in ?at=, which a read's form carries, so a reload lands on
 // the section the operator was looking at rather than at the top of the page.
 func (s *Server) refreshFor(c fiber.Ctx, data *view, row store.Installation) {
-	at := strings.Clone(c.Query("at"))
-	data.Section = at
-
 	pending := 0.0
 	for _, cmd := range s.store.Commands(row.ID) {
 		if cmd.State != store.StatePending && cmd.State != store.StateOffered {
@@ -53,9 +49,6 @@ func (s *Server) refreshFor(c fiber.Ctx, data *view, row store.Installation) {
 		return
 	}
 	url := c.OriginalURL()
-	if at != "" {
-		url += "#" + at
-	}
 	// The value is built here rather than in the template: html/template treats
 	// a meta content attribute as a URL context and rejects the two branches.
 	// Every part is constrained - a constant, an int, and the page's own URL

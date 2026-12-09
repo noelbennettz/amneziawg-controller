@@ -43,14 +43,15 @@ func TestTheFleetPageAndAQueuedCommandFromIt(t *testing.T) {
 		t.Fatal("no CSRF cookie on the page")
 	}
 	detail := "http://panel/installations/" + row.ID
-	resp, err = client.Get(detail)
+	advanced := detail + "/advanced"
+	resp, err = client.Get(advanced)
 	if err != nil {
-		t.Fatalf("GET %s: %v", detail, err)
+		t.Fatalf("GET %s: %v", advanced, err)
 	}
 	page, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
 	if !strings.Contains(string(page), "/api/servers") {
-		t.Errorf("the detail page shows no command form:\n%s", page)
+		t.Errorf("the advanced page shows no command form:\n%s", page)
 	}
 
 	form := url.Values{

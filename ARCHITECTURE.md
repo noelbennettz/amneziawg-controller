@@ -182,8 +182,10 @@ Kinds: `enrolled`, `rotated`, `beat-refused`, `contract-too-new`, `conflict`,
 | `GET /login`, `POST /login` | none + CSRF on the POST | the way in |
 | `POST /logout` | session + CSRF | the way out |
 | `GET /` | session | the fleet table |
-| `GET /installations/{id}` | session | one row, its server cards, its reads, its commands |
-| `GET /installations/{id}/servers/{sid}` | session | one server, in four tabs |
+| `GET /installations/{id}` | session | one installation: its summary |
+| `GET /installations/{id}/{section}` | session | `instance`, `activity`, `advanced`, `danger` |
+| `GET /installations/{id}/servers/{sid}` | session | one server: its summary |
+| `GET /installations/{id}/servers/{sid}/{section}` | session | `clients`, `settings`, `advanced`, `danger` |
 | `GET /keys`, `GET /events` | session | join keys, the ring |
 | `GET /api/installations`, `GET /api/events` | session | the same data as JSON |
 | `GET /commands/{id}/body` | session | a result body as a download |
@@ -379,16 +381,17 @@ is no second list of endpoints in the templates and no route built from strings 
 a handler, so "what may a button do" is answerable by reading one table.
 
 
-## Pages are sections, not tabs
+## Five pages per object, not one long page
 
-A page is a list of `<section id=...>` elements in the order an operator needs
-them: what it is (Summary), what it holds (Instance / Clients), what happened
-(Activity), what an engineer wants (Advanced), and what cannot be undone
-(Danger). A chip row at the top links to the anchors.
+One installation and one server each answer five different questions - is it
+healthy, what does it hold, what was asked, what does the API say, how do I remove
+it - and each answer is a route of its own. The row of links under the title is a
+set of pages, the current one marked `aria-current`.
 
-The reason is not taste. A tab hides a section from everybody who does not
-already know it is there, and the person this panel is for is a member of a small
-team who opens it twice a month. The same reasoning moves the readers - the
+Tabs were the first attempt and a single long page the second. A tab hides a
+section from everybody who does not already know it is there; one long page keeps
+four sections of noise under the one that was asked for, and cannot be linked to.
+The person this panel is for opens it twice a month. The same reasoning moves the readers - the
 `GET`s the panel cannot make on its own - below the content they describe and
 labels them `Read it`, and it turns a queued command into a sentence
 (`internal/server/activity.go`: "Stop hk-01 · done · 2m ago") rather than a

@@ -11,8 +11,10 @@ update with nothing to catch it drifting.
 
 ## State
 
-**2026-12-09 — second cut. Cut 1, Cut 2 and Cut 3 are built; the pages are
-Material Design 3 and every route a controller credential reaches has a form.**
+**2026-12-09 — third pass. Every route a controller credential reaches has a
+form, one installation and one server are five linked pages each, the look is
+headplane's structure in the installation's palette, and the pages are checked in
+a browser rather than imagined.**
 
 | | |
 |---|---|
@@ -24,8 +26,9 @@ Material Design 3 and every route a controller credential reaches has a form.**
 | Parity | all 30 routes of the installation's controller allow list, plus the inventory on every beat. Its own settings, audit log and backup are outside every scope by that repository's decision — see [CONTRACT.md](CONTRACT.md#the-allow-list-verbatim) |
 | Dependencies | vendored in `vendor/`; the image builds offline with `-mod=vendor` |
 
-The front end is five pages of forms in `internal/server/views/` and one
-`app.css`. Colour, radius and type are copied from `amneziawg-ui`'s
+The front end is `internal/server/views/` plus one `app.css`: dense tables, 52px
+bar with underlined sections, panels instead of modals, and a layout that holds at
+390px wide. Colour, radius and type are copied from `amneziawg-ui`'s
 `web-ui/internal/ui/style/style.go` - one dark palette, `#a8c7fa` as the only
 accent, 8/16/24/28 corners, a 36/24/22/20/15/13/12 type scale at regular weight -
 so the two products look like one. No script anywhere, so the CSP is

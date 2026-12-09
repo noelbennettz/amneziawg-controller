@@ -53,8 +53,23 @@ func (s *Server) App() *fiber.App {
 	app.Post("/api/register", s.register)
 
 	app.Get("/", s.fleetPage)
-	app.Get("/installations/:id", s.installationPage)
-	app.Get("/installations/:id/servers/:sid", s.serverPage)
+	// One installation is five pages, and one server is five more: a link can
+	// point at "the activity of edge-1", and the screen shows one thing at a
+	// time. The first section owns the bare path.
+	for _, section := range installationSections {
+		path := "/installations/:id"
+		if section != "summary" {
+			path += "/" + section
+		}
+		app.Get(path, s.installationPage(section))
+	}
+	for _, section := range serverSections {
+		path := "/installations/:id/servers/:sid"
+		if section != "summary" {
+			path += "/" + section
+		}
+		app.Get(path, s.serverPage(section))
+	}
 	app.Get("/keys", s.keysPage)
 	app.Get("/events", s.eventsPage)
 	app.Get("/commands/:id/body", s.commandBody)

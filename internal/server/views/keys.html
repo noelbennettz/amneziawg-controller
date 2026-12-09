@@ -5,22 +5,27 @@
     <p class="sub">A join key turns one installation into an enrolled one. Single use by default, and it expires.</p>
   </div>
   <div class="actions">
-    <details class="popover">
-      <summary><span class="btn primary">Issue a batch</span></summary>
-      <div class="body">
-        <form method="post" action="/keys/new" class="card popover-card">
-          <input type="hidden" name="csrf" value="{{.CSRF}}">
-          <div class="form-grid">
-            <label class="field"><span class="label">Label</span><input type="text" name="label" placeholder="edge" required></label>
-            <label class="field"><span class="label">How many</span><input type="number" name="count" value="1" min="1" max="100"></label>
-            <label class="field"><span class="label">Uses each</span><input type="number" name="uses" value="{{.DefUses}}" min="1" max="20"></label>
-            <label class="field"><span class="label">Valid hours</span><input type="number" name="hours" value="{{.DefHours}}" min="1" max="720"></label>
-          </div>
-          <div class="form-actions"><button type="submit" class="primary">Issue</button>
-            <span class="faint small">Numbered label-1, label-2.</span></div>
-        </form>
+    <a class="btn primary" href="#issue">Issue a batch</a>
+  </div>
+</div>
+
+<div class="target-panel" id="issue">
+  <div class="card">
+    <div class="row mb-3">
+      <h3 class="grow">Issue a batch of join keys</h3>
+      <a class="btn ghost sm" href="#">Cancel</a>
+    </div>
+    <form method="post" action="/keys/new" class="stack">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <div class="form-grid three">
+        <label class="field"><span class="label">Label</span><input type="text" name="label" placeholder="edge" required></label>
+        <label class="field"><span class="label">How many</span><input type="number" name="count" value="1" min="1" max="100"></label>
+        <label class="field"><span class="label">Uses each</span><input type="number" name="uses" value="{{.DefUses}}" min="1" max="20"></label>
+        <label class="field"><span class="label">Valid hours</span><input type="number" name="hours" value="{{.DefHours}}" min="1" max="720"></label>
       </div>
-    </details>
+      <div class="form-actions"><button type="submit" class="primary">Issue</button>
+        <span class="faint small">Numbered label-1, label-2.</span></div>
+    </form>
   </div>
 </div>
 

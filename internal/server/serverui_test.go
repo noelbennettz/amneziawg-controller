@@ -55,41 +55,49 @@ func commandsOf(st *store.Store, rowID string) []store.Command {
 	return st.Commands(rowID)
 }
 
-func TestTheServerPageRendersTheInventoryItHas(t *testing.T) {
+func TestTheServerPagesEachShowOneSection(t *testing.T) {
 	_, st, _, raw := newPanel(t)
 	client, jar := browser(t, raw)
 	signIn(t, client, jar)
-	rowID, sid, _ := enrolledBox(t, st, raw)
+	rowID, sid, cid := enrolledBox(t, st, raw)
+	base := "http://panel/installations/" + rowID + "/servers/" + sid
 
-	resp, err := client.Get("http://panel/installations/" + rowID + "/servers/" + sid)
-	if err != nil {
-		t.Fatalf("GET the server page: %v", err)
+	// Every page of one server carries its own heading, and only its own.
+	pages := []struct {
+		path string
+		want []string
+		deny []string
+	}{
+		{"/", []string{"hk-01", "10.0.0.0/24", "Clients"}, []string{"laptop", "Delete this server"}},
+		{"/clients", []string{"laptop", "10.0.0.2", cid}, []string{"Delete this server"}},
+		{"/settings", []string{"Endpoint", "MTU", "Start with the box"}, nil},
+		{"/advanced", []string{"Server config"}, []string{"Delete this server"}},
+		{"/danger", []string{"Delete this server", "Type the server's name"}, []string{"laptop"}},
 	}
-	body, _ := io.ReadAll(resp.Body)
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("server page = %d, want 200: %s", resp.StatusCode, body)
-	}
-	page := string(body)
-	for _, want := range []string{"hk-01", "laptop", "Summary", "Clients", "Settings", "Advanced", "Danger", "10.0.0.2"} {
-		if !strings.Contains(page, want) {
-			t.Errorf("the server page does not show %q", want)
+
+	for _, page := range pages {
+		resp, err := client.Get(base + page.path)
+		if err != nil {
+			t.Fatalf("GET %s: %v", page.path, err)
 		}
-	}
-	if strings.Contains(page, "render error") {
-		t.Errorf("the page failed to render: %s", page)
-	}
-	// The readers live in Advanced, not below the content: a page about one
-	// server should end with its danger section, not with a console.
-	advanced := strings.Index(page, `id="advanced"`)
-	danger := strings.Index(page, `id="danger"`)
-	if advanced < 0 || danger < 0 || advanced > danger {
-		t.Errorf("Advanced does not come before Danger")
-	}
-	// A client's own .conf is fetched from its card, and that is where it
-	// belongs; what must not appear above Advanced is the set of readers about
-	// the server itself.
-	if strings.Contains(page[:advanced], `id="read-server-`) {
-		t.Error("a server reader appears above the Advanced section")
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("%s = %d, want 200: %s", page.path, resp.StatusCode, body)
+		}
+		html := string(body)
+		if strings.Contains(html, "render error") {
+			t.Errorf("%s failed to render: %s", page.path, html)
+		}
+		for _, want := range page.want {
+			if !strings.Contains(strings.ToLower(html), strings.ToLower(want)) {
+				t.Errorf("%s does not show %q", page.path, want)
+			}
+		}
+		for _, deny := range page.deny {
+			if strings.Contains(html, deny) {
+				t.Errorf("%s shows %q, which belongs to another page", page.path, deny)
+			}
+		}
 	}
 }

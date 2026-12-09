@@ -26,11 +26,11 @@
         <tr>
           <th>Name</th>
           <th>Standing</th>
-          <th class="num">Last beat</th>
+          <th class="num hide-sm">Last beat</th>
           <th class="num">Servers</th>
           <th class="num">Clients</th>
-          <th>Version</th>
-          <th>From</th>
+          <th class="hide-sm">Version</th>
+          <th class="hide-sm">From</th>
           <th class="actions"></th>
         </tr>
       </thead>
@@ -40,11 +40,11 @@
           <td><a href="/installations/{{.ID}}">{{.Name}}</a>
             {{if .Conflict}}<span class="chip conflict">conflict</span>{{end}}</td>
           <td><span class="chip {{.Status}}"><span class="dot"></span>{{.Status}}</span></td>
-          <td class="num mono" title="{{when .LastSeen}}">{{.Since}}</td>
+          <td class="num mono hide-sm" title="{{when .LastSeen}}">{{.Since}}</td>
           <td class="num">{{.Active}}/{{.Servers}}</td>
           <td class="num">{{.Clients}}</td>
-          <td class="mono">{{.Version}}</td>
-          <td class="mono">{{.LastIP}}</td>
+          <td class="mono hide-sm">{{.Version}}</td>
+          <td class="mono hide-sm">{{.LastIP}}</td>
           <td class="actions"><div class="btn-row end"><a class="btn sm" href="/installations/{{.ID}}">Open</a></div></td>
         </tr>
         {{end}}

@@ -82,26 +82,25 @@ installation's own palette, so the two panels read as one product.
 **Fleet** (`/`) is every installation with its standing, how long ago its last
 beat arrived, what it holds, its build and the address it beats from.
 
-**Installation** (`/installations/{id}`) is one box, in five sections a chip row at
-the top jumps to: **Summary** (standing, beats, build, mode, what the credential
-reaches, rename), **Instance** (the document the last beat carried, then its
-servers — open one to see its clients), **Activity** (what was asked, in words,
-and the events the box reported), **Advanced** (the readers and the raw console),
-**Danger** (revoke).
+**Installation** is five pages under `/installations/{id}`, with a row of links
+between them: **Summary** (`/`), **Instance** (`/instance`, the document the last
+beat carried and its servers — open one for its clients), **Activity**
+(`/activity`, what was asked and what the box reported), **Advanced**
+(`/advanced`, the readers and the raw console), **Danger** (`/danger`, revoke).
 
-**Server** (`/installations/{id}/servers/{sid}`) is one server, in five sections:
+**Server** is five pages under `/installations/{id}/servers/{sid}`:
 
-| Section | What is there |
+| Page | What is there |
 |---|---|
-| Summary | status, port, subnet, public address, the endpoint clients dial, how many clients — from the last beat, with start and stop |
-| Clients | every client with its address, allowed IPs, counter, quota and expiry; add; and on each card **Get .conf**, which becomes **Download .conf** when the box answers; suspend and activate; behind *More*: both configs, the `vpn://` link, the editor, the counter reset and delete |
-| Settings | endpoint (with a *clear* switch), MTU, DNS list, the DNS-via-server switch, auto-start |
-| Advanced | the three readers about this server |
-| Danger | delete the server, behind typing its name |
+| `/` | status, port, subnet, public address, the endpoint clients dial, how many clients — from the last beat, with start and stop |
+| `/clients` | every client with its address, allowed IPs, counter, quota and expiry; **Get .conf**, which becomes **Download .conf** when the box answers; suspend and activate; behind *More*: both configs, the `vpn://` link, the editor, the counter reset and delete |
+| `/settings` | endpoint (with a *clear* switch), MTU, DNS list, the DNS-via-server switch, auto-start |
+| `/advanced` | the two readers about this server |
+| `/danger` | delete the server, behind typing its name |
 
-Nothing is behind a tab. A section that is hidden cannot be found by somebody who
-does not already know it exists, and this panel is for a small team rather than
-for the person who wrote it.
+One page shows one thing. A section that shares a page with four others cannot be
+linked to, keeps a laptop screen showing content nobody asked for, and puts the
+thing an operator wants below the thing they do not.
 
 **Join keys** (`/keys`) issues batches and lists every key ever issued, with its
 use count and the boxes it enrolled. A revoked key stays in the list, marked.

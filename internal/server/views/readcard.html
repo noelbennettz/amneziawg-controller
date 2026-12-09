@@ -18,7 +18,6 @@
       {{if .Sid}}<input type="hidden" name="sid" value="{{.Sid}}">{{end}}
       {{if .Cid}}<input type="hidden" name="cid" value="{{.Cid}}">{{end}}
       <input type="hidden" name="back" value="{{.Back}}">
-      <input type="hidden" name="at" value="{{.At}}">
       <button type="submit" class="sm">{{if .Fresh}}Read again{{else}}Read{{end}}</button>
     </form>
     {{if .Fresh}}

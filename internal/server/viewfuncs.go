@@ -167,13 +167,12 @@ func (s *Server) clientViewOf(row store.Installation, sid string, client contrac
 	if client.SuspendAt != nil {
 		cv.SuspendAt = *client.SuspendAt
 	}
-	clientCtx := ctx.at("clients")
 	read := func(name string) readCard {
 		view, ok := readViewByName(name)
 		if !ok {
 			return readCard{}
 		}
-		return clientCtx.wrapOne(s.readResultOf(row, view, sid, client.ID, now))
+		return ctx.wrapOne(s.readResultOf(row, view, sid, client.ID, now))
 	}
 	cv.Config = read("client-config")
 	cv.ConfigBoth = read("client-config-both")

@@ -205,7 +205,7 @@ JSON
 check "the result settles the command" 204 -X POST -H 'Content-Type: application/json' \
   -H "Authorization: Bearer ${token}" --data @"$work/result.json" "${BASE}/api/register"
 
-check "the detail page shows it settled" 200 -b "$jar" -c "$jar" "${BASE}/installations/${row}"
+check "the activity page shows it settled" 200 -b "$jar" -c "$jar" "${BASE}/installations/${row}/activity"
 grep -q 'acked' "$work/body" || fail "the command is not shown as acked"
 ok "the command is acked on the page"
 
@@ -262,16 +262,17 @@ python3 "$work/beat.py" "$work/spec.json" > "$work/inv.json"
 check "the beat with the new inventory" 204 -X POST -H 'Content-Type: application/json' \
   -H "Authorization: Bearer ${token}" --data @"$work/inv.json" "${BASE}/api/register"
 
-check "the installation page lists it" 200 -b "$jar" -c "$jar" "${BASE}/installations/${row}"
-grep -q 'e2e-01' "$work/body" || fail "the created server is not on the installation page"
-ok "the created server is on the installation page"
+check "the instance page lists it" 200 -b "$jar" -c "$jar" "${BASE}/installations/${row}/instance"
+grep -q 'e2e-01' "$work/body" || fail "the created server is not on the instance page"
+ok "the created server is on the instance page"
 
 check "the server page" 200 -b "$jar" -c "$jar" "${BASE}/installations/${row}/servers/s9"
-for want in Summary Clients Settings Advanced Danger; do
-  section=$(echo "$want" | tr 'A-Z' 'a-z')
-  grep -q "id=\"${section}\"" "$work/body" || fail "the server page has no ${want} section"
+for page in summary clients settings advanced danger; do
+  path="${BASE}/installations/${row}/servers/s9"
+  [ "$page" = summary ] || path="${path}/${page}"
+  check "the server's ${page} page" 200 -b "$jar" -c "$jar" "$path"
 done
-ok "the server page renders its five sections"
+ok "every section of a server is its own page"
 csrf=$(csrf_of)
 
 check "add a client" 303 -b "$jar" -c "$jar" -X POST \
@@ -283,7 +284,7 @@ check "add a client" 303 -b "$jar" -c "$jar" -X POST \
 
 check "ask for the server's details" 303 -b "$jar" -c "$jar" -X POST \
   --data-urlencode "csrf=$csrf" --data-urlencode "view=server-info" \
-  --data-urlencode "sid=s9" --data-urlencode "back=/installations/${row}/servers/s9" \
+  --data-urlencode "sid=s9" --data-urlencode "back=/installations/${row}/servers/s9/advanced" \
   "${BASE}/installations/${row}/fetch"
 
 printf '{"wait":5}' > "$work/spec.json"
@@ -312,7 +313,7 @@ python3 "$work/beat.py" "$work/spec2.json" > "$work/answer.json"
 check "the results come back" 204 -X POST -H 'Content-Type: application/json' \
   -H "Authorization: Bearer ${token}" --data @"$work/answer.json" "${BASE}/api/register"
 
-check "the server page shows the answer" 200 -b "$jar" -c "$jar" "${BASE}/installations/${row}/servers/s9"
+check "the client page shows the answer" 200 -b "$jar" -c "$jar" "${BASE}/installations/${row}/servers/s9/clients"
 grep -q 'vpn.example.com' "$work/body" || fail "the read did not settle on the page"
 grep -q 'e2e-phone' "$work/body" || fail "the client is not on the server page"
 ok "the named read settled, and the client is listed"

@@ -102,5 +102,5 @@ func (s *Server) activityViews(rowID string) []commandView {
 // wrapOne is wrap for a single read, which is how a client's three answers are
 // made.
 func (c cardCtx) wrapOne(read readResult) readCard {
-	return readCard{readResult: read, RowID: c.RowID, CSRF: c.CSRF, Back: c.Back, At: c.At}
+	return readCard{readResult: read, RowID: c.RowID, CSRF: c.CSRF, Back: c.Back}
 }
