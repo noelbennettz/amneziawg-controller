@@ -1,0 +1,9 @@
+/.idea/
+/.vscode/
+.env
+*.bin
+*.tar
+/state.json
+/secret.key
+/profiles/
+/data/
