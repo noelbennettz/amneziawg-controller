@@ -69,7 +69,10 @@ internal/server/ops.go         queueOp: the one gate every button goes through
 internal/server/forms.go       form fields to the installation's JSON
 internal/server/serveractions.go  create, import, start/stop/delete/update
 internal/server/clientactions.go  add, edit and the client verbs
-internal/server/readviews.go   the twelve named reads, and their answers
+internal/server/readviews.go   the eleven named reads, and their answers
+internal/server/activity.go    a command as a sentence, a state as a word
+internal/server/refresh.go     the self-reload while work is in flight
+internal/server/eventviews.go  the ring, whole or for one box
 internal/server/installationpages.go  the installation and server pages
 internal/server/keyactions.go  issue keys, rotate, revoke a key
 internal/server/password.go    argon2id, with ceilings on a stored hash
@@ -374,3 +377,25 @@ installation's `controllerRoutes`. A page names an operation (`server.start`),
 `queueOp` looks it up, checks the scope, substitutes the ids and queues it. There
 is no second list of endpoints in the templates and no route built from strings in
 a handler, so "what may a button do" is answerable by reading one table.
+
+
+## Pages are sections, not tabs
+
+A page is a list of `<section id=...>` elements in the order an operator needs
+them: what it is (Summary), what it holds (Instance / Clients), what happened
+(Activity), what an engineer wants (Advanced), and what cannot be undone
+(Danger). A chip row at the top links to the anchors.
+
+The reason is not taste. A tab hides a section from everybody who does not
+already know it is there, and the person this panel is for is a member of a small
+team who opens it twice a month. The same reasoning moves the readers - the
+`GET`s the panel cannot make on its own - below the content they describe and
+labels them `Read it`, and it turns a queued command into a sentence
+(`internal/server/activity.go`: "Stop hk-01 · done · 2m ago") rather than a
+method, a path and the word `acked`.
+
+A page with a pending command carries a `meta http-equiv=refresh` built in Go
+(`refreshFor`): it reloads every four seconds and returns to `?at=<section>#<section>`,
+so pressing **Get .conf** ends with the file one press away instead of with an
+operator guessing when to reload. The tag is emitted only while something is
+pending, which is what keeps it from fighting somebody who is typing.

@@ -82,16 +82,7 @@ func (s *Server) eventsPage(c fiber.Ctx) error {
 	data.Title = "Events"
 	data.Content = "events"
 	data.Nav = "events"
-	for _, event := range s.store.Events(500) {
-		data.Events = append(data.Events, eventView{
-			When:         event.At,
-			Kind:         event.Kind,
-			Installation: event.Installation,
-			Actor:        event.Actor,
-			Detail:       event.Detail,
-			IP:           event.IP,
-		})
-	}
+	data.Events = s.eventViews("", 500)
 	return c.Type("html").SendString(s.render(data))
 }
 

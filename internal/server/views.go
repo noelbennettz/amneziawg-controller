@@ -43,6 +43,16 @@ type view struct {
 	Nav        string
 	BarNote    string
 	BarNoteTag string
+	// Refresh, when set, is a whole <meta http-equiv=refresh> attribute list: the
+	// page reloads itself while work is in flight, because a read is answered on
+	// the box's next beat and an operator should not have to guess when to
+	// reload. It is one string rather than parts because html/template will not
+	// accept a URL inside an attribute in one branch and nothing in another.
+	Refresh template.HTMLAttr
+	// Activity is what this installation was asked to do, in words.
+	Activity []commandView
+	// Section is the anchor a page should return to, from ?at=.
+	Section    string
 	CanCommand bool
 	CanServers bool
 	CanClients bool
@@ -143,6 +153,8 @@ type readCard struct {
 	RowID string
 	CSRF  string
 	Back  string
+	// At is the section a reload should land on, "clients" or "advanced".
+	At string
 }
 
 // cardCtx is what every read on a page is wrapped with.
@@ -150,13 +162,17 @@ type cardCtx struct {
 	RowID string
 	CSRF  string
 	Back  string
+	At    string
 }
+
+// at is the same context pointing at another section.
+func (c cardCtx) at(section string) cardCtx { c.At = section; return c }
 
 // wrap turns results into cards for one page.
 func (c cardCtx) wrap(reads []readResult) []readCard {
 	out := make([]readCard, 0, len(reads))
 	for _, read := range reads {
-		out = append(out, readCard{readResult: read, RowID: c.RowID, CSRF: c.CSRF, Back: c.Back})
+		out = append(out, c.wrapOne(read))
 	}
 	return out
 }
@@ -175,16 +191,25 @@ type clientView struct {
 	Imported     bool
 	SuspendAt    float64
 	CreatedAt    float64
-	Reads        []readCard
+	// The three answers a client has, named rather than listed: the .conf is the
+	// one an ordinary operator wants, and it should be a button, not a search
+	// through a set of cards.
+	Config     readCard
+	ConfigBoth readCard
+	Link       readCard
 }
 
-// commandView is one queued or settled command.
+// commandView is one queued or settled command, as the activity list shows it:
+// a sentence about what was asked, a state word, and when. The method and path
+// are kept for the advanced section, where an operator who wants them looks.
 type commandView struct {
 	ID        string
 	Label     string
 	Method    string
 	Path      string
 	State     string
+	StateWord string
+	Sentence  string
 	When      float64
 	Attempts  int
 	Status    int

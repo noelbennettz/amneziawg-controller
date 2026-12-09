@@ -27,9 +27,12 @@ func (s *Server) installationPage(c fiber.Ctx) error {
 	data.Row = &projected
 	data.Instance = s.instanceOf(row)
 	data.Servers = s.serverViews(row, ctx)
-	data.Reads = ctx.wrap(s.installationReads(row))
+	data.Reads = ctx.at("advanced").wrap(s.installationReads(row))
 	data.Commands = s.commandViews(row.ID)
+	data.Activity = data.Commands
+	data.Events = s.eventViews(row.ID, 50)
 	s.fillScopeFlags(&data, row)
+	s.refreshFor(c, &data, row)
 	return c.Type("html").SendString(s.render(data))
 }
 
@@ -56,9 +59,11 @@ func (s *Server) serverPage(c fiber.Ctx) error {
 	data.BarNote, data.BarNoteTag = projected.Status, projected.Status
 	data.Row = &projected
 	data.Server = detail
-	data.ServerReads = ctx.wrap(reads)
+	data.ServerReads = ctx.at("advanced").wrap(reads)
 	data.Commands = s.commandViews(row.ID)
+	data.Activity = data.Commands
 	s.fillScopeFlags(&data, row)
+	s.refreshFor(c, &data, row)
 	return c.Type("html").SendString(s.render(data))
 }
 

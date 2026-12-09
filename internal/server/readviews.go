@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html/template"
+	"net/url"
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
@@ -183,6 +184,11 @@ func (s *Server) fetchRead(c fiber.Ctx) error {
 	back := formString(c, "back")
 	if !strings.HasPrefix(back, "/") || strings.HasPrefix(back, "//") {
 		back = "/installations/" + row.ID
+	}
+	// The section the operator was in travels with the redirect, so the page's
+	// own auto-reload comes back to it rather than to the top.
+	if at := formString(c, "at"); at != "" {
+		back += "?at=" + url.QueryEscape(at)
 	}
 	return c.Redirect().Status(fiber.StatusSeeOther).To(back)
 }

@@ -36,7 +36,8 @@
     {{if .Sid}}<input type="hidden" name="sid" value="{{.Sid}}">{{end}}
     {{if .Cid}}<input type="hidden" name="cid" value="{{.Cid}}">{{end}}
     <input type="hidden" name="back" value="{{.Back}}">
-    <button type="submit" class="tonal small">{{if .Fresh}}Ask again{{else}}Ask the box{{end}}</button>
+    <input type="hidden" name="at" value="{{.At}}">
+    <button type="submit" class="tonal small">{{if .Fresh}}Read again{{else}}Read it{{end}}</button>
   </form>
 </div>
 {{end}}

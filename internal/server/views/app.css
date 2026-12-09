@@ -165,7 +165,7 @@ main { flex: 1; min-width: 0; padding: var(--space-5); }
 .wrap { max-width: var(--content); margin: 0 auto; display: grid; gap: var(--space-5); }
 
 .page-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); }
-.page-head .grow { flex: 1 1 320px; min-width: 0; }
+.grow { flex: 1 1 320px; min-width: 0; }
 .page-head .sub { color: var(--muted); font: var(--label); margin-top: var(--space-1); }
 .crumbs { font: var(--label); color: var(--muted); display: flex; gap: var(--space-2); flex-wrap: wrap; }
 
@@ -353,36 +353,42 @@ td.actions .btn, td.actions button { min-height: 28px; padding: 0 var(--space-2)
 .facts dt { font: var(--caption); color: var(--muted); }
 .facts dd { margin: 0; font: var(--body); }
 
-/* ── Tabs: radios and :checked ──────────────────────────────────────────── */
+/* ── Sections ─────────────────────────────────────────────────────────────
+ * A page is a list of sections, not a set of tabs: nothing is hidden, and an
+ * operator scrolling for "where do I add a client" finds it without guessing
+ * which tab it lives behind. The anchors are also what an auto-reload returns
+ * to. */
 
-.tabs > input[type="radio"] { position: absolute; opacity: 0; pointer-events: none; }
-.tab-bar {
-  display: flex;
-  gap: var(--space-1);
-  margin-bottom: var(--space-5);
-  border-bottom: 1px solid var(--border);
-  overflow-x: auto;
-}
-.tab-bar label {
-  padding: var(--space-3) var(--space-4);
+section { scroll-margin-top: 88px; display: grid; gap: var(--space-4); }
+section > h2 { font: var(--title); }
+
+.section-nav { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.section-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border-radius: 16px;
   font: var(--label);
   color: var(--muted);
-  border-bottom: 2px solid transparent;
-  cursor: pointer;
-  white-space: nowrap;
+  text-decoration: none;
 }
-.tab-bar label:hover { color: var(--text); }
-.panel { display: none; }
+.section-nav a:hover { background: var(--hover); color: var(--text); text-decoration: none; }
 
-#tab-overview:checked ~ .tab-bar label[for="tab-overview"],
-#tab-clients:checked ~ .tab-bar label[for="tab-clients"],
-#tab-settings:checked ~ .tab-bar label[for="tab-settings"],
-#tab-danger:checked ~ .tab-bar label[for="tab-danger"] { color: var(--primary); border-bottom-color: var(--primary); }
+/* ── Activity: what was asked, in words ─────────────────────────────────── */
 
-#tab-overview:checked ~ #panel-overview,
-#tab-clients:checked ~ #panel-clients,
-#tab-settings:checked ~ #panel-settings,
-#tab-danger:checked ~ #panel-danger { display: grid; gap: var(--space-5); }
+.activity { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.activity li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+}
+.activity li:first-child { border-top: 0; }
+.activity .what { font: var(--body); }
+.activity .when { margin-left: auto; }
 
 /* ── Disclosure: the dialog, as a details element ───────────────────────── */
 

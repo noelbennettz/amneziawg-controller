@@ -80,18 +80,26 @@ there is nothing to load before the first pixel.
 **Fleet** (`/`) is every installation with its standing, how long ago its last
 beat arrived, what it holds, its build and the address it beats from.
 
-**Installation** (`/installations/{id}`) is one box: what its last beat said, its
-servers as cards, the forms that create or import a server, the readers that ask
-it more, and every command it has been given.
+**Installation** (`/installations/{id}`) is one box, in five sections a chip row at
+the top jumps to: **Summary** (standing, beats, build, mode, what the credential
+reaches, rename), **Instance** (the document the last beat carried, then its
+servers — open one to see its clients), **Activity** (what was asked, in words,
+and the events the box reported), **Advanced** (the readers and the raw console),
+**Danger** (revoke).
 
-**Server** (`/installations/{id}/servers/{sid}`) is one server, in four tabs:
+**Server** (`/installations/{id}/servers/{sid}`) is one server, in five sections:
 
-| Tab | What is there |
+| Section | What is there |
 |---|---|
-| Overview | protocol, endpoint, port, subnet, public address, clients — all from the last beat; start and stop; the three readers (details, config, the box's client list) |
-| Clients | every client with its address, allowed IPs, counter, quota and expiry; add; and per client: the `.conf`, the `vpn://` link, both configs, the editor, suspend and activate, the counter reset, delete |
+| Summary | status, port, subnet, public address, the endpoint clients dial, how many clients — from the last beat, with start and stop |
+| Clients | every client with its address, allowed IPs, counter, quota and expiry; add; and on each card **Get .conf**, which becomes **Download .conf** when the box answers; suspend and activate; behind *More*: both configs, the `vpn://` link, the editor, the counter reset and delete |
 | Settings | endpoint (with a *clear* switch), MTU, DNS list, the DNS-via-server switch, auto-start |
+| Advanced | the three readers about this server |
 | Danger | delete the server, behind typing its name |
+
+Nothing is behind a tab. A section that is hidden cannot be found by somebody who
+does not already know it exists, and this panel is for a small team rather than
+for the person who wrote it.
 
 **Join keys** (`/keys`) issues batches and lists every key ever issued, with its
 use count and the boxes it enrolled. A revoked key stays in the list, marked.
@@ -111,6 +119,11 @@ The instance document is *not* one of them, because the beat is that document: t
 installation page renders it from what the box last said. `GET /api/instance`
 answers 403 unless the box's own pull switch is on, so asking for it would have
 been a button that always fails.
+
+While work is in flight the page reloads itself every four seconds and comes back
+to the section the operator was in, so **Get .conf** is one press: the card
+returns with **Download .conf** on it. That is a `meta http-equiv=refresh` the
+server emits only while a command is pending - still no script.
 
 The set is closed. A card queues a name, the name maps to one route of the
 installation's allow list, and a path outside that list is refused before it is

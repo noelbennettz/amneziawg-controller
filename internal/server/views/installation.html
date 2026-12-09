@@ -2,145 +2,230 @@
 {{$inst := .}}
 <div class="crumbs"><a href="/">Fleet</a><span>/</span><span>{{.Row.Name}}</span></div>
 
-<div class="page-head">
-  <div class="grow">
-    <h1>{{.Row.Name}} <span class="chip {{.Row.Status}}"><span class="dot"></span>{{.Row.Status}}</span></h1>
-    <p class="sub">
-      last beat {{.Row.Since}} ago from {{.Row.LastIP}}, expected every {{.Row.Interval}} ·
-      build {{.Row.Version}} {{.Row.Commit}} · api_version {{.Row.APIVersion}} · {{.Row.Mode}}
-    </p>
-  </div>
-</div>
-
-{{if .Row.Conflict}}
-<div class="banner error">
-  <div class="grow">
-    <strong>Two boxes claim one identity.</strong> {{.Row.Conflict}}. One was restored from a copy of
-    the other's volume. Delete the wrong row before acting on either.
-  </div>
-</div>
-{{end}}
-
-{{if not .CanCommand}}
-<div class="banner warn">
-  <div class="grow">This installation takes no work: it reports no command channel, or speaks a revision older
-  than the one that carries commands. This page shows what its last beat said and nothing more.</div>
-</div>
-{{end}}
-
-{{if not .CanServers}}
-<div class="banner warn">
-  <div class="grow">This credential reaches {{if .Scopes}}{{.Scopes}}{{else}}nothing{{end}}. It cannot manage servers,
-  so the buttons that would are not shown.</div>
-</div>
-{{end}}
-
-<h2>The document this beat carried</h2>
-<div class="card">
-  <dl class="facts">
-    <dt>Instance</dt><dd class="mono">{{.Instance.InstanceID}}</dd>
-    <dt>Build</dt><dd class="mono">{{.Instance.Version}} {{.Instance.Commit}} · api_version {{.Instance.APIVersion}}</dd>
-    <dt>Mode</dt><dd>{{.Instance.Mode}}{{if .Instance.RPC}} · executes commands{{else}} · read only{{end}}{{if .Instance.TokenAuth}} · accepts a token{{end}}</dd>
-    <dt>Scopes</dt><dd>{{if .Instance.Scopes}}{{.Instance.Scopes}}{{else}}none{{end}}</dd>
-    <dt>Capabilities</dt><dd>{{.Instance.Capabilities}} reported</dd>
-    <dt>Holds</dt><dd>{{.Instance.Totals}}</dd>
-    <dt>Uptime</dt><dd>{{since .Instance.UptimeSeconds}} at the last beat</dd>
-    <dt>Beats</dt><dd>every {{.Instance.Observed}}{{if .Instance.Requested}}, asked for {{.Instance.Requested}}s{{end}}</dd>
-  </dl>
-  <p class="muted small">The panel does not ask a box for this document: a beat <em>is</em> the document, and
-  <code>GET /api/instance</code> answers 403 unless the installation's own pull switch is on.</p>
-</div>
-
-<h2>Servers</h2>
-{{if not .Servers}}
-<div class="empty">
-  <strong>The last beat carried no servers</strong>
-  Create one below, or open the box's own panel; this page shows what the beat said.
-</div>
-{{else}}
-<div class="grid two">
-  {{range .Servers}}
-  <div class="card">
-    <header>
-      <div class="grow"><h3>{{.Name}}</h3></div>
-      <span class="chip {{.Status}}"><span class="dot"></span>{{.Status}}</span>
-    </header>
-    <dl class="facts">
-      <dt>Protocol</dt><dd>{{.Protocol}}</dd>
-      <dt>Endpoint</dt><dd class="mono">{{if .Endpoint}}{{.Endpoint}}{{else}}{{.PublicIP}}{{end}}:{{.Port}}</dd>
-      <dt>Subnet</dt><dd class="mono">{{.Subnet}}</dd>
-      <dt>Clients</dt><dd>{{len .Clients}}</dd>
-    </dl>
-    <div class="btn-row">
-      <a class="btn filled small" href="/installations/{{$inst.Row.ID}}/servers/{{.ID}}">Open</a>
-      {{if $inst.CanServers}}
-      <form method="post" action="/installations/{{$inst.Row.ID}}/servers/{{.ID}}/{{if .Active}}stop{{else}}start{{end}}">
-        <input type="hidden" name="csrf" value="{{$inst.CSRF}}">
-        <button type="submit" class="outlined small">{{if .Active}}Stop{{else}}Start{{end}}</button>
-      </form>
-      {{end}}
+<section id="summary">
+  <div class="page-head">
+    <div class="grow">
+      <h1>{{.Row.Name}}</h1>
+      <p class="sub">last beat {{.Row.Since}} ago · {{.Row.Active}} of {{.Row.Servers}} servers up · {{.Row.Clients}} clients</p>
     </div>
   </div>
+
+  {{if .Row.Conflict}}
+  <div class="banner error"><div class="grow"><strong>Two boxes claim one identity.</strong> {{.Row.Conflict}}.
+  One was restored from a copy of the other's volume. Delete the wrong row before acting on either.</div></div>
   {{end}}
-</div>
-{{end}}
+  {{if not .CanCommand}}
+  <div class="banner warn"><div class="grow">This installation takes no work: it reports no command channel, or speaks a
+  revision older than the one that carries commands. What you see is what its last beat said.</div></div>
+  {{end}}
+
+  <div class="card">
+    <dl class="facts">
+      <dt>Standing</dt><dd><span class="chip {{.Row.Status}}"><span class="dot"></span>{{.Row.Status}}</span> {{.Row.Since}} ago from {{.Row.LastIP}}</dd>
+      <dt>Beats</dt><dd>every {{.Row.Interval}}</dd>
+      <dt>Build</dt><dd class="mono">{{.Row.Version}} {{.Row.Commit}} · api_version {{.Row.APIVersion}}</dd>
+      <dt>Mode</dt><dd>{{.Row.Mode}}</dd>
+      <dt>Reaches</dt><dd>{{if .Scopes}}{{.Scopes}}{{else}}nothing{{end}}</dd>
+    </dl>
+    <details>
+      <summary>Rename this installation</summary>
+      <div class="details-body">
+        <form method="post" action="/installations/{{.Row.ID}}/rename" class="form-grid">
+          <input type="hidden" name="csrf" value="{{.CSRF}}">
+          <div class="field"><input type="text" name="name" value="{{.Row.Name}}" placeholder=" " required><label>Name</label></div>
+          <div class="form-actions"><button type="submit" class="tonal">Rename</button>
+            <span class="muted small">Only the label on this panel; the box keeps its own name.</span></div>
+        </form>
+      </div>
+    </details>
+  </div>
+</section>
+
+<nav class="section-nav" aria-label="Sections">
+  <a href="#summary">Summary</a>
+  <a href="#instance">Instance</a>
+  <a href="#activity">Activity</a>
+  <a href="#advanced">Advanced</a>
+  <a href="#danger">Danger</a>
+</nav>
+
+<section id="instance">
+  <h2>Instance</h2>
+
+  <div class="card">
+    <dl class="facts">
+      <dt>Instance</dt><dd class="mono">{{.Instance.InstanceID}}</dd>
+      <dt>Capabilities</dt><dd>{{.Instance.Capabilities}} reported</dd>
+      <dt>Uptime</dt><dd>{{since .Instance.UptimeSeconds}} at the last beat</dd>
+      <dt>Beats</dt><dd>every {{.Instance.Observed}}{{if .Instance.Requested}}, asked for {{.Instance.Requested}}s{{end}}</dd>
+    </dl>
+    <p class="muted small">The panel does not ask a box for its document: a beat <em>is</em> the document, and
+    <code>GET /api/instance</code> answers 403 unless the installation's own pull switch is on.</p>
+  </div>
+
+  <div class="row-inline">
+    <h3 class="grow">Servers</h3>
+    {{if .CanServers}}<span class="muted small">Open a server to see its clients.</span>{{end}}
+  </div>
+
+  {{if not .Servers}}
+  <div class="empty"><strong>No servers on this box</strong>
+  Create one below, or import a .conf it already has.</div>
+  {{else}}
+  <div class="stack">
+    {{range $server := .Servers}}
+    <details class="server-row">
+      <summary>
+        <span class="grow"><strong>{{$server.Name}}</strong>
+          <span class="muted small mono">{{if $server.Endpoint}}{{$server.Endpoint}}{{else}}{{$server.PublicIP}}{{end}}:{{$server.Port}} · {{$server.Subnet}}</span>
+        </span>
+        <span class="chip {{$server.Status}}">{{$server.Status}}</span>
+        <span class="muted small">{{len $server.Clients}} clients</span>
+      </summary>
+      <div class="details-body">
+        {{if $server.Clients}}
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Client</th><th>Address</th><th>Allowed IPs</th><th>Traffic</th><th>State</th><th></th></tr></thead>
+            <tbody>
+              {{range $server.Clients}}
+              <tr>
+                <td>{{.Name}}</td>
+                <td class="mono">{{.ClientIP}}</td>
+                <td class="mono muted">{{.AllowedIPs}}</td>
+                <td>{{bytes .TrafficUsed}}{{if .TrafficLimit}} / {{bytes .TrafficLimit}}{{end}}</td>
+                <td>{{if .Suspended}}suspended{{else}}{{.Status}}{{end}}</td>
+                <td class="actions"><a class="btn text small" href="/installations/{{$inst.Row.ID}}/servers/{{$server.ID}}">Open</a></td>
+              </tr>
+              {{end}}
+            </tbody>
+          </table>
+        </div>
+        {{else}}
+        <p class="muted small">No clients on this server yet.</p>
+        {{end}}
+        <div class="btn-row">
+          <a class="btn tonal small" href="/installations/{{$inst.Row.ID}}/servers/{{$server.ID}}">Manage this server</a>
+          {{if $inst.CanServers}}
+          <form method="post" action="/installations/{{$inst.Row.ID}}/servers/{{$server.ID}}/{{if $server.Active}}stop{{else}}start{{end}}">
+            <input type="hidden" name="csrf" value="{{$inst.CSRF}}">
+            <button type="submit" class="outlined small">{{if $server.Active}}Stop{{else}}Start{{end}}</button>
+          </form>
+          {{end}}
+        </div>
+      </div>
+    </details>
+    {{end}}
+  </div>
+  {{end}}
+</section>
 
 {{if .CanServers}}
-<details>
-  <summary>Create a server</summary>
-  <div class="details-body">
-    <form method="post" action="/installations/{{.Row.ID}}/servers" class="form-grid">
-      <input type="hidden" name="csrf" value="{{.CSRF}}">
-      <div class="field"><input type="text" name="name" placeholder=" " required><label>Name</label></div>
-      <div class="field"><input type="number" name="port" placeholder=" " min="1" max="65535"><label>Port (optional)</label></div>
-      <div class="field"><input type="text" name="subnet" placeholder=" " class="mono"><label>Subnet, e.g. 10.0.0.0/24</label></div>
-      <div class="field"><input type="text" name="subnet_v6" placeholder=" " class="mono"><label>IPv6 subnet (optional)</label></div>
-      <div class="field"><input type="number" name="mtu" placeholder=" " min="576" max="1500"><label>MTU (optional)</label></div>
-      <div class="field"><input type="text" name="endpoint" placeholder=" " class="mono"><label>Endpoint clients dial (optional)</label></div>
-      <div class="field"><input type="text" name="dns" placeholder=" " class="mono"><label>DNS list (optional, comma separated)</label></div>
-      <div class="field static"><label>DNS</label><select name="dns_via_server" data-empty="">
-        <option value="">installation default</option><option value="true">through the server</option><option value="false">the list above</option>
-      </select></div>
-      <div class="field static"><label>Obfuscation</label><select name="obfuscation" data-empty="">
-        <option value="">installation default</option><option value="true">on</option><option value="false">off</option>
-      </select></div>
-      <div class="field static"><label>Start it</label><select name="auto_start" data-empty="">
-        <option value="">installation default</option><option value="true">now</option><option value="false">leave it down</option>
-      </select></div>
-      <div class="form-actions wide">
-        <button type="submit" class="filled">Create</button>
-        <span class="muted small">Obfuscation parameters are generated by the installation, not chosen here.</span>
-      </div>
-    </form>
-  </div>
-</details>
-
-<details>
-  <summary>Import a server from a .conf</summary>
-  <div class="details-body">
-    <form method="post" action="/installations/{{.Row.ID}}/servers/import" class="stack">
-      <input type="hidden" name="csrf" value="{{.CSRF}}">
-      <div class="form-grid">
-        <div class="field"><input type="text" name="name" placeholder=" " ><label>Name (optional)</label></div>
-        <div class="field static"><label>Start it</label><select name="auto_start" data-empty="">
+<div class="grid two">
+  <details>
+    <summary>Create a server</summary>
+    <div class="details-body">
+      <form method="post" action="/installations/{{.Row.ID}}/servers" class="form-grid">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <div class="field"><input type="text" name="name" placeholder=" " required><label>Name</label></div>
+        <div class="field"><input type="number" name="port" placeholder=" " min="1" max="65535"><label>Port (optional)</label></div>
+        <div class="field"><input type="text" name="subnet" placeholder=" " class="mono"><label>Subnet, e.g. 10.0.0.0/24</label></div>
+        <div class="field"><input type="text" name="subnet_v6" placeholder=" " class="mono"><label>IPv6 subnet (optional)</label></div>
+        <div class="field"><input type="number" name="mtu" placeholder=" " min="576" max="1500"><label>MTU (optional)</label></div>
+        <div class="field"><input type="text" name="endpoint" placeholder=" " class="mono"><label>Endpoint clients dial (optional)</label></div>
+        <div class="field"><input type="text" name="dns" placeholder=" " class="mono"><label>DNS list (optional)</label></div>
+        <div class="field static"><label>DNS</label><select name="dns_via_server">
+          <option value="">installation default</option><option value="true">through the server</option><option value="false">the list above</option>
+        </select></div>
+        <div class="field static"><label>Obfuscation</label><select name="obfuscation">
+          <option value="">installation default</option><option value="true">on</option><option value="false">off</option>
+        </select></div>
+        <div class="field static"><label>Start it</label><select name="auto_start">
           <option value="">installation default</option><option value="true">now</option><option value="false">leave it down</option>
         </select></div>
-      </div>
-      <div class="field static"><label>The .conf</label>
-        <textarea name="config" required placeholder="[Interface]&#10;PrivateKey = ..."></textarea>
-      </div>
-      <div class="form-actions"><button type="submit" class="filled">Import</button></div>
-    </form>
-  </div>
-</details>
+        <div class="form-actions wide">
+          <button type="submit" class="filled">Create</button>
+          <span class="muted small">Obfuscation parameters are generated by the installation, not chosen here.</span>
+        </div>
+      </form>
+    </div>
+  </details>
+
+  <details>
+    <summary>Import a server from a .conf</summary>
+    <div class="details-body">
+      <form method="post" action="/installations/{{.Row.ID}}/servers/import" class="stack">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <div class="form-grid">
+          <div class="field"><input type="text" name="name" placeholder=" "><label>Name (optional)</label></div>
+          <div class="field static"><label>Start it</label><select name="auto_start">
+            <option value="">installation default</option><option value="true">now</option><option value="false">leave it down</option>
+          </select></div>
+        </div>
+        <div class="field static"><label>The .conf</label>
+          <textarea name="config" required placeholder="[Interface]&#10;PrivateKey = ..."></textarea>
+        </div>
+        <div class="form-actions"><button type="submit" class="filled">Import</button></div>
+      </form>
+    </div>
+  </details>
+</div>
 {{end}}
 
-<h2>Ask the box</h2>
-<p class="muted small">The panel cannot call in. Each card queues one read; the answer arrives with the box's
-next beat and is shown here until a newer one replaces it.</p>
-<div class="grid two">
-  {{range .Reads}}{{template "readcard" .}}{{end}}
-</div>
+<section id="activity">
+  <h2>Activity</h2>
+  {{template "activity" .}}
+</section>
 
-{{template "commands" .}}
+<section id="advanced">
+  <h2>Advanced</h2>
+  <p class="muted small">The panel cannot call in: every answer here is one beat old. These read the box's own API.</p>
+  <div class="grid two">
+    {{range .Reads}}{{template "readcard" .}}{{end}}
+  </div>
+
+  {{if .CanCommand}}
+  <details>
+    <summary>Send a request by hand</summary>
+    <div class="details-body">
+      <form method="post" action="/installations/{{.Row.ID}}/command" class="form-grid">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <div class="field static"><label>Method</label><select name="method">
+          <option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option>
+        </select></div>
+        <div class="field"><input type="text" name="path" placeholder=" " required class="mono"><label>Path, e.g. /api/servers</label></div>
+        <div class="field"><input type="text" name="body" placeholder=" " class="mono"><label>JSON body</label></div>
+        <div class="field"><input type="text" name="label" placeholder=" "><label>Label</label></div>
+        <div class="form-actions wide"><button type="submit" class="tonal">Queue</button>
+          <span class="muted small">Only the routes in CONTRACT.md are reachable; anything else is refused before it is queued.</span></div>
+      </form>
+    </div>
+  </details>
+  {{end}}
+
+  <details>
+    <summary>Give this box a new credential</summary>
+    <div class="details-body">
+      <p class="muted small">Issues a single-use key. Put it in this box's <code>WEB_UI_CONTROLLER_TOKEN</code> and restart it;
+      the credential is replaced the moment the key is used, and the old one keeps working until then.</p>
+      <form method="post" action="/installations/{{.Row.ID}}/rotate">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <button type="submit" class="tonal">Issue a rotation key</button>
+      </form>
+    </div>
+  </details>
+</section>
+
+<section id="danger">
+  <h2>Danger</h2>
+  <div class="card danger">
+    <header><h3 class="warn-text">Revoke this installation</h3></header>
+    <p class="muted small">The row is dropped and this box's next beat is refused. It has no join key to fall back on,
+    so it must be enrolled again with a fresh one. The tunnels on it keep running.</p>
+    <form method="post" action="/installations/{{.Row.ID}}/delete">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <button type="submit" class="danger">Revoke {{.Row.Name}}</button>
+    </form>
+  </div>
+</section>
 {{end}}

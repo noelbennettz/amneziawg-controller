@@ -71,12 +71,25 @@ func TestTheServerPageRendersTheInventoryItHas(t *testing.T) {
 		t.Fatalf("server page = %d, want 200: %s", resp.StatusCode, body)
 	}
 	page := string(body)
-	for _, want := range []string{"hk-01", "laptop", "Overview", "Clients", "Settings", "Danger", "10.0.0.2"} {
+	for _, want := range []string{"hk-01", "laptop", "Summary", "Clients", "Settings", "Advanced", "Danger", "10.0.0.2"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the server page does not show %q", want)
 		}
 	}
 	if strings.Contains(page, "render error") {
 		t.Errorf("the page failed to render: %s", page)
+	}
+	// The readers live in Advanced, not below the content: a page about one
+	// server should end with its danger section, not with a console.
+	advanced := strings.Index(page, `id="advanced"`)
+	danger := strings.Index(page, `id="danger"`)
+	if advanced < 0 || danger < 0 || advanced > danger {
+		t.Errorf("Advanced does not come before Danger")
+	}
+	// A client's own .conf is fetched from its card, and that is where it
+	// belongs; what must not appear above Advanced is the set of readers about
+	// the server itself.
+	if strings.Contains(page[:advanced], `id="read-server-`) {
+		t.Error("a server reader appears above the Advanced section")
 	}
 }

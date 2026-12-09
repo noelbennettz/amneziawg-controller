@@ -267,10 +267,11 @@ grep -q 'e2e-01' "$work/body" || fail "the created server is not on the installa
 ok "the created server is on the installation page"
 
 check "the server page" 200 -b "$jar" -c "$jar" "${BASE}/installations/${row}/servers/s9"
-for want in Overview Clients Settings Danger; do
-  grep -q "$want" "$work/body" || fail "the server page has no ${want} tab"
+for want in Summary Clients Settings Advanced Danger; do
+  section=$(echo "$want" | tr 'A-Z' 'a-z')
+  grep -q "id=\"${section}\"" "$work/body" || fail "the server page has no ${want} section"
 done
-ok "the server page renders its four tabs"
+ok "the server page renders its five sections"
 csrf=$(csrf_of)
 
 check "add a client" 303 -b "$jar" -c "$jar" -X POST \

@@ -166,13 +166,17 @@ func (s *Server) clientViewOf(row store.Installation, sid string, client contrac
 	if client.SuspendAt != nil {
 		cv.SuspendAt = *client.SuspendAt
 	}
-	reads := make([]readResult, 0, 3)
-	for _, name := range []string{"client-config", "client-config-both", "client-link"} {
-		if view, ok := readViewByName(name); ok {
-			reads = append(reads, s.readResultOf(row, view, sid, client.ID, now))
+	clientCtx := ctx.at("clients")
+	read := func(name string) readCard {
+		view, ok := readViewByName(name)
+		if !ok {
+			return readCard{}
 		}
+		return clientCtx.wrapOne(s.readResultOf(row, view, sid, client.ID, now))
 	}
-	cv.Reads = ctx.wrap(reads)
+	cv.Config = read("client-config")
+	cv.ConfigBoth = read("client-config-both")
+	cv.Link = read("client-link")
 	return cv
 }
 
@@ -252,13 +256,15 @@ func (s *Server) commandViews(rowID string) []commandView {
 	out := make([]commandView, 0, len(commands))
 	for _, cmd := range commands {
 		cv := commandView{
-			ID:       cmd.ID,
-			Label:    cmd.Label,
-			Method:   cmd.Method,
-			Path:     cmd.Path,
-			State:    cmd.State,
-			When:     cmd.CreatedAt,
-			Attempts: cmd.Attempts,
+			ID:        cmd.ID,
+			Label:     cmd.Label,
+			Method:    cmd.Method,
+			Path:      cmd.Path,
+			State:     cmd.State,
+			StateWord: stateWord(cmd.State),
+			Sentence:  sentenceOf(cmd),
+			When:      cmd.CreatedAt,
+			Attempts:  cmd.Attempts,
 		}
 		if cmd.Result != nil {
 			cv.Status = cmd.Result.Status
