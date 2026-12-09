@@ -55,7 +55,7 @@ func (s *Server) queueCommand(c fiber.Ctx) error {
 	// Wake the beat waiting for this box, so the work leaves now rather than at
 	// the end of the hold.
 	s.reg.Notify(rowID)
-	return c.Redirect().Status(fiber.StatusSeeOther).To("/installations/" + rowID)
+	return c.Redirect().Status(fiber.StatusSeeOther).To("/installations/" + rowID + "/advanced")
 }
 
 // renameInstallation sets the name an operator recognises the box by.

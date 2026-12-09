@@ -34,8 +34,7 @@ type view struct {
 	Server      *serverDetailView
 	ServerReads []readCard
 	// Reads are the installation-level answers on the installation page.
-	Reads    []readCard
-	Commands []commandView
+	Reads []readCard
 	// Nav says which section of the bar is the current page.
 	Nav string
 	// Refresh, when set, is a whole <meta http-equiv=refresh> attribute list: the
@@ -171,9 +170,8 @@ type clientView struct {
 	// The three answers a client has, named rather than listed: the .conf is the
 	// one an ordinary operator wants, and it should be a button, not a search
 	// through a set of cards.
-	Config     readCard
-	ConfigBoth readCard
-	Link       readCard
+	Config readCard
+	Link   readCard
 }
 
 // commandView is one queued or settled command, as the activity list shows it:

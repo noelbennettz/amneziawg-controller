@@ -43,6 +43,7 @@ func (s *Server) App() *fiber.App {
 
 	app.Get("/status", s.status)
 	app.Get("/static/app.css", s.stylesheet)
+	app.Get("/static/icon.svg", s.icon)
 
 	app.Get("/login", s.loginPage)
 	app.Post("/login", s.loginSubmit)

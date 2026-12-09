@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="AmneziaWG Controller">
+  <rect width="32" height="32" rx="8" fill="#a8c7fa"/>
+  <path d="M7 22l4-12h2l4 12h-2.2l-.9-3H10l-.9 3H7zm3.6-4.8H14L12.3 12l-1.7 5.2z" fill="#0a305f"/>
+  <path d="M17.5 10h2.2l1.6 6 1.7-6h2l1.7 6 1.6-6H30l-2.7 12h-2.1l-1.7-6.2-1.7 6.2h-2.1L17.5 10z" fill="#0a305f"/>
+</svg>

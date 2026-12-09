@@ -81,7 +81,7 @@ func (s *Server) createServer(c fiber.Ctx) error {
 	if _, err := s.queueOp(c, row, "server.create", "", "", raw, "create-server-"+name); err != nil {
 		return err
 	}
-	return c.Redirect().Status(fiber.StatusSeeOther).To("/installations/" + row.ID)
+	return c.Redirect().Status(fiber.StatusSeeOther).To("/installations/" + row.ID + "/instance")
 }
 
 // importServer queues POST /api/servers/import with a .conf an operator pasted.
@@ -109,7 +109,7 @@ func (s *Server) importServer(c fiber.Ctx) error {
 	if _, err := s.queueOp(c, row, "server.import", "", "", raw, "import-server"); err != nil {
 		return err
 	}
-	return c.Redirect().Status(fiber.StatusSeeOther).To("/installations/" + row.ID)
+	return c.Redirect().Status(fiber.StatusSeeOther).To("/installations/" + row.ID + "/instance")
 }
 
 // serverAction is one route for start, stop, delete and update: the form says
@@ -179,7 +179,7 @@ func (s *Server) serverAction(c fiber.Ctx) error {
 		if _, err := s.queueOp(c, row, "server.update", sid, "", raw, "update-"+s.serverName(row, sid)); err != nil {
 			return err
 		}
-		return c.Redirect().Status(fiber.StatusSeeOther).To(back)
+		return c.Redirect().Status(fiber.StatusSeeOther).To(serverPagePath(row.ID, sid, "settings"))
 
 	default:
 		return fail(fiber.StatusNotFound, "%q is not a server action", action)

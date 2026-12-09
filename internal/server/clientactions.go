@@ -45,7 +45,7 @@ func (s *Server) addClient(c fiber.Ctx) error {
 	if _, err := s.queueOp(c, row, "client.add", sid, "", raw, "add-client-"+name); err != nil {
 		return err
 	}
-	return c.Redirect().Status(fiber.StatusSeeOther).To(serverBack(row.ID, sid))
+	return c.Redirect().Status(fiber.StatusSeeOther).To(serverPagePath(row.ID, sid, "clients"))
 }
 
 // clientAction is one route for everything that happens to a client. The form
@@ -56,7 +56,7 @@ func (s *Server) clientAction(c fiber.Ctx) error {
 		return err
 	}
 	sid, cid := sidOf(c), cidOf(c)
-	back := serverBack(row.ID, sid)
+	back := serverPagePath(row.ID, sid, "clients")
 	action := strings.Clone(c.Params("action"))
 	name := s.clientName(row, sid, cid)
 

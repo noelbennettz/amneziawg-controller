@@ -38,15 +38,24 @@ func (s *Server) status(c fiber.Ctx) error {
 	})
 }
 
-// stylesheet is the one static file. It is a route rather than a directory, so
-// the whole of the panel's front end is one embedded file with no build step.
+// stylesheet and icon are the two static files. They are routes rather than a
+// directory, so the whole of the panel's front end is embedded with no build
+// step and nothing to list.
 func (s *Server) stylesheet(c fiber.Ctx) error {
-	css, err := viewFS.ReadFile("views/app.css")
+	return s.staticFile(c, "views/app.css", "css")
+}
+
+func (s *Server) icon(c fiber.Ctx) error {
+	return s.staticFile(c, "views/icon.svg", "image/svg+xml")
+}
+
+func (s *Server) staticFile(c fiber.Ctx, name, contentType string) error {
+	body, err := viewFS.ReadFile(name)
 	if err != nil {
-		return fail(fiber.StatusNotFound, "no stylesheet")
+		return fail(fiber.StatusNotFound, "not found")
 	}
 	c.Set("Cache-Control", "public, max-age=3600")
-	return c.Type("css").Send(css)
+	return c.Type(contentType).Send(body)
 }
 
 // loginPage is the way in.

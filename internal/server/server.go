@@ -12,7 +12,7 @@ import (
 	"amneziawg-controller/internal/store"
 )
 
-//go:embed views/*.html views/app.css
+//go:embed views/*.html views/app.css views/icon.svg
 var viewFS embed.FS
 
 // Config is everything the server needs from the environment.

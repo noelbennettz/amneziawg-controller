@@ -63,9 +63,19 @@ func (s *Server) guarded(c fiber.Ctx) (store.Installation, error) {
 	return row, nil
 }
 
-// serverBack is the page a server action returns to.
+// serverPagePath is one page of one server. The summary is the bare path, the
+// rest carry their name.
+func serverPagePath(rowID, sid, section string) string {
+	path := "/installations/" + rowID + "/servers/" + sid
+	if section == "" || section == "summary" {
+		return path
+	}
+	return path + "/" + section
+}
+
+// serverBack is the path of a server, without a section.
 func serverBack(rowID, sid string) string {
-	return "/installations/" + rowID + "/servers/" + sid
+	return serverPagePath(rowID, sid, "summary")
 }
 
 // sidOf and cidOf read the two ids a route may carry. They are clones for the
