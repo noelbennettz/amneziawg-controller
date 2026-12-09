@@ -110,3 +110,11 @@ them; it needs to read the cost next to each one before proposing a change.
   `CONTRACT.md` and record the new commit in its header and in the table above.
 - `scripts/e2e.sh` opens `127.0.0.1:18443` and removes its container and volume
   on exit, including on failure. It is the only test that needs Docker.
+- **One push adds about nine package versions, not one.** Each build publishes an
+  index, a manifest per platform, the SBOM attestation and cosign's bundle
+  (tagged `sha256-<subject digest>`), and `latest` moves while the old ones stay.
+  Prune with `gh api 'user/packages/container/amneziawg-controller/versions'` and
+  delete every version older than the index that carries `latest` — never a
+  manifest *of* that index, because deleting a platform manifest breaks pulls of
+  the index. cosign v3 stores bundles as OCI referrers when the registry supports
+  them; GHCR answers `MANIFEST_UNKNOWN` there and takes the tag form instead.
