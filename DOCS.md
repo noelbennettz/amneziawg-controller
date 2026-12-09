@@ -103,10 +103,15 @@ One page shows one thing. A section that shares a page with four others cannot b
 linked to, keeps a laptop screen showing content nobody asked for, and puts the
 thing an operator wants below the thing they do not.
 
+![A server's summary: what the last beat said about it, and the two things to do about it](docs/server.png)
+
+Its clients page is the same idea one level down — the address and the state on
+the row, the rest a press away:
+
 ![The clients page: one row per client, its config and state on the row, the rest one press away](docs/clients.png)
 
-The panel under a client carries what an operator reaches for after the address
-is right — the `.conf` for the other protocol, the `vpn://` link, the editor, the
+The panel under a client carries what an operator reaches for once the address is
+right — the `.conf` for the other protocol, the `vpn://` link, the editor, the
 counter reset and delete:
 
 ![A client's panel, open under its row](docs/client-more.png)
