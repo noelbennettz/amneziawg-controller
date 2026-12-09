@@ -1,0 +1,90 @@
+name: End to end
+
+# The conformance run. Two halves:
+#
+#   - `go test ./...`, which drives the whole pipeline in process through the
+#     real router and middleware, including the harness (a scripted
+#     installation) and the negative table from CONTRACT.md;
+#   - scripts/e2e.sh, which builds the image, starts it as a container and walks
+#     the wire over TCP with curl: enrol, beat, refuse, queue, acknowledge,
+#     revoke.
+#
+# The installation itself is not started here. It is a client of this service,
+# and what would break first is this service - so the conformance suite pins the
+# wire, not the other repository's image. The moment that changes, the pin goes
+# in e2e/pinned-digest.txt and this workflow reads it.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prune-runs-before:
+    name: Keep the three newest runs (before)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Keep the newest three runs of this workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/prune-runs.sh 3
+
+  in-process:
+    name: Pipeline, harness and the negative table
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Vet and test
+        run: |
+          go vet ./...
+          go test ./... -count=1 -race
+
+  image:
+    name: The image answers the wire
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The suite builds its own image and removes the container and volume it
+      # made, so a failing case leaves nothing behind for the next job.
+      - name: Run the conformance suite
+        run: scripts/e2e.sh
+
+      - name: The container's log on failure
+        if: failure()
+        run: docker logs awgc-e2e 2>&1 | tail -50 || true
+
+  prune-runs-after:
+    name: Keep the three newest runs (after)
+    needs: [in-process, image]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Keep the newest three runs of this workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/prune-runs.sh 3

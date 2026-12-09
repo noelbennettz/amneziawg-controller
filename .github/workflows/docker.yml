@@ -1,0 +1,219 @@
+name: Build and Push Docker Image
+
+# Runs on every push to the default branch and publishes two tags: `latest`,
+# which always points at the newest commit on main, and the date the build was
+# made (`2026.12.09`), which does not move again. Pinning the dated tag is how an
+# upgrade becomes a decision instead of a restart.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+# Two pushes racing on the same ref would both try to move `latest`; the newer
+# one wins, and the older build is not worth finishing.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+  PLATFORMS: linux/amd64,linux/arm64
+
+jobs:
+  prune-runs-before:
+    name: Keep the three newest runs (before)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Keep the newest three runs of this workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/prune-runs.sh 3
+
+  # Nothing is published that has not passed the tests: a network service with a
+  # moving `latest` tag must not be able to ship a commit that fails them.
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Vet, format and test
+        run: |
+          go vet ./...
+          test -z "$(gofmt -l cmd internal)"
+          go test ./... -count=1
+
+  build-and-push:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Pushing to GitHub Packages with the built-in token: no secret to set up.
+      packages: write
+      # Cosign signs keylessly: it exchanges this token for a short-lived
+      # certificate from Fulcio, so there is no long-lived signing key in the
+      # repository and nothing to leak.
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # GHCR rejects an image reference with uppercase letters, and a GitHub
+      # owner or repository name may have them.
+      - name: Compute the image name
+        run: echo "IMAGE_NAME=${REGISTRY}/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+
+      # The build's identity, from the checkout being built: it goes into the
+      # binary through the linker - /status answers with it - and onto the image
+      # as labels, so a container can say which build it is without a login.
+      - name: Compute the build identity
+        run: |
+          {
+            echo "VERSION=$(git describe --tags --always)"
+            echo "COMMIT=$(git rev-parse --short=8 HEAD)"
+            echo "BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "$GITHUB_ENV"
+
+      # Every Go build in the Dockerfile cross-compiles, so QEMU is only ever
+      # asked to run apk and busybox while the arm64 layer is assembled.
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Extract metadata for Docker
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest
+            type=raw,value={{date 'YYYY.MM.DD'}}
+
+      - name: Build and push Docker image
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: ${{ env.PLATFORMS }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          # The Dockerfile owns the labels, because it is also what puts the same
+          # three values into the binary: metadata-action's set would replace
+          # them with its own, and then the image and /status would disagree
+          # about which build they are.
+          build-args: |
+            VERSION=${{ env.VERSION }}
+            COMMIT=${{ env.COMMIT }}
+            BUILD_TIME=${{ env.BUILD_TIME }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # ── Supply chain: signature, SBOM, attestation ───────────────────────
+      # The image is signed by digest, not by tag: a tag moves, a digest does
+      # not. Both tools are pinned, so a new upstream release cannot change what
+      # is published under this workflow.
+      - name: Install cosign
+        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+        with:
+          cosign-release: v3.1.4
+
+      - name: Sign the pushed image (keyless)
+        env:
+          IMAGE: ${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
+        run: |
+          echo "signing ${IMAGE}"
+          cosign sign --yes "${IMAGE}"
+
+      - name: Generate the SBOM (syft, SPDX JSON)
+        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        with:
+          image: ${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
+          format: spdx-json
+          output-file: sbom.spdx.json
+          artifact-name: amneziawg-controller.spdx.json
+          syft-version: v1.57.2
+          dependency-snapshot: false
+
+      - name: Attest the SBOM against the image
+        env:
+          IMAGE: ${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
+        run: cosign attest --yes --predicate sbom.spdx.json --type spdxjson "${IMAGE}"
+
+      - name: Write the verification instructions into the run summary
+        env:
+          IMAGE: ${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          {
+            echo "### Image ${IMAGE}"
+            echo
+            echo "Signed keylessly by this workflow; the SPDX SBOM is attached as"
+            echo "\`amneziawg-controller.spdx.json\` and as an attestation."
+            echo
+            echo '```sh'
+            echo "cosign verify \\"
+            echo "  --certificate-oidc-issuer https://token.actions.githubusercontent.com \\"
+            echo "  --certificate-identity https://github.com/${REPO}/.github/workflows/docker.yml@refs/heads/main \\"
+            echo "  ${IMAGE}"
+            echo
+            echo "cosign verify-attestation --type spdxjson \\"
+            echo "  --certificate-oidc-issuer https://token.actions.githubusercontent.com \\"
+            echo "  --certificate-identity https://github.com/${REPO}/.github/workflows/docker.yml@refs/heads/main \\"
+            echo "  ${IMAGE} | jq -r '.payload' | base64 -d | jq .predicate"
+            echo '```'
+            echo
+            echo "The commit this build was made from is \`${SHA}\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify pushed image
+        run: |
+          echo "Image successfully pushed to ${{ env.REGISTRY }}"
+          echo "Platforms: ${{ env.PLATFORMS }}"
+          echo "Tags: ${{ steps.meta.outputs.tags }}"
+          echo
+          echo "The package is public; no docker login is needed to pull it."
+
+  prune-runs-after:
+    name: Keep the three newest runs (after)
+    needs: [test, build-and-push]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Keep the newest three runs of this workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/prune-runs.sh 3

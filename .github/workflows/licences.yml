@@ -1,0 +1,76 @@
+name: Licences
+
+# Checks the licence of every Go dependency this service is built from.
+# scripts/check-licences.sh runs go-licenses with a strict allowlist -
+# Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, MIT - and there is no exception
+# list: the first dependency that needs one is the moment to write it down, not
+# to loosen the list.
+#
+# go-licenses is pinned to an exact released version, so a new release cannot
+# change the answer under the project's feet. It is installed with "go install",
+# not through an action, so nothing third-party is trusted beyond the Go module
+# proxy itself.
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GO_LICENSES_VERSION: v2.0.1
+
+jobs:
+  prune-runs-before:
+    name: Keep the three newest runs (before)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Keep the newest three runs of this workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/prune-runs.sh 3
+
+  go-licenses:
+    name: Every Go dependency is on the allowlist
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install go-licenses
+        run: go install "github.com/google/go-licenses/v2@${GO_LICENSES_VERSION}"
+
+      - name: Check every module
+        run: scripts/check-licences.sh
+
+  prune-runs-after:
+    name: Keep the three newest runs (after)
+    needs: [go-licenses]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Keep the newest three runs of this workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/prune-runs.sh 3
