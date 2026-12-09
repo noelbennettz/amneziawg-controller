@@ -1,0 +1,27 @@
+# Two ecosystems, one pull request each per week.
+#
+# The Go module and the vendored tree have to move together (a bump is
+# `go get` + `go mod tidy` + `go mod vendor` in one commit), so the Go entry
+# groups everything it can into a single update; the Actions pins are separate
+# because each one is a commit hash somebody should look at.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      go-dependencies:
+        patterns:
+          - "*"
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      actions:
+        patterns:
+          - "*"
