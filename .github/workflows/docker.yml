@@ -8,6 +8,13 @@ on:
   push:
     branches:
       - main
+    # A commit that changes only prose cannot change what the image does, so it
+    # does not pay for a two-platform build. Everything the binary embeds - the
+    # views, the stylesheet, the icon - lives under internal/ and is not ignored.
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'LICENSE'
   workflow_dispatch:
 
 # Two pushes racing on the same ref would both try to move `latest`; the newer
