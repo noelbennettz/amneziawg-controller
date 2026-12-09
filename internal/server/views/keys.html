@@ -8,7 +8,7 @@
 </div>
 
 {{if .Issued}}
-<div class="card elevated" style="border-color:var(--primary)">
+<div class="card hero">
   <header><div class="grow"><h2>These keys exist once</h2></div><span class="chip primary">copy now</span></header>
   <p class="hint">This page is the only time the plaintext is shown: the panel stores a hash and eight characters
   for recognition, so a lost key is replaced rather than recovered.</p>
@@ -25,14 +25,14 @@
 </div>
 {{end}}
 
-<div class="card filled">
+<div class="card">
   <header><h2>Issue</h2></header>
   <form method="post" action="/keys/new" class="form-grid">
     <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <label class="field"><input type="number" name="count" value="1" min="1" max="100" placeholder=" "><label>How many</label></label>
-    <label class="field"><input type="text" name="label" placeholder=" " required><label>Label (becomes the name)</label></label>
-    <label class="field"><input type="number" name="uses" value="{{.DefUses}}" min="1" max="20" placeholder=" "><label>Uses each</label></label>
-    <label class="field"><input type="number" name="hours" value="{{.DefHours}}" min="1" max="720" placeholder=" "><label>Valid for hours</label></label>
+    <div class="field"><input type="number" name="count" value="1" min="1" max="100" placeholder=" "><label>How many</label></div>
+    <div class="field"><input type="text" name="label" placeholder=" " required><label>Label (becomes the name)</label></div>
+    <div class="field"><input type="number" name="uses" value="{{.DefUses}}" min="1" max="20" placeholder=" "><label>Uses each</label></div>
+    <div class="field"><input type="number" name="hours" value="{{.DefHours}}" min="1" max="720" placeholder=" "><label>Valid for hours</label></div>
     <div class="form-actions"><button type="submit" class="filled">Issue</button></div>
   </form>
   <p class="muted small">A batch is numbered <code>label-1</code>, <code>label-2</code>. Uses are counted per newly bound
@@ -44,7 +44,7 @@
 <div class="empty"><strong>No key has been issued yet</strong>Issue one above, then put it in a box's
 <code>WEB_UI_CONTROLLER_TOKEN</code>.</div>
 {{else}}
-<div class="card filled" style="padding:0;overflow:hidden">
+<div class="card tight">
   <div class="table-scroll">
     <table>
       <thead><tr><th>Name</th><th>Recognise by</th><th>Issued</th><th>Expires</th><th class="num">Uses</th><th class="num">Boxes</th><th></th></tr></thead>

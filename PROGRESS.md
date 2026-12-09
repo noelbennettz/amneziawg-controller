@@ -25,8 +25,11 @@ Material Design 3 and every route a controller credential reaches has a form.**
 | Dependencies | vendored in `vendor/`; the image builds offline with `-mod=vendor` |
 
 The front end is five pages of forms in `internal/server/views/` and one
-`app.css` whose tokens are Material Design 3's own names. No script anywhere, so
-the CSP is `script-src 'none'`.
+`app.css`. Colour, radius and type are copied from `amneziawg-ui`'s
+`web-ui/internal/ui/style/style.go` - one dark palette, `#a8c7fa` as the only
+accent, 8/16/24/28 corners, a 36/24/22/20/15/13/12 type scale at regular weight -
+so the two products look like one. No script anywhere, so the CSP is
+`script-src 'none'`.
 
 Files: the Go module under `cmd/` and `internal/`, `Dockerfile`,
 `docker-compose.yml`, `docker-compose.example.yml`, `Makefile`, `scripts/`

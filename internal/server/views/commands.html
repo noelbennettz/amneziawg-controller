@@ -10,12 +10,12 @@ is queued, <strong>offered</strong> is on its way, and the row settles when the 
   <div class="details-body">
     <form method="post" action="/installations/{{.Row.ID}}/command" class="form-grid">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
-      <label class="field static"><label>Method</label><select name="method">
+      <div class="field static"><label>Method</label><select name="method">
         <option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option>
-      </select></label>
-      <label class="field"><input type="text" name="path" placeholder=" " required class="mono"><label>Path, e.g. /api/servers</label></label>
-      <label class="field"><input type="text" name="body" placeholder=" " class="mono"><label>JSON body</label></label>
-      <label class="field"><input type="text" name="label" placeholder=" "><label>Label</label></label>
+      </select></div>
+      <div class="field"><input type="text" name="path" placeholder=" " required class="mono"><label>Path, e.g. /api/servers</label></div>
+      <div class="field"><input type="text" name="body" placeholder=" " class="mono"><label>JSON body</label></div>
+      <div class="field"><input type="text" name="label" placeholder=" "><label>Label</label></div>
       <div class="form-actions wide"><button type="submit" class="tonal">Queue</button>
         <span class="muted small">Only the routes in CONTRACT.md are reachable; anything else is refused before it is queued.</span></div>
     </form>
@@ -26,7 +26,7 @@ is queued, <strong>offered</strong> is on its way, and the row settles when the 
 {{if not .Commands}}
 <div class="empty"><strong>Nothing queued yet</strong>A button press or a read appears here.</div>
 {{else}}
-<div class="card filled" style="padding:0;overflow:hidden">
+<div class="card tight">
   <div class="table-scroll">
     <table>
       <thead><tr><th>Queued</th><th>Request</th><th>State</th><th class="num">Tries</th><th>Result</th></tr></thead>

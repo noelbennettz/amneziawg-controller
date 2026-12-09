@@ -36,14 +36,18 @@ operator running both should not have to learn two sets of behaviours.
 | Audit | JSON lines per event, never a request body, never a credential |
 | Version | `-X` injected `Version`, `Commit`, `BuildTime`, defaults `dev` / `unknown` |
 
-**One deliberate divergence:** there is no script at all, and the pages follow
-Material Design 3. `script-src` is `'none'`, the tabs are radios and `:checked`,
-the text fields float their label with `:placeholder-shown`, and every "dialog"
-is a `<details>`. The tokens in `views/app.css` are M3's own names
-(`--primary`, `--surface-container-high`, `--shape-md`, `--elev-1`), so a value can
-be traced to the spec instead of being invented; a second colour scheme is the
-`prefers-color-scheme` block and nothing else. A page that needs a library to be
-readable is a page that has stopped being a form.
+**One deliberate divergence:** there is no script at all, and the pages are drawn
+in the installation's own palette. `script-src` is `'none'`; the tabs are radios
+with `:checked`, the fields float their label with `:placeholder-shown`, and a
+dialog is a `<details>` element.
+
+Colour, radius and type come from `amneziawg-ui`'s
+`web-ui/internal/ui/style/style.go` and are not re-derived: one palette, dark,
+whatever the browser reports, with `--primary #a8c7fa` as the only accent, four
+tonal steps for page/card/input/floating, the 8/16/24/28 shape scale, and the
+36/24/22/20/15/13/12 type scale at regular weight. Two products that an operator
+reads side by side must not have two blues. A value that needs to change is
+changed there first, then copied here.
 
 The password rule is not a starting point to tune later: 19 MiB / t=2 / p=1 is
 what the ecosystem settled on, and a fleet panel that hashes cheaply is a fleet

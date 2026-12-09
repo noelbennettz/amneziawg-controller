@@ -1,18 +1,18 @@
 {{define "login"}}
-<div class="card elevated" style="max-width:26rem;margin:3rem auto;padding:1.75rem">
+<div class="card" style="max-width:420px;margin:48px auto">
   <h1 style="font:var(--title-lg)">Sign in</h1>
   <p class="hint">One operator team, one password. What this account can do to every installation it
   manages is in SECURITY.md.</p>
   <form method="post" action="/login" class="stack">
     <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <label class="field">
+    <div class="field">
       <input type="text" name="user" placeholder=" " autocomplete="username" autofocus required>
       <label>User name</label>
-    </label>
-    <label class="field">
+    </div>
+    <div class="field">
       <input type="password" name="password" placeholder=" " autocomplete="current-password" required>
       <label>Password</label>
-    </label>
+    </div>
     <div class="form-actions">
       <button type="submit" class="filled">Sign in</button>
     </div>
@@ -21,7 +21,7 @@
 {{end}}
 
 {{define "error"}}
-<div class="card elevated" style="max-width:32rem;margin:3rem auto;padding:1.75rem">
+<div class="card" style="max-width:512px;margin:48px auto">
   <h1 style="font:var(--title-lg)">{{.Error}}</h1>
   <p class="hint">Nothing was changed.</p>
   <div class="btn-row"><a class="btn tonal" href="/">Back to the fleet</a></div>

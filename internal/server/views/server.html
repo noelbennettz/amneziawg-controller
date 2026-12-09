@@ -35,7 +35,7 @@ than the change. What is below is what the panel learned earlier.</div></div>
   </nav>
 
   <section class="panel" id="panel-overview">
-    <div class="card filled">
+    <div class="card">
       <header><h3>What the last beat said</h3><span class="chip neutral">{{$inst.Row.Since}} ago</span></header>
       <dl class="facts">
         <dt>Status</dt><dd>{{.Server.Status}}</dd>
@@ -64,20 +64,20 @@ than the change. What is below is what the panel learned earlier.</div></div>
         <form method="post" action="/installations/{{.Row.ID}}/servers/{{.Server.ID}}/clients" class="stack">
           <input type="hidden" name="csrf" value="{{.CSRF}}">
           <div class="form-grid">
-            <label class="field"><input type="text" name="name" placeholder=" " required><label>Name</label></label>
-            <label class="field"><input type="text" name="allowed_ips" placeholder=" " class="mono"><label>Allowed IPs, e.g. 0.0.0.0/0,::/0</label></label>
-            <label class="field"><input type="number" name="traffic_limit" placeholder=" " min="0" step="any"><label>Traffic quota</label></label>
-            <label class="field static"><label>Unit</label><select name="traffic_limit_unit">
+            <div class="field"><input type="text" name="name" placeholder=" " required><label>Name</label></div>
+            <div class="field"><input type="text" name="allowed_ips" placeholder=" " class="mono"><label>Allowed IPs, e.g. 0.0.0.0/0,::/0</label></div>
+            <div class="field"><input type="number" name="traffic_limit" placeholder=" " min="0" step="any"><label>Traffic quota</label></div>
+            <div class="field static"><label>Unit</label><select name="traffic_limit_unit">
               <option value="GB">GB</option><option value="MB">MB</option><option value="TB">TB</option><option value="B">bytes</option>
-            </select></label>
-            <label class="field static"><label>Expires (UTC, optional)</label><input type="datetime-local" name="suspend_at"></label>
+            </select></div>
+            <div class="field static"><label>Expires (UTC, optional)</label><input type="datetime-local" name="suspend_at"></div>
           </div>
           <div class="form-grid">
-            <label class="field"><input type="text" name="i1" placeholder=" " class="mono"><label>I1 (optional)</label></label>
-            <label class="field"><input type="text" name="i2" placeholder=" " class="mono"><label>I2</label></label>
-            <label class="field"><input type="text" name="i3" placeholder=" " class="mono"><label>I3</label></label>
-            <label class="field"><input type="text" name="i4" placeholder=" " class="mono"><label>I4</label></label>
-            <label class="field"><input type="text" name="i5" placeholder=" " class="mono"><label>I5</label></label>
+            <div class="field"><input type="text" name="i1" placeholder=" " class="mono"><label>I1 (optional)</label></div>
+            <div class="field"><input type="text" name="i2" placeholder=" " class="mono"><label>I2</label></div>
+            <div class="field"><input type="text" name="i3" placeholder=" " class="mono"><label>I3</label></div>
+            <div class="field"><input type="text" name="i4" placeholder=" " class="mono"><label>I4</label></div>
+            <div class="field"><input type="text" name="i5" placeholder=" " class="mono"><label>I5</label></div>
           </div>
           <div class="form-actions"><button type="submit" class="filled">Add</button>
             <span class="muted small">Empty I-settings mean the installation writes none.</span></div>
@@ -91,7 +91,7 @@ than the change. What is below is what the panel learned earlier.</div></div>
     {{else}}
     <div class="grid two">
       {{range .Server.Clients}}
-      <div class="card elevated">
+      <div class="card">
         <header>
           <div class="grow"><h3>{{.Name}}</h3></div>
           <span class="chip {{if .Suspended}}suspended{{else}}{{.Status}}{{end}}"><span class="dot"></span>{{if .Suspended}}suspended{{else}}{{.Status}}{{end}}</span>
@@ -128,12 +128,12 @@ than the change. What is below is what the panel learned earlier.</div></div>
             <form method="post" action="/installations/{{$inst.Row.ID}}/servers/{{$srv.ID}}/clients/{{.ID}}/update" class="stack">
               <input type="hidden" name="csrf" value="{{$inst.CSRF}}">
               <div class="form-grid">
-                <label class="field"><input type="text" name="allowed_ips" placeholder=" " class="mono"><label>Allowed IPs (blank keeps it)</label></label>
-                <label class="field"><input type="number" name="traffic_limit" placeholder=" " min="0" step="any"><label>Quota (blank keeps it)</label></label>
-                <label class="field static"><label>Unit</label><select name="traffic_limit_unit">
+                <div class="field"><input type="text" name="allowed_ips" placeholder=" " class="mono"><label>Allowed IPs (blank keeps it)</label></div>
+                <div class="field"><input type="number" name="traffic_limit" placeholder=" " min="0" step="any"><label>Quota (blank keeps it)</label></div>
+                <div class="field static"><label>Unit</label><select name="traffic_limit_unit">
                   <option value="GB">GB</option><option value="MB">MB</option><option value="TB">TB</option><option value="B">bytes</option>
-                </select></label>
-                <label class="field static"><label>Expires (UTC)</label><input type="datetime-local" name="suspend_at"></label>
+                </select></div>
+                <div class="field static"><label>Expires (UTC)</label><input type="datetime-local" name="suspend_at"></div>
               </div>
               <div class="row-inline">
                 <label class="check"><input type="checkbox" name="suspend_clear" value="1"> no expiry</label>
@@ -141,11 +141,11 @@ than the change. What is below is what the panel learned earlier.</div></div>
                 <label class="check"><input type="checkbox" name="traffic_reset" value="1"> reset the counter</label>
               </div>
               <div class="form-grid">
-                <label class="field"><input type="text" name="i1" placeholder=" " class="mono"><label>I1</label></label>
-                <label class="field"><input type="text" name="i2" placeholder=" " class="mono"><label>I2</label></label>
-                <label class="field"><input type="text" name="i3" placeholder=" " class="mono"><label>I3</label></label>
-                <label class="field"><input type="text" name="i4" placeholder=" " class="mono"><label>I4</label></label>
-                <label class="field"><input type="text" name="i5" placeholder=" " class="mono"><label>I5</label></label>
+                <div class="field"><input type="text" name="i1" placeholder=" " class="mono"><label>I1</label></div>
+                <div class="field"><input type="text" name="i2" placeholder=" " class="mono"><label>I2</label></div>
+                <div class="field"><input type="text" name="i3" placeholder=" " class="mono"><label>I3</label></div>
+                <div class="field"><input type="text" name="i4" placeholder=" " class="mono"><label>I4</label></div>
+                <div class="field"><input type="text" name="i5" placeholder=" " class="mono"><label>I5</label></div>
               </div>
               <div class="form-actions"><button type="submit" class="tonal">Save the changes</button>
                 <span class="muted small">A blank field is left alone; the three ticks are the removals.</span></div>
@@ -166,22 +166,22 @@ than the change. What is below is what the panel learned earlier.</div></div>
 
   <section class="panel" id="panel-settings">
     {{if .CanServers}}
-    <div class="card filled">
+    <div class="card">
       <header><h3>Change the server</h3></header>
       <p class="muted small">A blank field is left alone. The subnet, the port and the keys are not here on purpose:
       changing any of them invalidates every config already handed out.</p>
       <form method="post" action="/installations/{{.Row.ID}}/servers/{{.Server.ID}}/update" class="stack">
         <input type="hidden" name="csrf" value="{{.CSRF}}">
         <div class="form-grid">
-          <label class="field"><input type="text" name="endpoint" placeholder=" " class="mono"><label>Endpoint clients dial</label></label>
-          <label class="field"><input type="number" name="mtu" placeholder=" " min="576" max="1500"><label>MTU (interface must be down)</label></label>
-          <label class="field"><input type="text" name="dns" placeholder=" " class="mono"><label>DNS list, comma separated</label></label>
-          <label class="field static"><label>DNS for new clients</label><select name="dns_via_server" data-empty="">
+          <div class="field"><input type="text" name="endpoint" placeholder=" " class="mono"><label>Endpoint clients dial</label></div>
+          <div class="field"><input type="number" name="mtu" placeholder=" " min="576" max="1500"><label>MTU (interface must be down)</label></div>
+          <div class="field"><input type="text" name="dns" placeholder=" " class="mono"><label>DNS list, comma separated</label></div>
+          <div class="field static"><label>DNS for new clients</label><select name="dns_via_server" data-empty="">
             <option value="">leave it</option><option value="true">through the server</option><option value="false">the list above</option>
-          </select></label>
-          <label class="field static"><label>Start with the box</label><select name="auto_start" data-empty="">
+          </select></div>
+          <div class="field static"><label>Start with the box</label><select name="auto_start" data-empty="">
             <option value="">leave it</option><option value="true">yes</option><option value="false">no</option>
-          </select></label>
+          </select></div>
         </div>
         <div class="row-inline"><label class="check"><input type="checkbox" name="endpoint_clear" value="1">
           clear the endpoint, so the box follows the address it detects</label></div>
@@ -195,13 +195,13 @@ than the change. What is below is what the panel learned earlier.</div></div>
 
   <section class="panel" id="panel-danger">
     {{if .CanServers}}
-    <div class="card outlined" style="border-color:var(--error)">
+    <div class="card danger">
       <header><h3 class="warn-text">Delete this server</h3></header>
       <p class="muted small">The installation removes the server and its clients. Every config handed out for it stops
       working, and this panel cannot undo it.</p>
       <form method="post" action="/installations/{{.Row.ID}}/servers/{{.Server.ID}}/delete" class="form-grid">
         <input type="hidden" name="csrf" value="{{.CSRF}}">
-        <label class="field"><input type="text" name="confirm" placeholder=" " required class="mono"><label>Type the server's name to confirm</label></label>
+        <div class="field"><input type="text" name="confirm" placeholder=" " required class="mono"><label>Type the server's name to confirm</label></div>
         <div class="form-actions"><button type="submit" class="danger">Delete {{.Server.Name}}</button></div>
       </form>
     </div>
