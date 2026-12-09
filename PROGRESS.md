@@ -26,7 +26,7 @@ QR codes and a cross-repository pinned-digest e2e.**
 Files: the Go module under `cmd/` and `internal/`, `Dockerfile`,
 `docker-compose.yml`, `docker-compose.example.yml`, `Makefile`, `scripts/`
 (`e2e.sh`, `check-licences.sh`, `prune-runs.sh`), `.github/workflows/` (five),
-the seven documents, `LICENSE`, `THIRD_PARTY_NOTICES.md`.
+the eight documents plus this one, `LICENSE`, `THIRD_PARTY_NOTICES.md`.
 
 ## Where the answers are
 
