@@ -11,7 +11,7 @@ import (
 // browser is a client with a cookie jar that does not follow redirects: the
 // tests assert on the status a form answers with, and following it would turn
 // every 303 into the page it points at.
-func browser(t *testing.T, client *http.Client) (*http.Client, *cookiejar.Jar) {
+func browser(t testing.TB, client *http.Client) (*http.Client, *cookiejar.Jar) {
 	t.Helper()
 	jar, err := cookiejar.New(nil)
 	if err != nil {
@@ -38,7 +38,7 @@ func cookieValue(jar *cookiejar.Jar, name string) string {
 }
 
 // signIn walks the real login form: GET for the token, then POST.
-func signIn(t *testing.T, client *http.Client, jar *cookiejar.Jar) {
+func signIn(t testing.TB, client *http.Client, jar *cookiejar.Jar) {
 	t.Helper()
 	resp, err := client.Get("http://panel/login")
 	if err != nil {

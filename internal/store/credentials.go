@@ -6,7 +6,6 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
-	"strings"
 )
 
 // Credential prefixes. They are how an operator tells a join key from an issued
@@ -53,10 +52,6 @@ func PrefixOf(token string) string {
 func ConstantTimeEqual(a, b string) bool {
 	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
 }
-
-// IsJoinKey reports whether a presented value is shaped like a join key. Used
-// only to pick which collection to search first; the hash lookup decides.
-func IsJoinKey(token string) bool { return strings.HasPrefix(token, JoinKeyPrefix) }
 
 func newRandom(n int) string {
 	buf := make([]byte, n)

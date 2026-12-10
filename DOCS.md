@@ -139,6 +139,19 @@ instead of scrolling sideways, and a table drops its side columns — and the ro
 actions that will not fit are carried by the page they belong to, so nothing is
 reachable only by dragging a table sideways.
 
+### The panel speaks six languages
+
+English, Russian, French, Spanish, Simplified and Traditional Chinese, chosen by
+the browser's `Accept-Language` header — there is no switch, and no page carries a
+script to change one. The dictionaries are embedded in the binary and keyed by the
+English sentence the templates are written in, the same shape
+[`amneziawg-ui`](https://github.com/noelbennettz/amneziawg-ui) uses, so a wording
+change in one panel is a one-line change in the other.
+
+A message that names a value the operator typed — a port that is not a number, a
+size in the wrong unit — stays in English: the dictionary holds sentences, not
+format strings.
+
 ![A server's summary: what the last beat said about it, and the two things to do about it](docs/server.png)
 
 Its clients page is the same idea one level down — the address and the state on

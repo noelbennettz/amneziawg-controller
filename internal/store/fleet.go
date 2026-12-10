@@ -2,6 +2,48 @@ package store
 
 import "sort"
 
+// FleetCounts is one locked pass over the fleet: the figures the sidebar and the
+// fleet page show, without copying a row. A page that does not draw the table
+// should not pay for the table's snapshot - at a thousand installations that is
+// most of the page's cost.
+type FleetCounts struct {
+	Installations int
+	Live          int
+	Servers       int
+	ActiveServers int
+	Clients       int
+	UsableKeys    int
+}
+
+// Counts answers those figures in one pass. Standing is measured exactly the way
+// the table measures it, so "3 live" above a table with three live rows is one
+// answer and not two.
+func (s *Store) Counts(now float64) FleetCounts {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	var out FleetCounts
+	for _, row := range s.data.Installations {
+		out.Installations++
+		out.Servers += row.TotalServers
+		out.ActiveServers += row.ActiveServers
+		out.Clients += row.TotalClients
+		if status, _ := Staleness(*row, now); status == "live" {
+			out.Live++
+		}
+	}
+	for _, key := range s.data.JoinKeys {
+		if key.RevokedAt != 0 || key.Uses >= key.MaxUses {
+			continue
+		}
+		if key.ExpiresAt > 0 && now > key.ExpiresAt {
+			continue
+		}
+		out.UsableKeys++
+	}
+	return out
+}
+
 // Installations returns every row, ordered by name then id so the fleet table
 // does not move under the operator's cursor.
 func (s *Store) Installations() []Installation {
@@ -64,20 +106,6 @@ func (s *Store) DeleteInstallation(id, actor string) bool {
 	}
 	s.touch()
 	s.addEventLocked(Event{At: s.clock(), Kind: EventRevoked, Installation: id, Actor: actor, Detail: row.Name})
-	return true
-}
-
-// ReplaceCredential installs a new credential on an existing row, for the case
-// where a key was issued for a box that has not beaten since.
-func (s *Store) ReplaceCredential(id, hash, prefix string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	row, ok := s.data.Installations[id]
-	if !ok {
-		return false
-	}
-	row.TokenHash, row.TokenPrefix = hash, prefix
-	s.touch()
 	return true
 }
 

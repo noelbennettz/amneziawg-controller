@@ -2,17 +2,17 @@
 <div class="signin">
   <div class="card">
     <div class="card-body">
-      <h2>AmneziaWG Controller</h2>
-      <p class="caption">Sign in to reach the fleet.</p>
+      <h2>{{t "AmneziaWG Controller"}}</h2>
+      <p class="caption">{{t "Sign in to reach the fleet."}}</p>
       <form method="post" action="/login" class="stack">
         <input type="hidden" name="csrf" value="{{.CSRF}}">
-        <label class="field"><span class="label">User name</span>
+        <label class="field"><span class="label">{{t "User name"}}</span>
           <input type="text" name="user" autocomplete="username" autofocus required>
         </label>
-        <label class="field"><span class="label">Password</span>
+        <label class="field"><span class="label">{{t "Password"}}</span>
           <input type="password" name="password" autocomplete="current-password" required>
         </label>
-        <button type="submit" class="filled">Sign in</button>
+        <button type="submit" class="filled">{{t "Sign in"}}</button>
       </form>
     </div>
   </div>
@@ -24,8 +24,8 @@
   <div class="card">
     <div class="card-body">
       <h2>{{.Error}}</h2>
-      <p class="caption">Nothing was changed.</p>
-      <div class="btn-row"><a class="btn filled" href="/">Back to the fleet</a></div>
+      <p class="caption">{{t "Nothing was changed."}}</p>
+      <div class="btn-row"><a class="btn filled" href="/">{{t "Back to the fleet"}}</a></div>
     </div>
   </div>
 </div>

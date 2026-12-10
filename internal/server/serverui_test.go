@@ -1,6 +1,7 @@
 package server
 
 import (
+	"html"
 	"io"
 	"net/http"
 	"net/url"
@@ -85,17 +86,19 @@ func TestTheServerPagesEachShowOneSection(t *testing.T) {
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("%s = %d, want 200: %s", page.path, resp.StatusCode, body)
 		}
-		html := string(body)
-		if strings.Contains(html, "render error") {
-			t.Errorf("%s failed to render: %s", page.path, html)
+		// The body is read as text, not as source: a sentence that goes through the
+		// dictionary is escaped like any other, so an apostrophe arrives as &#39;.
+		text := html.UnescapeString(string(body))
+		if strings.Contains(text, "render error") {
+			t.Errorf("%s failed to render: %s", page.path, text)
 		}
 		for _, want := range page.want {
-			if !strings.Contains(strings.ToLower(html), strings.ToLower(want)) {
+			if !strings.Contains(strings.ToLower(text), strings.ToLower(want)) {
 				t.Errorf("%s does not show %q", page.path, want)
 			}
 		}
 		for _, deny := range page.deny {
-			if strings.Contains(html, deny) {
+			if strings.Contains(text, deny) {
 				t.Errorf("%s shows %q, which belongs to another page", page.path, deny)
 			}
 		}

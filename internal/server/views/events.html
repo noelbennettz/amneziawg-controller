@@ -1,31 +1,31 @@
 {{define "events"}}
 <div class="page-head">
   <div class="text">
-    <h2>Events</h2>
-    <p>What enrolled, what was refused, what was asked — newest first.</p>
+    <h2>{{t "Events"}}</h2>
+    <p>{{t "What enrolled, what was refused, what was asked — newest first."}}</p>
   </div>
 </div>
 
 {{if not .Events}}
 <div class="empty">
-  <h3>Nothing has happened yet</h3>
-  <p>Enrolments, sign-ins, commands and refusals appear here.</p>
+  <h3>{{t "Nothing has happened yet"}}</h3>
+  <p>{{t "Enrolments, sign-ins, commands and refusals appear here."}}</p>
 </div>
 {{else}}
 <div class="card">
   <div class="card-head">
-    <h3>Events</h3>
+    <h3>{{t "Events"}}</h3>
     <span class="badge">{{len .Events}}</span>
-    <div class="right"><span class="dim caption">the newest 500 of a ring of 5000</span></div>
+    <div class="right"><span class="dim caption">{{t "the newest 500 of a ring of 5000"}}</span></div>
   </div>
   <div class="table-wrap">
     <table class="data">
-      <thead><tr><th class="shrink">When</th><th class="shrink">What</th><th class="col-hide">Installation</th><th class="col-hide">By</th><th class="wide">Detail</th><th class="col-hide">From</th></tr></thead>
+      <thead><tr><th class="shrink">{{t "When"}}</th><th class="shrink">{{t "What"}}</th><th class="col-hide">{{t "Installation"}}</th><th class="col-hide">{{t "By"}}</th><th class="wide">{{t "Detail"}}</th><th class="col-hide">{{t "From"}}</th></tr></thead>
       <tbody>
         {{range .Events}}
         <tr>
-          <td class="mono shrink" title="{{when .When}}">{{since .When}} ago</td>
-          <td><span class="badge {{.Tone}}">{{.Kind}}</span></td>
+          <td class="mono shrink" title="{{when .When}}">{{since .When}} {{t "ago"}}</td>
+          <td><span class="badge {{.Tone}}">{{t .Kind}}</span></td>
           <td class="mono col-hide">{{.Installation}}</td>
           <td class="col-hide">{{.Actor}}</td>
           <td class="muted">{{.Detail}}</td>

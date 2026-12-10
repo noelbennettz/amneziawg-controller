@@ -32,6 +32,7 @@ operator running both should not have to learn two sets of behaviours.
 | Legacy hashes | `base64(sha256)` is refused, not migrated |
 | Sessions | `HttpOnly`, `SameSite=Lax`, `Secure` when TLS, signed with `secret.key` |
 | CSRF | double-submit cookie on every state-changing route that is not the beat |
+| Languages | six: English, Russian, French, Spanish, Simplified and Traditional Chinese. Dictionaries in `internal/i18n/translation/*.json`, keyed by the English sentence; the browser's `Accept-Language` picks one and there is no switch |
 | Headers | CSP with a nonce, `X-Frame-Options: DENY`, `nosniff`, `no-referrer`, HSTS only over TLS |
 | Audit | JSON lines per event, never a request body, never a credential |
 | Version | `-X` injected `Version`, `Commit`, `BuildTime`, defaults `dev` / `unknown` |
@@ -116,6 +117,23 @@ as images. Things that only a screenshot shows:
 - a **full-page** screenshot resolves `position: sticky` at the scroll offset, so
   the top bar appears in the middle of a picture of a scrolled page. That is the
   capture, not the layout: take a viewport shot when the picture is the point.
+
+**Performance.** A page is rendered per request, so its cost is the store read
+plus the template. Two rules keep the first part small:
+
+- a page that does not draw the table must not copy it: `Store.Counts` answers the
+  sidebar's figures in one locked pass, and copying the fleet for them made a keys
+  page O(fleet). At a thousand installations the difference was 64 µs and 2.7 KB
+  against 520 µs and 462 KB.
+- a projection fills only what its page shows. `Scopes` and `Interval` belong to
+  the installation summary, so `rowOf` leaves them to the page that draws them
+  instead of formatting them for every row of the fleet table.
+
+The measurements live with the code: `go test ./internal/server -bench
+BenchmarkPages` renders the fleet and keys pages through the router at 10, 100 and
+1000 installations, and `go test ./internal/store -bench 'Counts|Snapshot'` is the
+count pass against the copy it replaced. Measure on an idle machine, or read the
+best of three: this laptop moves 30% between runs.
 
 
 The password rule is not a starting point to tune later: 19 MiB / t=2 / p=1 is

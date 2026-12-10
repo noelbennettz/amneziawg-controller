@@ -1,64 +1,64 @@
 {{define "fleet"}}
 <div class="page-head">
   <div class="text">
-    <h2>Fleet</h2>
-    <p>Every installation enrolled here, as its last beat described it.</p>
+    <h2>{{t "Fleet"}}</h2>
+    <p>{{t "Every installation enrolled here, as its last beat described it."}}</p>
   </div>
   <div class="actions">
-    <a class="btn filled" href="/keys">Issue a join key</a>
+    <a class="btn filled" href="/keys">{{t "Issue a join key"}}</a>
   </div>
 </div>
 
 <div class="stats">
   <div class="stat">
-    <span class="label">Installations</span>
+    <span class="label">{{t "Installations"}}</span>
     <span class="value">{{.FleetCount}}</span>
-    <span class="foot">{{.LiveCount}} live now</span>
+    <span class="foot">{{.LiveCount}} {{t "live now"}}</span>
   </div>
   <div class="stat">
-    <span class="label">Servers</span>
+    <span class="label">{{t "Servers"}}</span>
     <span class="value">{{.ActiveServers}}/{{.TotalServers}}</span>
-    <span class="foot">running</span>
+    <span class="foot">{{t "running"}}</span>
   </div>
   <div class="stat">
-    <span class="label">Clients</span>
+    <span class="label">{{t "Clients"}}</span>
     <span class="value">{{.TotalClients}}</span>
-    <span class="foot">on those servers</span>
+    <span class="foot">{{t "on those servers"}}</span>
   </div>
   <div class="stat">
-    <span class="label">Join keys</span>
+    <span class="label">{{t "Join keys"}}</span>
     <span class="value">{{.KeyCount}}</span>
-    <span class="foot">still usable</span>
+    <span class="foot">{{t "still usable"}}</span>
   </div>
 </div>
 
 {{if not .Rows}}
 <div class="empty">
-  <h3>Nothing is enrolled yet</h3>
+  <h3>{{t "Nothing is enrolled yet"}}</h3>
   <ol>
-    <li>Issue a join key here.</li>
-    <li>Put it in a box's <code>WEB_UI_CONTROLLER_TOKEN</code>, and this panel's <code>/api/register</code> in its <code>WEB_UI_CONTROLLER_URL</code>.</li>
-    <li>Restart the box; it appears here on its first beat.</li>
+    <li>{{t "Issue a join key here."}}</li>
+    <li>{{t "Put it in a box's WEB_UI_CONTROLLER_TOKEN, and this panel's /api/register in its WEB_UI_CONTROLLER_URL."}}</li>
+    <li>{{t "Restart the box; it appears here on its first beat."}}</li>
   </ol>
-  <a class="btn filled" href="/keys">Issue a join key</a>
+  <a class="btn filled" href="/keys">{{t "Issue a join key"}}</a>
 </div>
 {{else}}
 <div class="card">
   <div class="card-head">
-    <h3>Installations</h3>
+    <h3>{{t "Installations"}}</h3>
     <span class="badge">{{len .Rows}}</span>
-    <div class="right"><span class="dim caption">Standing is measured from arrival</span></div>
+    <div class="right"><span class="dim caption">{{t "Standing is measured from arrival"}}</span></div>
   </div>
   <div class="table-wrap">
     <table class="data">
       <thead>
         <tr>
-          <th>Installation</th>
-          <th>Standing</th>
-          <th class="num">Last beat</th>
-          <th class="num">Servers</th>
-          <th class="num">Clients</th>
-          <th class="col-hide">Build</th>
+          <th>{{t "Installation"}}</th>
+          <th>{{t "Standing"}}</th>
+          <th class="num">{{t "Last beat"}}</th>
+          <th class="num">{{t "Servers"}}</th>
+          <th class="num">{{t "Clients"}}</th>
+          <th class="col-hide">{{t "Build"}}</th>
           <th class="actions col-hide"></th>
         </tr>
       </thead>
@@ -68,23 +68,22 @@
           <td>
             <div class="primary">
               <a class="name" href="/installations/{{.ID}}">{{.Name}}</a>
-              {{if .Conflict}}<span class="badge bad">conflict</span>{{end}}
+              {{if .Conflict}}<span class="badge bad">{{t "conflict"}}</span>{{end}}
             </div>
             <div class="sub mono">{{.LastIP}}</div>
           </td>
-          <td><span class="badge {{.Tone}}"><span class="dot"></span>{{.Status}}</span></td>
+          <td><span class="badge {{.Tone}}"><span class="dot"></span>{{t .Status}}</span></td>
           <td class="num mono" title="{{when .LastSeen}}">{{.Since}}</td>
           <td class="num">{{.Active}}/{{.Servers}}</td>
           <td class="num">{{.Clients}}</td>
           <td class="mono col-hide">{{.Version}} {{.Commit}}</td>
-          <td class="actions col-hide"><div class="btn-row"><a class="btn sm" href="/installations/{{.ID}}">Open</a></div></td>
+          <td class="actions col-hide"><div class="btn-row"><a class="btn sm" href="/installations/{{.ID}}">{{t "Open"}}</a></div></td>
         </tr>
         {{end}}
       </tbody>
     </table>
   </div>
 </div>
-<p class="caption">Live inside two of the box's own intervals, stale to five, silent beyond. A row is what the
-box last said about itself; nothing here is guessed.</p>
+<p class="caption">{{t "Live inside two of the box's own intervals, stale to five, silent beyond. A row is what the box last said about itself; nothing here is guessed."}}</p>
 {{end}}
 {{end}}

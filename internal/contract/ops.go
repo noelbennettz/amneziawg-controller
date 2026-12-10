@@ -87,7 +87,6 @@ func (o Op) Path(sid, cid string) string {
 // what to require of its own parameters.
 func (o Op) HasServer() bool { return strings.Contains(o.Pattern, ":id") }
 func (o Op) HasClient() bool { return strings.Contains(o.Pattern, ":clientId") }
-func (o Op) IsRead() bool    { return o.Method == "GET" }
 func (o Op) HasBody() bool   { return o.Method != "GET" }
 
 // ScopeOfPath answers with the area a concrete request belongs to, or "" when

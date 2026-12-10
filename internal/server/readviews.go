@@ -82,6 +82,9 @@ type readResult struct {
 	Key   string
 	Scope string
 	State string
+	// StateWord is the state a person reads, "done" for acked. It is a key of
+	// the dictionary, so the template translates it.
+	StateWord string
 	// Tone is the badge tone the state is drawn in; wrapOne decides it, so every
 	// card and the client reset path agree.
 	Tone   string
@@ -111,6 +114,7 @@ func (s *Server) readResultOf(row store.Installation, view readView, sid, cid st
 		return out
 	}
 	out.State = cmd.State
+	out.StateWord = stateWord(cmd.State)
 	out.CommandID = cmd.ID
 	out.Age = since(now - cmd.CreatedAt)
 	if cmd.Result == nil {

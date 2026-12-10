@@ -17,6 +17,9 @@ to the controller, enrols with a join key, and then keeps the request open. The
 reply carries work — ordinary API requests the installation executes against
 itself and reports on the next beat.
 
+The panel speaks English, Russian, French, Spanish, Simplified and Traditional
+Chinese. The browser's `Accept-Language` picks one; there is no switch to forget.
+
 ```
  installation A ─┐
  installation B ─┼─ POST /api/register (beat, long poll) ─► controller ─► operator

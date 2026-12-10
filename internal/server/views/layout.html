@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="{{.Theme}}">
+<html lang="{{.Lang}}" data-theme="{{.Theme}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -11,12 +11,12 @@
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
-<a class="skip" href="#main">Skip to the page</a>
+<a class="skip" href="#main">{{t "Skip to the page"}}</a>
 
 {{/* The phone's sidebar is this checkbox, and the only state it has is what the
      document says. Checked, the panel slides in from the left and the scrim
      behind it puts it away again; on a wide screen the rules do nothing. */}}
-<input type="checkbox" id="nav-open" class="nav-check" aria-label="Sections">
+<input type="checkbox" id="nav-open" class="nav-check" aria-label="{{t "Sections"}}">
 
 <div class="shell{{if not .User}} signed-out{{end}}">
   {{if .User}}
@@ -27,20 +27,20 @@
       <span class="brand-sub">controller</span>
     </a>
 
-    <nav class="nav" aria-label="Sections">
+    <nav class="nav" aria-label="{{t "Sections"}}">
       <a class="nav-item" href="/"{{if eq .Nav "fleet"}} aria-current="page"{{end}}>
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 13H4c-1.1 0-2 .9-2 2v3c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2v-3c0-1.1-.9-2-2-2zm-2 5a1.5 1.5 0 110-3 1.5 1.5 0 010 3zM20 3H4c-1.1 0-2 .9-2 2v3c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 5a1.5 1.5 0 110-3 1.5 1.5 0 010 3z"/></svg>
-        <span>Fleet</span>
+        <span>{{t "Fleet"}}</span>
         {{if .FleetCount}}<span class="nav-count">{{.FleetCount}}</span>{{end}}
       </a>
       <a class="nav-item" href="/keys"{{if eq .Nav "keys"}} aria-current="page"{{end}}>
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12.65 10A5.99 5.99 0 007 6a6 6 0 100 12 5.99 5.99 0 005.65-4H17v4h4v-4h2v-4H12.65zM7 16a2 2 0 110-4 2 2 0 010 4z"/></svg>
-        <span>Join keys</span>
+        <span>{{t "Join keys"}}</span>
         {{if .KeyCount}}<span class="nav-count">{{.KeyCount}}</span>{{end}}
       </a>
       <a class="nav-item" href="/events"{{if eq .Nav "events"}} aria-current="page"{{end}}>
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13 3a9 9 0 00-9 9H1l3.9 3.9L9 12H6a7 7 0 111.7 4.6l-1.4 1.4A9 9 0 1013 3zm-1 5v5l4.3 2.5.7-1.2-3.5-2.1V8H12z"/></svg>
-        <span>Events</span>
+        <span>{{t "Events"}}</span>
       </a>
     </nav>
 
@@ -50,7 +50,7 @@
         <input type="hidden" name="csrf" value="{{.CSRF}}">
         <button type="submit" class="nav-item as-button">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M17 8l-1.41 1.41L17.17 11H9v2h8.17l-1.58 1.58L17 16l4-4-4-4zM5 5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h7v-2H5V5z"/></svg>
-          <span>Sign out</span>
+          <span>{{t "Sign out"}}</span>
         </button>
       </form>
       <span class="build">{{.Version}} · api_version 4</span>
@@ -61,7 +61,7 @@
   <div class="content">
     <header class="topbar">
       {{if .User}}
-      <label class="btn icon ghost hamburger" for="nav-open" title="Sections">
+      <label class="btn icon ghost hamburger" for="nav-open" title="{{t "Sections"}}">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/></svg>
       </label>
       {{else}}
@@ -76,7 +76,7 @@
         <form method="post" action="/theme" id="theme">
           <input type="hidden" name="csrf" value="{{.CSRF}}">
           <input type="hidden" name="back" value="{{.Path}}">
-          <button type="submit" class="btn icon ghost" aria-label="Switch the light and dark theme" title="Switch the theme">
+          <button type="submit" class="btn icon ghost" aria-label="{{t "Switch the light and dark theme"}}" title="{{t "Switch the theme"}}">
             <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12.3 3a9 9 0 108.7 11.3A7.5 7.5 0 0112.3 3z"/></svg>
             <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg>
           </button>

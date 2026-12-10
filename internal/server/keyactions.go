@@ -82,7 +82,7 @@ func (s *Server) revokeKey(c fiber.Ctx) error {
 // showing the old one again.
 func (s *Server) renderKeys(c fiber.Ctx, issued []store.IssuedKey, flash string) error {
 	data := s.baseView(c)
-	data.Title = "Join keys"
+	data.Title = s.text(data.Lang, "Join keys")
 	data.Content = "keys"
 	data.DefUses = s.cfg.EnrolUses
 	data.DefHours = s.cfg.EnrolHours

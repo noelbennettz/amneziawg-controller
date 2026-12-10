@@ -67,7 +67,7 @@ func (s *Server) loginPage(c fiber.Ctx) error {
 		return c.Redirect().Status(fiber.StatusSeeOther).To("/")
 	}
 	data := s.baseView(c)
-	data.Title = "Sign in"
+	data.Title = s.text(data.Lang, "Sign in")
 	data.Content = "login"
 	return c.Type("html").SendString(s.render(data))
 }

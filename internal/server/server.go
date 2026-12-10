@@ -8,6 +8,7 @@ import (
 	"html/template"
 	"time"
 
+	"amneziawg-controller/internal/i18n"
 	"amneziawg-controller/internal/registry"
 	"amneziawg-controller/internal/store"
 )
@@ -45,7 +46,11 @@ type Server struct {
 	cfg   Config
 	store *store.Store
 	reg   *registry.Registry
-	tmpl  *template.Template
+	// tmpls is one parsed template set per language. A template's funcs are
+	// bound when it is parsed, so the language a page is drawn in is a property
+	// of the set rather than an argument to the render.
+	tmpls   map[string]*template.Template
+	catalog *i18n.Catalog
 
 	started time.Time
 	limiter *limiter
@@ -55,17 +60,30 @@ type Server struct {
 }
 
 // New builds the server. It fails rather than starting with a template it
-// cannot parse: a panel that can only serve an error page has nothing to offer.
+// cannot parse or a dictionary it cannot read: a panel that can only serve an
+// error page has nothing to offer.
 func New(cfg Config, st *store.Store, reg *registry.Registry) (*Server, error) {
-	tmpl, err := template.New("layout").Funcs(templateFuncs()).ParseFS(viewFS, "views/*.html")
+	catalog, err := i18n.Shipped()
 	if err != nil {
-		return nil, fmt.Errorf("parse views: %w", err)
+		return nil, fmt.Errorf("translations: %w", err)
+	}
+	tmpls := make(map[string]*template.Template, len(i18n.Languages))
+	for _, lang := range i18n.Languages {
+		funcs := templateFuncs()
+		funcs["t"] = func(key string) string { return catalog.T(lang, key) }
+		funcs["tn"] = func(key string, n int) string { return catalog.Count(lang, key, n) }
+		parsed, err := template.New("layout").Funcs(funcs).ParseFS(viewFS, "views/*.html")
+		if err != nil {
+			return nil, fmt.Errorf("parse views (%s): %w", lang, err)
+		}
+		tmpls[lang] = parsed
 	}
 	return &Server{
 		cfg:      cfg,
 		store:    st,
 		reg:      reg,
-		tmpl:     tmpl,
+		tmpls:    tmpls,
+		catalog:  catalog,
 		started:  time.Now(),
 		limiter:  newLimiter(5, 15*time.Minute),
 		refusals: &throttle{last: map[string]time.Time{}},

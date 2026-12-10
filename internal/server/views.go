@@ -8,12 +8,14 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"amneziawg-controller/internal/contract"
+	"amneziawg-controller/internal/i18n"
 	"amneziawg-controller/internal/store"
 )
 
 // view is the data every page receives. One struct for all pages keeps the
 // templates free of maps, and a field a page does not use costs nothing.
 type view struct {
+	// Title and Lang: the page's own name, and the language it is drawn in.
 	Title   string
 	Content string // the template to run inside the layout
 	// Body is the rendered page, inserted into the layout. It is our own
@@ -24,6 +26,9 @@ type view struct {
 	Version string
 	Flash   string
 	Error   string
+	// Lang is the language this page is drawn in, resolved from the request's
+	// Accept-Language header, and set on <html lang>.
+	Lang string
 
 	// Theme is the scheme this page is drawn in and ThemeColor what the browser
 	// paints its own chrome with; Path is the page's URL, so the switch in the
@@ -245,6 +250,7 @@ type eventView struct {
 func (s *Server) baseView(c fiber.Ctx) view {
 	user, _ := s.sessionUser(c)
 	theme := s.themeOf(c)
+	lang := s.catalog.Resolve(c.Get(fiber.HeaderAcceptLanguage))
 	data := view{
 		User:       user,
 		CSRF:       s.csrfToken(c),
@@ -252,6 +258,7 @@ func (s *Server) baseView(c fiber.Ctx) view {
 		Theme:      theme,
 		ThemeColor: themeColor(theme),
 		Path:       c.Path(),
+		Lang:       lang,
 	}
 	// Counted here rather than in each page: a nav with a number missing is a
 	// page that lied, and there is exactly one place to keep honest.
@@ -259,41 +266,44 @@ func (s *Server) baseView(c fiber.Ctx) view {
 	return data
 }
 
-// fillCounts fills the fleet's figures from the store, in one pass. Standing is
-// measured the same way the table measures it, so "3 live" above a table showing
-// three live rows is one answer, not two.
+// text is one sentence in a page's language. A page whose title is a box's own
+// name sets Title directly instead: a name is not a key, and a server called
+// "Settings" must not be drawn as one.
+func (s *Server) text(lang, key string) string {
+	return s.catalog.T(lang, key)
+}
+
+// fillCounts fills the fleet's figures from the store in one locked pass: no
+// copies, and the same measurement the fleet table makes.
 func (s *Server) fillCounts(data *view) {
-	now := float64(time.Now().Unix())
-	for _, row := range s.store.Installations() {
-		data.FleetCount++
-		data.TotalServers += row.TotalServers
-		data.ActiveServers += row.ActiveServers
-		data.TotalClients += row.TotalClients
-		if status, _ := store.Staleness(row, now); status == "live" {
-			data.LiveCount++
-		}
-	}
-	for _, key := range s.store.JoinKeys() {
-		if key.RevokedAt != 0 || key.Uses >= key.MaxUses {
-			continue
-		}
-		if key.ExpiresAt > 0 && now > key.ExpiresAt {
-			continue
-		}
-		data.KeyCount++
-	}
+	counts := s.store.Counts(float64(time.Now().Unix()))
+	data.FleetCount = counts.Installations
+	data.LiveCount = counts.Live
+	data.KeyCount = counts.UsableKeys
+	data.TotalServers = counts.Servers
+	data.ActiveServers = counts.ActiveServers
+	data.TotalClients = counts.Clients
 }
 
 // render runs the page named in Content and puts it inside the layout.
+//
+// There is one parsed set of templates per language: a template's funcs cannot
+// be changed after it is parsed, so the language is not something the render can
+// pass in - it is something the template set was parsed with.
 func (s *Server) render(v view) string {
+	tmpl := s.tmpls[v.Lang]
+	if tmpl == nil {
+		tmpl = s.tmpls[i18n.Default]
+	}
+
 	var body bytes.Buffer
-	if err := s.tmpl.ExecuteTemplate(&body, v.Content, v); err != nil {
+	if err := tmpl.ExecuteTemplate(&body, v.Content, v); err != nil {
 		return "<!doctype html><title>render error</title><p>" + template.HTMLEscapeString(err.Error()) + "</p>"
 	}
 	v.Body = template.HTML(body.String()) // our own template output
 
 	var page bytes.Buffer
-	if err := s.tmpl.ExecuteTemplate(&page, "layout.html", v); err != nil {
+	if err := tmpl.ExecuteTemplate(&page, "layout.html", v); err != nil {
 		return "<!doctype html><title>render error</title><p>" + template.HTMLEscapeString(err.Error()) + "</p>"
 	}
 	return page.String()

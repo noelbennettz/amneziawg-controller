@@ -36,11 +36,13 @@ var verbPhrases = []struct {
 	{"stop-", "Stop", ""},
 }
 
-// sentenceOf turns one command into the line an operator reads.
-func sentenceOf(cmd store.Command) string {
+// sentenceOf turns one command into the line an operator reads. The verbs are
+// dictionary keys, so the same command reads as a sentence in each language -
+// with the object's own name left alone, because a box's name is not a key.
+func sentenceOf(cmd store.Command, t func(string) string) string {
 	label := cmd.Label
 	if strings.HasPrefix(label, "view:") {
-		return "Read " + readSentence(label)
+		return t("Read") + " " + readSentence(label, t)
 	}
 	for _, verb := range verbPhrases {
 		if !strings.HasPrefix(label, verb.prefix) {
@@ -48,23 +50,24 @@ func sentenceOf(cmd store.Command) string {
 		}
 		object := strings.TrimPrefix(label, verb.prefix)
 		if object == "" {
-			return verb.phrase
+			return t(verb.phrase)
 		}
-		return verb.phrase + " " + object
+		return t(verb.phrase) + " " + object
 	}
 	return cmd.Method + " " + cmd.Path
 }
 
-// readSentence names a read from its label, "view:server-info:s9".
-func readSentence(label string) string {
+// readSentence names a read from its label, "view:server-info:s9". The label is
+// the dictionary's own key, so it is translated where it is shown.
+func readSentence(label string, t func(string) string) string {
 	name := strings.TrimPrefix(label, "view:")
 	if i := strings.IndexByte(name, ':'); i >= 0 {
 		name = name[:i]
 	}
 	if view, ok := readViewByName(name); ok {
-		return strings.ToLower(view.Label[:1]) + view.Label[1:]
+		return t(view.Label)
 	}
-	return "from the box"
+	return t("from the box")
 }
 
 // stateWord is the state a person reads, not the state the queue stores.
@@ -87,8 +90,8 @@ func stateWord(state string) string {
 // activityViews is the command history without the reads. A read is an answer
 // with a card of its own; listing eighteen of them as "activity" buries the two
 // things an operator actually did.
-func (s *Server) activityViews(rowID string) []commandView {
-	all := s.commandViews(rowID)
+func (s *Server) activityViews(rowID, lang string) []commandView {
+	all := s.commandViews(rowID, lang)
 	out := make([]commandView, 0, len(all))
 	for _, cmd := range all {
 		if strings.HasPrefix(cmd.Label, "view:") {

@@ -2,53 +2,52 @@
 {{$inst := .}}
 <div class="page-head">
   <div class="text">
-    <div class="crumbs"><a href="/">Fleet</a><span>/</span><span>{{.Row.Name}}</span></div>
+    <div class="crumbs"><a href="/">{{t "Fleet"}}</a><span>/</span><span>{{.Row.Name}}</span></div>
     <h2>{{.Row.Name}}</h2>
-    <p>last beat {{.Row.Since}} ago from {{.Row.LastIP}} · {{.Row.Active}} of {{.Row.Servers}} servers up · {{.Row.Clients}} clients</p>
+    <p>{{t "last beat"}} {{.Row.Since}} {{t "ago from"}} {{.Row.LastIP}} · {{.Row.Active}} {{t "of"}} {{.Row.Servers}} {{t "servers up"}} · {{.Row.Clients}} {{tn "clients" .Row.Clients}}</p>
   </div>
   <div class="actions">
-    <span class="badge {{.Row.Tone}}"><span class="dot"></span>{{.Row.Status}}</span>
+    <span class="badge {{.Row.Tone}}"><span class="dot"></span>{{t .Row.Status}}</span>
   </div>
 </div>
 
-<nav class="section-nav" aria-label="Pages">
-  {{range .Sections}}<a href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}>{{.Name}}</a>{{end}}
+<nav class="section-nav" aria-label="{{t "Pages"}}">
+  {{range .Sections}}<a href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}>{{t .Name}}</a>{{end}}
 </nav>
 
 {{if eq .Section "summary"}}
 {{if .Row.Conflict}}
-<div class="callout error"><span class="grow"><strong>Two boxes claim one identity.</strong> {{.Row.Conflict}}.
-Delete the wrong row before acting on either.</span></div>
+<div class="callout error"><span class="grow"><strong>{{t "Two boxes claim one identity."}}</strong> {{.Row.Conflict}}.
+{{t "Delete the wrong row before acting on either."}}</span></div>
 {{end}}
 {{if not .CanCommand}}
-<div class="callout warn"><span class="grow">This box takes no work: it reports no command channel, or speaks
-an older revision. The pages show what its last beat said.</span></div>
+<div class="callout warn"><span class="grow">{{t "This box takes no work: it reports no command channel, or speaks an older revision. The pages show what its last beat said."}}</span></div>
 {{end}}
 
 <div class="card">
-  <div class="card-head"><h3>Facts</h3></div>
+  <div class="card-head"><h3>{{t "Facts"}}</h3></div>
   <div class="card-body">
     <dl class="facts">
-      <div><dt>Last beat</dt><dd>{{.Row.Since}} ago</dd></div>
-      <div><dt>Beats every</dt><dd class="mono">{{.Row.Interval}}</dd></div>
-      <div><dt>Build</dt><dd class="mono">{{.Row.Version}} {{.Row.Commit}}</dd></div>
-      <div><dt>Contract</dt><dd>api_version {{.Row.APIVersion}} · {{.Row.Mode}}</dd></div>
-      {{if .Instance.UptimeAge}}<div><dt>Uptime</dt><dd>{{span .Instance.UptimeAge}}</dd></div>{{end}}
-      <div><dt>Reaches</dt><dd>{{if .Scopes}}{{.Scopes}}{{else}}nothing{{end}}</dd></div>
+      <div><dt>{{t "Last beat"}}</dt><dd>{{.Row.Since}} {{t "ago"}}</dd></div>
+      <div><dt>{{t "Beats every"}}</dt><dd class="mono">{{.Row.Interval}}</dd></div>
+      <div><dt>{{t "Build"}}</dt><dd class="mono">{{.Row.Version}} {{.Row.Commit}}</dd></div>
+      <div><dt>{{t "Contract"}}</dt><dd>api_version {{.Row.APIVersion}} · {{.Row.Mode}}</dd></div>
+      {{if .Instance.UptimeAge}}<div><dt>{{t "Uptime"}}</dt><dd>{{span .Instance.UptimeAge}}</dd></div>{{end}}
+      <div><dt>{{t "Reaches"}}</dt><dd>{{if .Scopes}}{{.Scopes}}{{else}}{{t "nothing"}}{{end}}</dd></div>
     </dl>
   </div>
 </div>
 
 <div class="card">
   <div class="card-head">
-    <h3>Rename</h3>
-    <div class="right"><span class="dim caption">only this panel's label; the box keeps its own name</span></div>
+    <h3>{{t "Rename"}}</h3>
+    <div class="right"><span class="dim caption">{{t "only this panel's label; the box keeps its own name"}}</span></div>
   </div>
   <div class="card-body">
     <form method="post" action="/installations/{{.Row.ID}}/rename" class="row end-align">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
-      <label class="field"><span class="label">Name</span><input type="text" name="name" value="{{.Row.Name}}" required></label>
-      <button type="submit">Save</button>
+      <label class="field"><span class="label">{{t "Name"}}</span><input type="text" name="name" value="{{.Row.Name}}" required></label>
+      <button type="submit">{{t "Save"}}</button>
     </form>
   </div>
 </div>
@@ -56,40 +55,40 @@ an older revision. The pages show what its last beat said.</span></div>
 
 {{if eq .Section "instance"}}
 <div class="card">
-  <div class="card-head"><h3>Instance</h3></div>
+  <div class="card-head"><h3>{{t "Instance"}}</h3></div>
   <div class="card-body">
     <dl class="facts">
-      <div><dt>Instance</dt><dd class="mono">{{.Instance.InstanceID}}</dd></div>
-      {{if .Instance.UptimeAge}}<div><dt>Uptime</dt><dd>{{span .Instance.UptimeAge}}</dd></div>{{end}}
+      <div><dt>{{t "Instance"}}</dt><dd class="mono">{{.Instance.InstanceID}}</dd></div>
+      {{if .Instance.UptimeAge}}<div><dt>{{t "Uptime"}}</dt><dd>{{span .Instance.UptimeAge}}</dd></div>{{end}}
     </dl>
   </div>
 </div>
 
 {{if not .Servers}}
 <div class="empty">
-  <h3>No servers on this box</h3>
-  <p>Create one, or import a .conf it already has.</p>
+  <h3>{{t "No servers on this box"}}</h3>
+  <p>{{t "Create one, or import a .conf it already has."}}</p>
   {{if .CanServers}}<div class="btn-row">
-    <a class="btn filled" href="#new-server">Create a server</a>
-    <a class="btn" href="#import-server">Import a .conf</a>
+    <a class="btn filled" href="#new-server">{{t "Create a server"}}</a>
+    <a class="btn" href="#import-server">{{t "Import a .conf"}}</a>
   </div>{{end}}
 </div>
 {{else}}
 <div class="card">
   <div class="card-head">
-    <h3>Servers</h3>
+    <h3>{{t "Servers"}}</h3>
     <span class="badge">{{len .Servers}}</span>
     {{if .CanServers}}
     <div class="right">
-      <a class="btn tonal" href="#new-server">Create a server</a>
-      <a class="btn" href="#import-server">Import a .conf</a>
+      <a class="btn tonal" href="#new-server">{{t "Create a server"}}</a>
+      <a class="btn" href="#import-server">{{t "Import a .conf"}}</a>
     </div>
     {{end}}
   </div>
   <div class="table-wrap">
     <table class="data">
       <thead>
-        <tr><th>Server</th><th>Status</th><th class="num">Clients</th><th class="col-hide">Endpoint</th><th class="actions col-hide"></th></tr>
+        <tr><th>{{t "Server"}}</th><th>{{t "Status"}}</th><th class="num">{{t "Clients"}}</th><th class="col-hide">{{t "Endpoint"}}</th><th class="actions col-hide"></th></tr>
       </thead>
       <tbody>
         {{range $server := .Servers}}
@@ -98,15 +97,15 @@ an older revision. The pages show what its last beat said.</span></div>
             <div class="primary"><a class="name" href="/installations/{{$inst.Row.ID}}/servers/{{$server.ID}}">{{$server.Name}}</a></div>
             <div class="sub mono">{{$server.Subnet}}</div>
           </td>
-          <td><span class="badge {{$server.Tone}}"><span class="dot"></span>{{$server.Status}}</span></td>
+          <td><span class="badge {{$server.Tone}}"><span class="dot"></span>{{t $server.Status}}</span></td>
           <td class="num">{{len $server.Clients}}</td>
           <td class="mono col-hide">{{if $server.Endpoint}}{{$server.Endpoint}}{{else}}{{$server.PublicIP}}{{end}}:{{$server.Port}}</td>
           <td class="actions col-hide"><div class="btn-row">
-            <a class="btn sm" href="/installations/{{$inst.Row.ID}}/servers/{{$server.ID}}">Open</a>
+            <a class="btn sm" href="/installations/{{$inst.Row.ID}}/servers/{{$server.ID}}">{{t "Open"}}</a>
             {{if $inst.CanServers}}
             <form method="post" action="/installations/{{$inst.Row.ID}}/servers/{{$server.ID}}/{{if $server.Active}}stop{{else}}start{{end}}">
               <input type="hidden" name="csrf" value="{{$inst.CSRF}}">
-              <button type="submit" class="sm">{{if $server.Active}}Stop{{else}}Start{{end}}</button>
+              <button type="submit" class="sm">{{if $server.Active}}{{t "Stop"}}{{else}}{{t "Start"}}{{end}}</button>
             </form>
             {{end}}
           </div></td>
@@ -114,11 +113,11 @@ an older revision. The pages show what its last beat said.</span></div>
         {{if $server.Clients}}
         <tr class="detail-row"><td colspan="5">
           <details class="card-details">
-            <summary>{{len $server.Clients}} clients on {{$server.Name}}</summary>
+            <summary>{{len $server.Clients}} {{tn "clients" (len $server.Clients)}} · {{$server.Name}}</summary>
             <div class="body">
               <div class="table-wrap">
                 <table class="data">
-                  <thead><tr><th>Client</th><th>Address</th><th class="col-hide">Allowed IPs</th><th class="num">Traffic</th><th>State</th></tr></thead>
+                  <thead><tr><th>{{t "Client"}}</th><th>{{t "Address"}}</th><th class="col-hide">{{t "Allowed IPs"}}</th><th class="num">{{t "Traffic"}}</th><th>{{t "State"}}</th></tr></thead>
                   <tbody>
                     {{range $server.Clients}}
                     <tr>
@@ -126,7 +125,7 @@ an older revision. The pages show what its last beat said.</span></div>
                       <td class="mono">{{.ClientIP}}</td>
                       <td class="mono col-hide">{{.AllowedIPs}}</td>
                       <td class="num">{{bytes .TrafficUsed}}{{if .TrafficLimit}} / {{bytes .TrafficLimit}}{{end}}</td>
-                      <td><span class="badge {{.Tone}}">{{if .Suspended}}suspended{{else}}{{.Status}}{{end}}</span></td>
+                      <td><span class="badge {{.Tone}}">{{if .Suspended}}{{t "suspended"}}{{else}}{{t .Status}}{{end}}</span></td>
                     </tr>
                     {{end}}
                   </tbody>
@@ -147,78 +146,74 @@ an older revision. The pages show what its last beat said.</span></div>
 <div class="target-panel" id="new-server">
   <div class="card">
     <div class="card-head">
-      <h3>Create a server</h3>
-      <div class="right"><a class="btn ghost sm" href="#">Cancel</a></div>
+      <h3>{{t "Create a server"}}</h3>
+      <div class="right"><a class="btn ghost sm" href="#">{{t "Cancel"}}</a></div>
     </div>
     <div class="card-body">
       <form method="post" action="/installations/{{.Row.ID}}/servers" class="stack">
         <input type="hidden" name="csrf" value="{{.CSRF}}">
         <div class="form-grid three">
-          <label class="field"><span class="label">Name</span><input type="text" name="name" required></label>
-          <label class="field"><span class="label">Port</span><input type="number" name="port" min="1" max="65535" placeholder="auto"></label>
-          <label class="field"><span class="label">Subnet</span><input type="text" name="subnet" class="mono" placeholder="10.0.0.0/24"></label>
-          <label class="field"><span class="label">IPv6 subnet</span><input type="text" name="subnet_v6" class="mono" placeholder="optional"></label>
-          <label class="field"><span class="label">MTU</span><input type="number" name="mtu" min="576" max="1500" placeholder="auto"></label>
-          <label class="field"><span class="label">Endpoint</span><input type="text" name="endpoint" class="mono" placeholder="vpn.example.com"></label>
-          <label class="field"><span class="label">DNS for the clients</span><select name="dns_via_server">
-            <option value="true" selected>the server answers it</option><option value="false">this list</option>
+          <label class="field"><span class="label">{{t "Name"}}</span><input type="text" name="name" required></label>
+          <label class="field"><span class="label">{{t "Port"}}</span><input type="number" name="port" min="1" max="65535" placeholder="{{t "auto"}}"></label>
+          <label class="field"><span class="label">{{t "Subnet"}}</span><input type="text" name="subnet" class="mono" placeholder="10.0.0.0/24"></label>
+          <label class="field"><span class="label">{{t "IPv6 subnet"}}</span><input type="text" name="subnet_v6" class="mono" placeholder="{{t "optional"}}"></label>
+          <label class="field"><span class="label">{{t "MTU"}}</span><input type="number" name="mtu" min="576" max="1500" placeholder="{{t "auto"}}"></label>
+          <label class="field"><span class="label">{{t "Endpoint"}}</span><input type="text" name="endpoint" class="mono" placeholder="vpn.example.com"></label>
+          <label class="field"><span class="label">{{t "DNS for the clients"}}</span><select name="dns_via_server">
+            <option value="true" selected>{{t "the server answers it"}}</option><option value="false">{{t "this list"}}</option>
           </select></label>
-          <label class="field"><span class="label">DNS list</span><input type="text" name="dns" class="mono" placeholder="1.1.1.1, 9.9.9.9"></label>
-          <label class="field"><span class="label">Obfuscation</span><select name="obfuscation">
-            <option value="">installation default</option><option value="true">on</option><option value="false">off</option>
+          <label class="field"><span class="label">{{t "DNS list"}}</span><input type="text" name="dns" class="mono" placeholder="1.1.1.1, 9.9.9.9"></label>
+          <label class="field"><span class="label">{{t "Obfuscation"}}</span><select name="obfuscation">
+            <option value="">{{t "installation default"}}</option><option value="true">{{t "on"}}</option><option value="false">{{t "off"}}</option>
           </select></label>
-          <label class="field"><span class="label">Start</span><select name="auto_start">
-            <option value="">installation default</option><option value="true">now</option><option value="false">leave it down</option>
+          <label class="field"><span class="label">{{t "Start"}}</span><select name="auto_start">
+            <option value="">{{t "installation default"}}</option><option value="true">{{t "now"}}</option><option value="false">{{t "leave it down"}}</option>
           </select></label>
         </div>
-        <p class="hint">A new server answers DNS itself by default: their configs carry its tunnel address and it forwards
-        their queries. Choose <em>this list</em> and it is written into their configs instead.</p>
+        <p class="hint">{{t "A new server answers DNS itself by default: their configs carry its tunnel address and it forwards their queries. Choose this list and it is written into their configs instead."}}</p>
 
         <details>
-          <summary>Use your own obfuscation parameters</summary>
+          <summary>{{t "Use your own obfuscation parameters"}}</summary>
           <div class="body">
-            <p class="hint">Leave every field empty and the box generates the whole set, four separate paddings
-            included. Fill them all to choose your own. The header protection key is always generated with the server,
-            never typed here.</p>
+            <p class="hint">{{t "Leave every field empty and the box generates the whole set, four separate paddings included. Fill them all to choose your own. The header protection key is always generated with the server, never typed here."}}</p>
             <div class="form-grid three">
-              <label class="field"><span class="label">Jc (junk packets)</span><input type="number" name="jc" min="0" max="65535" placeholder="auto"></label>
-              <label class="field"><span class="label">Jmin (bytes)</span><input type="number" name="jmin" min="1" max="65535" placeholder="auto"></label>
-              <label class="field"><span class="label">Jmax (bytes)</span><input type="number" name="jmax" min="1" max="65535" placeholder="auto"></label>
-              <label class="field"><span class="label">S1</span><input type="number" name="s1" min="12" max="65535" placeholder="auto"></label>
-              <label class="field"><span class="label">S2</span><input type="number" name="s2" min="12" max="65535" placeholder="auto"></label>
-              <label class="field"><span class="label">S3</span><input type="number" name="s3" min="12" max="65535" placeholder="auto"></label>
-              <label class="field"><span class="label">S4</span><input type="number" name="s4" min="12" max="65535" placeholder="auto"></label>
-              <label class="field"><span class="label">H1</span><input type="number" name="h1" min="1" max="2147483647" placeholder="auto"></label>
-              <label class="field"><span class="label">H2</span><input type="number" name="h2" min="1" max="2147483647" placeholder="auto"></label>
-              <label class="field"><span class="label">H3</span><input type="number" name="h3" min="1" max="2147483647" placeholder="auto"></label>
-              <label class="field"><span class="label">H4</span><input type="number" name="h4" min="1" max="2147483647" placeholder="auto"></label>
+              <label class="field"><span class="label">{{t "Jc (junk packets)"}}</span><input type="number" name="jc" min="0" max="65535" placeholder="{{t "auto"}}"></label>
+              <label class="field"><span class="label">{{t "Jmin (bytes)"}}</span><input type="number" name="jmin" min="1" max="65535" placeholder="{{t "auto"}}"></label>
+              <label class="field"><span class="label">{{t "Jmax (bytes)"}}</span><input type="number" name="jmax" min="1" max="65535" placeholder="{{t "auto"}}"></label>
+              <label class="field"><span class="label">S1</span><input type="number" name="s1" min="12" max="65535" placeholder="{{t "auto"}}"></label>
+              <label class="field"><span class="label">S2</span><input type="number" name="s2" min="12" max="65535" placeholder="{{t "auto"}}"></label>
+              <label class="field"><span class="label">S3</span><input type="number" name="s3" min="12" max="65535" placeholder="{{t "auto"}}"></label>
+              <label class="field"><span class="label">S4</span><input type="number" name="s4" min="12" max="65535" placeholder="{{t "auto"}}"></label>
+              <label class="field"><span class="label">H1</span><input type="number" name="h1" min="1" max="2147483647" placeholder="{{t "auto"}}"></label>
+              <label class="field"><span class="label">H2</span><input type="number" name="h2" min="1" max="2147483647" placeholder="{{t "auto"}}"></label>
+              <label class="field"><span class="label">H3</span><input type="number" name="h3" min="1" max="2147483647" placeholder="{{t "auto"}}"></label>
+              <label class="field"><span class="label">H4</span><input type="number" name="h4" min="1" max="2147483647" placeholder="{{t "auto"}}"></label>
             </div>
             <div class="row">
-              <label class="check"><input type="checkbox" name="random_trailers" value="1" checked> random trailers (3.1)</label>
-              <label class="check"><input type="checkbox" name="disable_cookies" value="1" checked> disable cookies</label>
+              <label class="check"><input type="checkbox" name="random_trailers" value="1" checked> {{t "random trailers (3.1)"}}</label>
+              <label class="check"><input type="checkbox" name="disable_cookies" value="1" checked> {{t "disable cookies"}}</label>
             </div>
 
             <details>
-              <summary>Client-side timings (optional)</summary>
+              <summary>{{t "Client-side timings (optional)"}}</summary>
               <div class="body">
                 <div class="form-grid three">
-                  <label class="field"><span class="label">Content padding</span><input type="text" name="content_padding_addition" class="mono" placeholder="e.g. 5-10"></label>
-                  <label class="field"><span class="label">Rekey after</span><input type="text" name="rekey_after_time" class="mono" placeholder="e.g. 120"></label>
-                  <label class="field"><span class="label">Rekey timeout</span><input type="text" name="rekey_timeout" class="mono" placeholder="e.g. 5"></label>
-                  <label class="field"><span class="label">Reject after</span><input type="text" name="reject_after_time" class="mono" placeholder="e.g. 180"></label>
-                  <label class="field"><span class="label">Keepalive timeout</span><input type="text" name="keepalive_timeout" class="mono" placeholder="e.g. 10"></label>
-                  <label class="field"><span class="label">Max handshake attempts</span><input type="text" name="max_handshake_attempts" class="mono" placeholder="e.g. 18"></label>
-                  <label class="field"><span class="label">Persistent keepalive</span><input type="text" name="persistent_keepalive" class="mono" placeholder="e.g. 25"></label>
+                  <label class="field"><span class="label">{{t "Content padding"}}</span><input type="text" name="content_padding_addition" class="mono" placeholder="5-10"></label>
+                  <label class="field"><span class="label">{{t "Rekey after"}}</span><input type="text" name="rekey_after_time" class="mono" placeholder="120"></label>
+                  <label class="field"><span class="label">{{t "Rekey timeout"}}</span><input type="text" name="rekey_timeout" class="mono" placeholder="5"></label>
+                  <label class="field"><span class="label">{{t "Reject after"}}</span><input type="text" name="reject_after_time" class="mono" placeholder="180"></label>
+                  <label class="field"><span class="label">{{t "Keepalive timeout"}}</span><input type="text" name="keepalive_timeout" class="mono" placeholder="10"></label>
+                  <label class="field"><span class="label">{{t "Max handshake attempts"}}</span><input type="text" name="max_handshake_attempts" class="mono" placeholder="18"></label>
+                  <label class="field"><span class="label">{{t "Persistent keepalive"}}</span><input type="text" name="persistent_keepalive" class="mono" placeholder="25"></label>
                 </div>
-                <p class="hint">Each side applies these to itself, so they do not have to match. A number or an
-                <code>a-b</code> range; empty uses the engine's default.</p>
+                <p class="hint">{{t "Each side applies these to itself, so they do not have to match. A number, or a range written 5-10; empty uses the engine's default."}}</p>
               </div>
             </details>
           </div>
         </details>
 
-        <div class="form-actions"><button type="submit" class="filled">Create</button>
-          <span class="hint">Obfuscation parameters left empty are generated by the box.</span></div>
+        <div class="form-actions"><button type="submit" class="filled">{{t "Create"}}</button>
+          <span class="hint">{{t "Obfuscation parameters left empty are generated by the box."}}</span></div>
       </form>
     </div>
   </div>
@@ -227,22 +222,22 @@ an older revision. The pages show what its last beat said.</span></div>
 <div class="target-panel" id="import-server">
   <div class="card">
     <div class="card-head">
-      <h3>Import a server from a .conf</h3>
-      <div class="right"><a class="btn ghost sm" href="#">Cancel</a></div>
+      <h3>{{t "Import a server from a .conf"}}</h3>
+      <div class="right"><a class="btn ghost sm" href="#">{{t "Cancel"}}</a></div>
     </div>
     <div class="card-body">
       <form method="post" action="/installations/{{.Row.ID}}/servers/import" class="stack">
         <input type="hidden" name="csrf" value="{{.CSRF}}">
         <div class="form-grid two">
-          <label class="field"><span class="label">Name</span><input type="text" name="name" placeholder="optional"></label>
-          <label class="field"><span class="label">Start</span><select name="auto_start">
-            <option value="">installation default</option><option value="true">now</option><option value="false">leave it down</option>
+          <label class="field"><span class="label">{{t "Name"}}</span><input type="text" name="name" placeholder="{{t "optional"}}"></label>
+          <label class="field"><span class="label">{{t "Start"}}</span><select name="auto_start">
+            <option value="">{{t "installation default"}}</option><option value="true">{{t "now"}}</option><option value="false">{{t "leave it down"}}</option>
           </select></label>
         </div>
-        <label class="field"><span class="label">The .conf</span>
+        <label class="field"><span class="label">{{t "The .conf"}}</span>
           <textarea name="config" required placeholder="[Interface]&#10;PrivateKey = ..."></textarea>
         </label>
-        <div class="form-actions"><button type="submit" class="filled">Import</button></div>
+        <div class="form-actions"><button type="submit" class="filled">{{t "Import"}}</button></div>
       </form>
     </div>
   </div>
@@ -260,24 +255,24 @@ an older revision. The pages show what its last beat said.</span></div>
 </div>
 
 <div class="card">
-  <div class="card-head"><h3>Tools</h3></div>
+  <div class="card-head"><h3>{{t "Tools"}}</h3></div>
   {{if .CanCommand}}
   <div class="card-body">
     <details>
-      <summary>Send a request by hand</summary>
+      <summary>{{t "Send a request by hand"}}</summary>
       <div class="body">
         <form method="post" action="/installations/{{.Row.ID}}/command" class="stack">
           <input type="hidden" name="csrf" value="{{.CSRF}}">
           <div class="form-grid">
-            <label class="field"><span class="label">Method</span><select name="method">
+            <label class="field"><span class="label">{{t "Method"}}</span><select name="method">
               <option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option>
             </select></label>
-            <label class="field"><span class="label">Path</span><input type="text" name="path" class="mono" placeholder="/api/servers" required></label>
-            <label class="field"><span class="label">JSON body</span><input type="text" name="body" class="mono" placeholder="optional"></label>
-            <label class="field"><span class="label">Label</span><input type="text" name="label" placeholder="optional"></label>
+            <label class="field"><span class="label">{{t "Path"}}</span><input type="text" name="path" class="mono" placeholder="/api/servers" required></label>
+            <label class="field"><span class="label">{{t "JSON body"}}</span><input type="text" name="body" class="mono" placeholder="{{t "optional"}}"></label>
+            <label class="field"><span class="label">{{t "Label"}}</span><input type="text" name="label" placeholder="{{t "optional"}}"></label>
           </div>
-          <div class="form-actions"><button type="submit">Queue it</button>
-            <span class="hint">Only the routes in CONTRACT.md are reachable.</span></div>
+          <div class="form-actions"><button type="submit">{{t "Queue it"}}</button>
+            <span class="hint">{{t "Only the routes in CONTRACT.md are reachable."}}</span></div>
         </form>
       </div>
     </details>
@@ -285,13 +280,12 @@ an older revision. The pages show what its last beat said.</span></div>
   {{end}}
   <div class="card-body">
     <details>
-      <summary>Give this box a new credential</summary>
+      <summary>{{t "Give this box a new credential"}}</summary>
       <div class="body">
-        <p class="hint">Issues a single-use key. Put it in this box's
-        <code>WEB_UI_CONTROLLER_TOKEN</code> and restart it; the old credential works until the new one is used.</p>
+        <p class="hint">{{t "Issues a single-use key. Put it in this box's WEB_UI_CONTROLLER_TOKEN and restart it; the old credential works until the new one is used."}}</p>
         <form method="post" action="/installations/{{.Row.ID}}/rotate">
           <input type="hidden" name="csrf" value="{{.CSRF}}">
-          <button type="submit">Issue a rotation key</button>
+          <button type="submit">{{t "Issue a rotation key"}}</button>
         </form>
       </div>
     </details>
@@ -301,13 +295,12 @@ an older revision. The pages show what its last beat said.</span></div>
 
 {{if eq .Section "danger"}}
 <div class="card callout-danger">
-  <div class="card-head"><h3 class="warn-text">Revoke this installation</h3></div>
+  <div class="card-head"><h3 class="warn-text">{{t "Revoke this installation"}}</h3></div>
   <div class="card-body">
-    <p class="muted">The row is dropped and this box's next beat is refused. It has no join key to fall back on,
-    so it must be enrolled again. Its tunnels keep running.</p>
+    <p class="muted">{{t "The row is dropped and this box's next beat is refused. It has no join key to fall back on, so it must be enrolled again. Its tunnels keep running."}}</p>
     <form method="post" action="/installations/{{.Row.ID}}/delete">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
-      <button type="submit" class="danger">Revoke {{.Row.Name}}</button>
+      <button type="submit" class="danger">{{t "Revoke"}} {{.Row.Name}}</button>
     </form>
   </div>
 </div>

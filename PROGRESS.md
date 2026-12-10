@@ -34,6 +34,49 @@ Files: the Go module under `cmd/` and `internal/`, `Dockerfile`,
 (`e2e.sh`, `check-licences.sh`, `prune-runs.sh`), `.github/workflows/` (six),
 the eight documents plus this one, `LICENSE`, `THIRD_PARTY_NOTICES.md`.
 
+### Seventh pass, 2026-12-10 — six languages, the count pass, and what a search found
+
+The panel now speaks the same six languages as `amneziawg-ui` — English, Russian,
+French, Spanish, Simplified and Traditional Chinese — because a fleet panel read
+next to the installation's own panel should not be the English one. The browser's
+`Accept-Language` picks the language; there is no switch and no script, so the
+first paint is already in it. `internal/i18n` is a catalog over six embedded
+dictionaries keyed by the English sentence, with plural forms for the two counted
+keys, and the templates are parsed once per language at startup because a
+template's funcs are fixed when it is parsed. Three tests hold it: every language
+carries every key, English is its own source, and every `{{t "…"}}` in a template
+exists in the dictionary. 249 keys × 6 files; the wording the two panels share (34
+keys) is copied from `amneziawg-ui`'s own translations, not retyped.
+
+Performance, measured rather than asserted. The sidebar's figures were filled by
+copying the whole fleet and every join key on **every** page, which made a keys
+page cost O(fleet): at a thousand installations `Store.Counts` answers the same
+figures in 64 µs and 2.7 KB against 520 µs and 462 KB for the copy it replaced. A
+fleet row also stopped formatting `Scopes` and `Interval`, which only the summary
+page draws. The fleet page at 1000 rows went from 9.7 MB and 114k allocations to
+9.0 MB and 104k; at 100 rows it is 4.0 MB → 3.9 MB and 11.8k → 11.7k. In the
+container, a fleet of 100 boxes answers the fleet page at p50 2.31 ms / p95 3.54 ms
+and the keys page at p50 2.16 ms, on 28 MB of memory, from a 24.2 MB image, with
+/status answered 146 ms after a cold start (argon2 hashing the password).
+
+The benchmarks are in the repository now: `BenchmarkPages` (fleet, keys,
+installation at 10/100/1000 through the router) and `BenchmarkCounts` against
+`BenchmarkSnapshot`. This laptop moves 30% between identical runs, so read the
+best of three.
+
+Dead code: `Op.IsRead`, `store.IsJoinKey` and `store.ReplaceCredential` were
+carried and called by nothing — the doc comment of the second promised a lookup
+order the store does not use. Removed; `deadcode` now reports only test-only
+symbols. The CSS and the dictionaries were cross-checked the same way: no class
+the templates do not use, no key the source does not ask for.
+
+Docs against the site: the site listed six projects and the controller was not one
+of them, while the `amneziawg-ui` page described its controller mode without
+naming the panel that is it. The landing page has a seventh entry pointing at this
+repository with its own screenshot, and that paragraph links here. `check-links.py`
+(7 pages) and `check-contrast.py` (160 pairs) pass; the sitemap is unchanged at six
+URLs because no page was added.
+
 ### Sixth pass, 2026-12-10 — the operator's four findings
 
 Four things came back from using it on a phone: the sign-in card was pinned under

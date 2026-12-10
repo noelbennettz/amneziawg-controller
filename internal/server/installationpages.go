@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"github.com/gofiber/fiber/v3"
 
 	"amneziawg-controller/internal/contract"
@@ -37,6 +38,8 @@ func (s *Server) installationPage(section string) fiber.Handler {
 		data.Sections = sectionLinks("/installations/"+row.ID, installationSections, section)
 
 		projected := s.rowOf(row)
+		projected.Scopes = joinStrings(row.Scopes)
+		projected.Interval = fmt.Sprintf("%.0fs", store.EffectiveInterval(row))
 		data.Row = &projected
 		ctx := cardCtx{RowID: row.ID, CSRF: data.CSRF, Back: "/installations/" + row.ID + "/advanced"}
 		s.fillScopeFlags(&data, row)
@@ -49,7 +52,7 @@ func (s *Server) installationPage(section string) fiber.Handler {
 		case "instance":
 			data.Servers = s.serverViews(row, ctx)
 		case "activity":
-			data.Activity = s.activityViews(row.ID)
+			data.Activity = s.activityViews(row.ID, data.Lang)
 			data.Events = s.eventViews(row.ID, 50)
 		case "advanced":
 			data.Reads = ctx.wrap(s.installationReads(row))

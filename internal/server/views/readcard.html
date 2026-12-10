@@ -3,11 +3,11 @@
      not what an operator came for. */}}
 <div class="card read" id="read-{{.Name}}">
   <div class="card-head">
-    <h3>{{.Label}}</h3>
+    <h3>{{t .Label}}</h3>
     {{if .Fresh}}
-      <span class="badge {{.Tone}}">{{if .Error}}failed{{else}}{{.Status}}{{end}}</span>
+      <span class="badge {{.Tone}}">{{if .Error}}{{t "failed"}}{{else}}{{.Status}}{{end}}</span>
     {{else if .State}}
-      <span class="badge {{.Tone}}">{{if eq .State "offered"}}sent{{else}}{{.State}}{{end}}</span>
+      <span class="badge {{.Tone}}">{{t .StateWord}}</span>
     {{end}}
   </div>
   <div class="card-body">
@@ -18,23 +18,23 @@
         {{if .Sid}}<input type="hidden" name="sid" value="{{.Sid}}">{{end}}
         {{if .Cid}}<input type="hidden" name="cid" value="{{.Cid}}">{{end}}
         <input type="hidden" name="back" value="{{.Back}}">
-        <button type="submit" class="sm">{{if .Fresh}}Read again{{else}}Read{{end}}</button>
+        <button type="submit" class="sm">{{if .Fresh}}{{t "Read again"}}{{else}}{{t "Read"}}{{end}}</button>
       </form>
       {{if .Fresh}}
-        {{if .CommandID}}<a class="btn sm" href="/commands/{{.CommandID}}/body">Download</a>{{end}}
-        <span class="dim caption">answered {{.Age}} ago</span>
+        {{if .CommandID}}<a class="btn sm" href="/commands/{{.CommandID}}/body">{{t "Download"}}</a>{{end}}
+        <span class="dim caption">{{t "answered"}} {{.Age}} {{t "ago"}}</span>
       {{else if .State}}
-        <span class="dim caption">queued {{.Age}} ago</span>
+        <span class="dim caption">{{t "queued"}} {{.Age}} {{t "ago"}}</span>
       {{end}}
     </div>
 
     {{if .Fresh}}
       {{if .Error}}<p class="warn-text caption">{{.Error}}</p>{{end}}
       {{if .Binary}}
-        <p class="muted caption">The answer is binary; download it.</p>
+        <p class="muted caption">{{t "The answer is binary; download it."}}</p>
       {{else if .HTML}}
         <details>
-          <summary>Show the answer</summary>
+          <summary>{{t "Show the answer"}}</summary>
           <div class="body"><pre>{{.HTML}}</pre></div>
         </details>
       {{end}}

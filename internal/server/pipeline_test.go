@@ -23,7 +23,7 @@ func (t transport) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 // newPanel builds a server over a temporary volume with a known password.
-func newPanel(t *testing.T) (*Server, *store.Store, *registry.Registry, *http.Client) {
+func newPanel(t testing.TB) (*Server, *store.Store, *registry.Registry, *http.Client) {
 	t.Helper()
 	st, err := store.Open(filepath.Join(t.TempDir(), "state.json"))
 	if err != nil {

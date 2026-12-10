@@ -141,8 +141,8 @@ func (s *Server) rowOf(row store.Installation) rowView {
 		LastSeen:   row.LastSeen,
 		LastIP:     row.LastIP,
 		Conflict:   row.Conflict,
-		Scopes:     joinStrings(row.Scopes),
-		Interval:   fmt.Sprintf("%.0fs", store.EffectiveInterval(row)),
+		// Scopes and Interval are the summary page's, and it fills them where it
+		// draws them: the fleet table would pay for both on every row.
 	}
 }
 
@@ -270,7 +270,7 @@ func (s *Server) serverDetail(row store.Installation, sid string, ctx cardCtx) (
 	return detail, reads
 }
 
-func (s *Server) commandViews(rowID string) []commandView {
+func (s *Server) commandViews(rowID, lang string) []commandView {
 	commands := s.store.Commands(rowID)
 	out := make([]commandView, 0, len(commands))
 	for _, cmd := range commands {
@@ -282,7 +282,7 @@ func (s *Server) commandViews(rowID string) []commandView {
 			State:     cmd.State,
 			StateWord: stateWord(cmd.State),
 			Tone:      toneOf(cmd.State),
-			Sentence:  sentenceOf(cmd),
+			Sentence:  sentenceOf(cmd, func(key string) string { return s.text(lang, key) }),
 			When:      cmd.CreatedAt,
 			Attempts:  cmd.Attempts,
 		}

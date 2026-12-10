@@ -16,7 +16,7 @@ func (s *Server) fleetPage(c fiber.Ctx) error {
 		return c.Redirect().Status(fiber.StatusSeeOther).To("/login")
 	}
 	data := s.baseView(c)
-	data.Title = "Fleet"
+	data.Title = s.text(data.Lang, "Fleet")
 	data.Content = "fleet"
 	data.Nav = "fleet"
 	for _, row := range s.store.Installations() {
@@ -33,7 +33,7 @@ func (s *Server) keysPage(c fiber.Ctx) error {
 		return c.Redirect().Status(fiber.StatusSeeOther).To("/login")
 	}
 	data := s.baseView(c)
-	data.Title = "Join keys"
+	data.Title = s.text(data.Lang, "Join keys")
 	data.Content = "keys"
 	data.Nav = "keys"
 	data.DefUses = s.cfg.EnrolUses
@@ -62,7 +62,7 @@ func (s *Server) eventsPage(c fiber.Ctx) error {
 		return c.Redirect().Status(fiber.StatusSeeOther).To("/login")
 	}
 	data := s.baseView(c)
-	data.Title = "Events"
+	data.Title = s.text(data.Lang, "Events")
 	data.Content = "events"
 	data.Nav = "events"
 	data.Events = s.eventViews("", 500)
