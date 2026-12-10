@@ -1,67 +1,78 @@
 {{define "activity"}}
 {{if not .Activity}}
-<div class="card"><div class="empty">Nothing has been asked yet. A button press or a read appears here.</div></div>
+<div class="card">
+  <div class="card-head"><h3>Activity</h3></div>
+  <div class="card-body"><p class="muted">Nothing has been asked yet. A button press or a read appears here.</p></div>
+</div>
 {{else}}
-<div class="card flush">
+<div class="card">
+  <div class="card-head">
+    <h3>Activity</h3>
+    <span class="badge">{{len .Activity}}</span>
+  </div>
   <ul class="activity">
     {{range .Activity}}
     <li>
       <span>{{.Sentence}}</span>
-      <span class="chip {{.State}}">{{.StateWord}}</span>
-      {{if .Error}}<span class="warn-text small">{{.Error}}</span>{{end}}
+      <span class="badge {{.Tone}}">{{.StateWord}}</span>
+      {{if .Error}}<span class="warn-text caption">{{.Error}}</span>{{end}}
       <span class="when">{{since .When}} ago</span>
     </li>
     {{end}}
   </ul>
 </div>
 
-<details class="mt-2">
-  <summary>The request behind each of those</summary>
-  <div class="body">
-    <div class="card flush">
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>When</th><th>Request</th><th>State</th><th class="num">Tries</th><th class="num">Result</th></tr></thead>
-          <tbody>
-            {{range .Activity}}
-            <tr>
-              <td class="mono" title="{{when .When}}">{{since .When}} ago</td>
-              <td class="mono">{{.Method}} {{.Path}}</td>
-              <td>{{.StateWord}}</td>
-              <td class="num">{{.Attempts}}</td>
-              <td class="num">{{if .Error}}<span class="warn-text">{{.Error}}</span>{{else if .Status}}{{.Status}}{{end}}</td>
-            </tr>
-            {{end}}
-          </tbody>
-        </table>
+<div class="card">
+  <div class="card-body">
+    <details>
+      <summary>The request behind each of those</summary>
+      <div class="body">
+        <div class="table-wrap">
+          <table class="data">
+            <thead><tr><th>When</th><th>Request</th><th>State</th><th class="num">Tries</th><th class="num">Result</th></tr></thead>
+            <tbody>
+              {{range .Activity}}
+              <tr>
+                <td class="mono" title="{{when .When}}">{{since .When}} ago</td>
+                <td class="mono">{{.Method}} {{.Path}}</td>
+                <td>{{.StateWord}}</td>
+                <td class="num">{{.Attempts}}</td>
+                <td class="num">{{if .Error}}<span class="warn-text">{{.Error}}</span>{{else if .Status}}{{.Status}}{{end}}</td>
+              </tr>
+              {{end}}
+            </tbody>
+          </table>
+        </div>
       </div>
-    </div>
+    </details>
   </div>
-</details>
+</div>
 {{end}}
 
 {{if .Events}}
-<details>
-  <summary>What this box reported</summary>
-  <div class="body">
-    <div class="card flush">
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>When</th><th>What</th><th>By</th><th>Detail</th></tr></thead>
-          <tbody>
-            {{range .Events}}
-            <tr>
-              <td class="mono" title="{{when .When}}">{{since .When}} ago</td>
-              <td><span class="chip {{.Kind}}">{{.Kind}}</span></td>
-              <td>{{.Actor}}</td>
-              <td class="muted">{{.Detail}}</td>
-            </tr>
-            {{end}}
-          </tbody>
-        </table>
+<div class="card">
+  <div class="card-body">
+    <details>
+      <summary>What this box reported</summary>
+      <div class="body">
+        <div class="table-wrap">
+          <table class="data">
+            <thead><tr><th>When</th><th>What</th><th>By</th><th>Detail</th></tr></thead>
+            <tbody>
+              {{range .Events}}
+              <tr>
+                <td class="mono" title="{{when .When}}">{{since .When}} ago</td>
+                <td><span class="badge {{.Tone}}">{{.Kind}}</span></td>
+                <td>{{.Actor}}</td>
+                <td class="muted">{{.Detail}}</td>
+              </tr>
+              {{end}}
+            </tbody>
+          </table>
+        </div>
       </div>
-    </div>
+    </details>
   </div>
-</details>
+</div>
 {{end}}
 {{end}}

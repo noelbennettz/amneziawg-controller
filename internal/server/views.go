@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"html/template"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 
@@ -23,6 +24,23 @@ type view struct {
 	Version string
 	Flash   string
 	Error   string
+
+	// Theme is the scheme this page is drawn in and ThemeColor what the browser
+	// paints its own chrome with; Path is the page's URL, so the switch in the
+	// top bar can come back to it. All three come from a cookie, which is what
+	// keeps the first paint right without a script.
+	Theme      string
+	ThemeColor string
+	Path       string
+
+	// The numbers the sidebar and the fleet page carry. They are filled from the
+	// store in baseView, so a page cannot forget one.
+	FleetCount    int // installations enrolled
+	LiveCount     int // of those, heard from inside two of their intervals
+	KeyCount      int // join keys that can still be used
+	TotalServers  int
+	ActiveServers int
+	TotalClients  int
 
 	Rows []rowView
 
@@ -66,6 +84,7 @@ type rowView struct {
 	ID         string
 	Name       string
 	Status     string
+	Tone       string
 	Since      string
 	Version    string
 	Commit     string
@@ -102,6 +121,7 @@ type serverView struct {
 	Name     string
 	Protocol string
 	Status   string
+	Tone     string
 	Endpoint string
 	Subnet   string
 	PublicIP string
@@ -119,6 +139,7 @@ type serverDetailView struct {
 	Name         string
 	Protocol     string
 	Status       string
+	Tone         string
 	Endpoint     string
 	Subnet       string
 	PublicIP     string
@@ -161,6 +182,7 @@ type clientView struct {
 	ID           string
 	Name         string
 	Status       string
+	Tone         string
 	ClientIP     string
 	AllowedIPs   string
 	TrafficUsed  uint64
@@ -184,6 +206,7 @@ type commandView struct {
 	Path      string
 	State     string
 	StateWord string
+	Tone      string
 	Sentence  string
 	When      float64
 	Attempts  int
@@ -209,6 +232,7 @@ type keyView struct {
 type eventView struct {
 	When         float64
 	Kind         string
+	Tone         string
 	Installation string
 	Actor        string
 	Detail       string
@@ -216,13 +240,47 @@ type eventView struct {
 }
 
 // baseView is what every page has: who is looking, the CSRF token its forms
-// need, and the build it is looking at.
+// need, the build it is looking at, the scheme it is drawn in, and the numbers
+// the sidebar carries.
 func (s *Server) baseView(c fiber.Ctx) view {
 	user, _ := s.sessionUser(c)
-	return view{
-		User:    user,
-		CSRF:    s.csrfToken(c),
-		Version: s.cfg.Version,
+	theme := s.themeOf(c)
+	data := view{
+		User:       user,
+		CSRF:       s.csrfToken(c),
+		Version:    s.cfg.Version,
+		Theme:      theme,
+		ThemeColor: themeColor(theme),
+		Path:       c.Path(),
+	}
+	// Counted here rather than in each page: a nav with a number missing is a
+	// page that lied, and there is exactly one place to keep honest.
+	s.fillCounts(&data)
+	return data
+}
+
+// fillCounts fills the fleet's figures from the store, in one pass. Standing is
+// measured the same way the table measures it, so "3 live" above a table showing
+// three live rows is one answer, not two.
+func (s *Server) fillCounts(data *view) {
+	now := float64(time.Now().Unix())
+	for _, row := range s.store.Installations() {
+		data.FleetCount++
+		data.TotalServers += row.TotalServers
+		data.ActiveServers += row.ActiveServers
+		data.TotalClients += row.TotalClients
+		if status, _ := store.Staleness(row, now); status == "live" {
+			data.LiveCount++
+		}
+	}
+	for _, key := range s.store.JoinKeys() {
+		if key.RevokedAt != 0 || key.Uses >= key.MaxUses {
+			continue
+		}
+		if key.ExpiresAt > 0 && now > key.ExpiresAt {
+			continue
+		}
+		data.KeyCount++
 	}
 }
 

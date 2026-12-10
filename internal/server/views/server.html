@@ -1,18 +1,17 @@
 {{define "server"}}
 {{$inst := .}}{{$srv := .Server}}
-<div class="crumbs"><a href="/">Fleet</a><span>/</span><a href="/installations/{{.Row.ID}}">{{.Row.Name}}</a><span>/</span><span>{{.Server.Name}}</span></div>
-
-<div class="page-header">
+<div class="page-head">
   <div class="text">
-    <h1>{{.Server.Name}}</h1>
-    <p class="sub">{{.Server.Protocol}} · {{if .Server.Endpoint}}{{.Server.Endpoint}}{{else}}{{.Server.PublicIP}}{{end}}:{{.Server.Port}} · {{.Server.Subnet}}</p>
+    <div class="crumbs"><a href="/">Fleet</a><span>/</span><a href="/installations/{{.Row.ID}}">{{.Row.Name}}</a><span>/</span><span>{{.Server.Name}}</span></div>
+    <h2>{{.Server.Name}}</h2>
+    <p class="mono">{{.Server.Protocol}} · {{if .Server.Endpoint}}{{.Server.Endpoint}}{{else}}{{.Server.PublicIP}}{{end}}:{{.Server.Port}} · {{.Server.Subnet}}</p>
   </div>
   <div class="actions">
-    <span class="chip {{.Server.Status}}"><span class="dot"></span>{{.Server.Status}}</span>
+    <span class="badge {{.Server.Tone}}"><span class="dot"></span>{{.Server.Status}}</span>
     {{if .CanServers}}
     <form method="post" action="/installations/{{.Row.ID}}/servers/{{.Server.ID}}/{{if .Server.Active}}stop{{else}}start{{end}}">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
-      <button type="submit" class="{{if .Server.Active}}danger{{else}}primary{{end}}">{{if .Server.Active}}Stop{{else}}Start{{end}}</button>
+      <button type="submit" class="{{if .Server.Active}}danger{{else}}filled{{end}}">{{if .Server.Active}}Stop{{else}}Start{{end}}</button>
     </form>
     {{end}}
   </div>
@@ -23,84 +22,92 @@
 </nav>
 
 {{if not .Server.Known}}
-<div class="callout warn mb-4"><span class="grow">The last beat did not carry this server: it was deleted, or the beat is
+<div class="callout warn"><span class="grow">The last beat did not carry this server: it was deleted, or the beat is
 older than the change.</span></div>
 {{end}}
 
 {{if eq .Section "summary"}}
 <div class="card">
-  <dl class="facts">
-    <div><dt>Status</dt><dd>{{.Server.Status}}</dd></div>
-    <div><dt>Port</dt><dd class="mono">{{.Server.Port}}</dd></div>
-    <div><dt>Subnet</dt><dd class="mono">{{.Server.Subnet}}</dd></div>
-    <div><dt>Public address</dt><dd class="mono">{{.Server.PublicIP}}</dd></div>
-    <div><dt>Endpoint</dt><dd class="mono">{{if .Server.Endpoint}}{{.Server.Endpoint}}{{else}}detected{{end}}</dd></div>
-    <div><dt>Clients</dt><dd>{{.Server.ClientsCount}}</dd></div>
-  </dl>
+  <div class="card-head"><h3>Facts</h3></div>
+  <div class="card-body">
+    <dl class="facts">
+      <div><dt>Status</dt><dd>{{.Server.Status}}</dd></div>
+      <div><dt>Port</dt><dd class="mono">{{.Server.Port}}</dd></div>
+      <div><dt>Subnet</dt><dd class="mono">{{.Server.Subnet}}</dd></div>
+      <div><dt>Public address</dt><dd class="mono">{{.Server.PublicIP}}</dd></div>
+      <div><dt>Endpoint</dt><dd class="mono">{{if .Server.Endpoint}}{{.Server.Endpoint}}{{else}}detected{{end}}</dd></div>
+      <div><dt>Clients</dt><dd>{{.Server.ClientsCount}}</dd></div>
+    </dl>
+  </div>
 </div>
-<p class="faint small mt-3">From the last beat, {{.Row.Since}} ago.</p>
+<p class="caption">From the last beat, {{.Row.Since}} ago.</p>
 {{end}}
 
 {{if eq .Section "clients"}}
-<div class="section-head">
-  <h2>Clients</h2>
-  <span class="sub">{{len .Server.Clients}} on this server</span>
-  {{if .CanClients}}
-  <div class="actions"><a class="btn primary" href="#add-client">Add a client</a></div>
-  {{end}}
-</div>
-
 {{if not .CanClients}}
-<div class="callout warn mb-3"><span class="grow">This credential does not reach clients: the page reads, it does not change.</span></div>
+<div class="callout warn"><span class="grow">This credential does not reach clients: the page reads, it does not change.</span></div>
 {{end}}
 
 {{if .CanClients}}
 <div class="target-panel" id="add-client">
   <div class="card">
-    <div class="row mb-3">
-      <h3 class="grow">Add a client</h3>
-      <a class="btn ghost sm" href="#">Cancel</a>
+    <div class="card-head">
+      <h3>Add a client</h3>
+      <div class="right"><a class="btn ghost sm" href="#">Cancel</a></div>
     </div>
-    <form method="post" action="/installations/{{.Row.ID}}/servers/{{.Server.ID}}/clients" class="stack">
-      <input type="hidden" name="csrf" value="{{.CSRF}}">
-      <div class="form-grid three">
-        <label class="field"><span class="label">Name</span><input type="text" name="name" required></label>
-        <label class="field"><span class="label">Allowed IPs</span><input type="text" name="allowed_ips" class="mono" placeholder="0.0.0.0/0,::/0"></label>
-        <label class="field"><span class="label">Expires (UTC)</span><input type="datetime-local" name="suspend_at"></label>
-        <label class="field"><span class="label">Quota</span><input type="number" name="traffic_limit" min="0" step="any" placeholder="none"></label>
-        <label class="field"><span class="label">Unit</span><select name="traffic_limit_unit">
-          <option value="GB">GB</option><option value="MB">MB</option><option value="TB">TB</option><option value="B">bytes</option>
-        </select></label>
-      </div>
-      <div class="form-actions"><button type="submit" class="primary">Add the client</button>
-        <span class="faint small">Quota and expiry are optional.</span></div>
-    </form>
+    <div class="card-body">
+      <form method="post" action="/installations/{{.Row.ID}}/servers/{{.Server.ID}}/clients" class="stack">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <div class="form-grid three">
+          <label class="field"><span class="label">Name</span><input type="text" name="name" required></label>
+          <label class="field"><span class="label">Allowed IPs</span><input type="text" name="allowed_ips" class="mono" placeholder="0.0.0.0/0,::/0"></label>
+          <label class="field"><span class="label">Expires (UTC)</span><input type="datetime-local" name="suspend_at"></label>
+          <label class="field"><span class="label">Quota</span><input type="number" name="traffic_limit" min="0" step="any" placeholder="none"></label>
+          <label class="field"><span class="label">Unit</span><select name="traffic_limit_unit">
+            <option value="GB">GB</option><option value="MB">MB</option><option value="TB">TB</option><option value="B">bytes</option>
+          </select></label>
+        </div>
+        <div class="form-actions"><button type="submit" class="filled">Add the client</button>
+          <span class="hint">Quota and expiry are optional.</span></div>
+      </form>
+    </div>
   </div>
 </div>
 {{end}}
 
 {{if not .Server.Clients}}
-<div class="card"><div class="empty"><strong>No clients</strong>The last beat carried none for this server.</div></div>
+<div class="empty">
+  <h3>No clients on this server</h3>
+  <p>The last beat carried none for it.</p>
+  {{if .CanClients}}<a class="btn filled" href="#add-client">Add a client</a>{{end}}
+</div>
 {{else}}
-<div class="card flush">
+<div class="card">
+  <div class="card-head">
+    <h3>Clients</h3>
+    <span class="badge">{{len .Server.Clients}}</span>
+    {{if .CanClients}}<div class="right"><a class="btn tonal" href="#add-client">Add a client</a></div>{{end}}
+  </div>
   <div class="table-wrap">
-    <table>
+    <table class="data">
       <thead>
-        <tr><th>Client</th><th class="hide-sm">Allowed IPs</th><th class="num">Traffic</th><th class="hide-sm">State</th><th class="hide-sm">Expires</th><th class="actions"></th></tr>
+        <tr><th>Client</th><th class="col-hide">Allowed IPs</th><th class="num">Traffic</th><th class="col-hide">State</th><th class="col-hide">Expires</th><th class="actions"></th></tr>
       </thead>
       <tbody>
         {{range .Server.Clients}}{{$client := .}}
         <tr>
-          <td><div class="names"><span>{{$client.Name}}</span>
-            <span class="sub mono">{{$client.ClientIP}}</span></div></td>
-          <td class="mono hide-sm">{{$client.AllowedIPs}}</td>
+          <td>
+            <div class="primary"><span class="name">{{$client.Name}}</span></div>
+            <div class="sub mono">{{$client.ClientIP}}</div>
+          </td>
+          <td class="mono col-hide">{{$client.AllowedIPs}}</td>
           <td class="num">{{bytes $client.TrafficUsed}}{{if $client.TrafficLimit}} / {{bytes $client.TrafficLimit}}{{end}}</td>
-          <td class="hide-sm">{{if $client.Suspended}}<span class="chip suspended">suspended</span>{{else}}<span class="chip {{$client.Status}}">{{$client.Status}}</span>{{end}}</td>
-          <td class="small muted hide-sm">{{if $client.SuspendAt}}{{when $client.SuspendAt}}{{else}}never{{end}}</td>
-          <td class="actions"><div class="btn-row end">
+          <td class="col-hide"><span class="badge {{$client.Tone}}">{{if $client.Suspended}}suspended{{else}}{{$client.Status}}{{end}}</span></td>
+          <td class="col-hide">{{if $client.SuspendAt}}<span class="caption">{{when $client.SuspendAt}}</span>{{else}}<span class="dim">never</span>{{end}}</td>
+          <td class="actions"><div class="btn-row">
             {{with $client.Config}}
               {{if .Fresh}}
-              <a class="btn sm primary" href="/commands/{{.CommandID}}/body">Download</a>
+              <a class="btn sm filled" href="/commands/{{.CommandID}}/body">Download</a>
               {{else}}
               <form method="post" action="/installations/{{$inst.Row.ID}}/fetch">
                 <input type="hidden" name="csrf" value="{{$inst.CSRF}}">
@@ -113,7 +120,7 @@ older than the change.</span></div>
             {{end}}
             {{end}}
             {{if $inst.CanClients}}
-            <form method="post" action="/installations/{{$inst.Row.ID}}/servers/{{$srv.ID}}/clients/{{$client.ID}}/{{if $client.Suspended}}activate{{else}}suspend{{end}}">
+            <form class="col-hide" method="post" action="/installations/{{$inst.Row.ID}}/servers/{{$srv.ID}}/clients/{{$client.ID}}/{{if $client.Suspended}}activate{{else}}suspend{{end}}">
               <input type="hidden" name="csrf" value="{{$inst.CSRF}}">
               <button type="submit" class="sm ghost">{{if $client.Suspended}}Activate{{else}}Suspend{{end}}</button>
             </form>
@@ -150,14 +157,20 @@ older than the change.</span></div>
                   <label class="check"><input type="checkbox" name="limit_clear" value="1"> no quota</label>
                   <label class="check"><input type="checkbox" name="traffic_reset" value="1"> reset the counter</label>
                 </div>
-                <div class="form-actions"><button type="submit" class="primary">Save</button>
-                  <span class="faint small">A blank field is left alone.</span></div>
+                <div class="form-actions"><button type="submit" class="filled">Save</button>
+                  <span class="hint">A blank field is left alone.</span></div>
               </form>
 
-              <form method="post" action="/installations/{{$inst.Row.ID}}/servers/{{$srv.ID}}/clients/{{$client.ID}}/delete">
-                <input type="hidden" name="csrf" value="{{$inst.CSRF}}">
-                <button type="submit" class="danger sm">Delete {{$client.Name}}</button>
-              </form>
+              <div class="btn-row">
+                <form method="post" action="/installations/{{$inst.Row.ID}}/servers/{{$srv.ID}}/clients/{{$client.ID}}/{{if $client.Suspended}}activate{{else}}suspend{{end}}">
+                  <input type="hidden" name="csrf" value="{{$inst.CSRF}}">
+                  <button type="submit" class="sm">{{if $client.Suspended}}Activate {{$client.Name}}{{else}}Suspend {{$client.Name}}{{end}}</button>
+                </form>
+                <form method="post" action="/installations/{{$inst.Row.ID}}/servers/{{$srv.ID}}/clients/{{$client.ID}}/delete">
+                  <input type="hidden" name="csrf" value="{{$inst.CSRF}}">
+                  <button type="submit" class="danger sm">Delete {{$client.Name}}</button>
+                </form>
+              </div>
               {{end}}
             </div>
           </details>
@@ -171,30 +184,32 @@ older than the change.</span></div>
 {{end}}
 
 {{if eq .Section "settings"}}
-<div class="section-head">
-  <h2>Settings</h2>
-  <span class="sub">the subnet, the port and the keys are changed by recreating the server</span>
-</div>
 {{if .CanServers}}
 <div class="card">
-  <form method="post" action="/installations/{{.Row.ID}}/servers/{{.Server.ID}}/update" class="stack">
-    <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <div class="form-grid three">
-      <label class="field"><span class="label">Endpoint</span><input type="text" name="endpoint" class="mono" placeholder="blank keeps it"></label>
-      <label class="field"><span class="label">MTU</span><input type="number" name="mtu" min="576" max="1500" placeholder="blank keeps it"></label>
-      <label class="field"><span class="label">DNS</span><input type="text" name="dns" class="mono" placeholder="1.1.1.1, 9.9.9.9"></label>
-      <label class="field"><span class="label">DNS for new clients</span><select name="dns_via_server">
-        <option value="">leave it</option><option value="true">through the server</option><option value="false">the list</option>
-      </select></label>
-      <label class="field"><span class="label">Start with the box</span><select name="auto_start">
-        <option value="">leave it</option><option value="true">yes</option><option value="false">no</option>
-      </select></label>
-    </div>
-    <label class="check"><input type="checkbox" name="endpoint_clear" value="1">
-      clear the endpoint, so the box follows the address it detects</label>
-    <div class="form-actions"><button type="submit" class="primary">Save</button>
-      <span class="faint small">MTU changes only while the interface is down.</span></div>
-  </form>
+  <div class="card-head">
+    <h3>Settings</h3>
+    <div class="right"><span class="dim caption">the subnet, the port and the keys change by recreating the server</span></div>
+  </div>
+  <div class="card-body">
+    <form method="post" action="/installations/{{.Row.ID}}/servers/{{.Server.ID}}/update" class="stack">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <div class="form-grid three">
+        <label class="field"><span class="label">Endpoint</span><input type="text" name="endpoint" class="mono" placeholder="blank keeps it"></label>
+        <label class="field"><span class="label">MTU</span><input type="number" name="mtu" min="576" max="1500" placeholder="blank keeps it"></label>
+        <label class="field"><span class="label">DNS</span><input type="text" name="dns" class="mono" placeholder="1.1.1.1, 9.9.9.9"></label>
+        <label class="field"><span class="label">DNS for new clients</span><select name="dns_via_server">
+          <option value="">leave it</option><option value="true">through the server</option><option value="false">the list</option>
+        </select></label>
+        <label class="field"><span class="label">Start with the box</span><select name="auto_start">
+          <option value="">leave it</option><option value="true">yes</option><option value="false">no</option>
+        </select></label>
+      </div>
+      <label class="check"><input type="checkbox" name="endpoint_clear" value="1">
+        clear the endpoint, so the box follows the address it detects</label>
+      <div class="form-actions"><button type="submit" class="filled">Save</button>
+        <span class="hint">MTU changes only while the interface is down.</span></div>
+    </form>
+  </div>
 </div>
 {{else}}
 <div class="callout warn"><span class="grow">This credential does not reach servers: the page reads, it does not change.</span></div>
@@ -202,32 +217,26 @@ older than the change.</span></div>
 {{end}}
 
 {{if eq .Section "advanced"}}
-<div class="section-head">
-  <h2>Reads</h2>
-  <span class="sub">the box's own API, one beat behind</span>
-</div>
 <div class="grid-2">
   {{range .ServerReads}}{{template "readcard" .}}{{end}}
 </div>
-<p class="faint small mt-3">The raw console and the installation's other readers are on
+<p class="caption">The raw console and the installation's other readers are on
 <a href="/installations/{{.Row.ID}}/advanced">{{.Row.Name}} → Advanced</a>.</p>
 {{end}}
 
 {{if eq .Section "danger"}}
-<div class="section-head">
-  <h2>Danger</h2>
-  <span class="sub">what cannot be undone from here</span>
-</div>
 {{if .CanServers}}
 <div class="card callout-danger">
-  <h3 class="warn-text">Delete this server</h3>
-  <p class="muted small">The box removes the server and its clients. Every config handed out for it stops working,
-  and this panel cannot undo it.</p>
-  <form method="post" action="/installations/{{.Row.ID}}/servers/{{.Server.ID}}/delete" class="row end-align">
-    <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <label class="field narrow"><span class="label">Type the server's name</span><input type="text" name="confirm" required autocomplete="off"></label>
-    <button type="submit" class="danger">Delete {{.Server.Name}}</button>
-  </form>
+  <div class="card-head"><h3 class="warn-text">Delete this server</h3></div>
+  <div class="card-body">
+    <p class="muted">The box removes the server and its clients. Every config handed out for it stops working,
+    and this panel cannot undo it.</p>
+    <form method="post" action="/installations/{{.Row.ID}}/servers/{{.Server.ID}}/delete" class="row end-align">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label class="field narrow"><span class="label">Type the server's name</span><input type="text" name="confirm" required autocomplete="off"></label>
+      <button type="submit" class="danger">Delete {{.Server.Name}}</button>
+    </form>
+  </div>
 </div>
 {{end}}
 {{end}}

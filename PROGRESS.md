@@ -21,18 +21,58 @@ update with nothing to catch it drifting.
 | Parity | all 30 routes of the installation's controller allow list, plus the inventory on every beat. Its own settings, audit log and backup are outside every scope by that repository's decision — see [CONTRACT.md](CONTRACT.md#the-allow-list-verbatim) |
 | Dependencies | vendored in `vendor/`; the image builds offline with `-mod=vendor` |
 
-The front end is `internal/server/views/` plus one `app.css`: dense tables, 52px
-bar with underlined sections, panels instead of modals, and a layout that holds at
-390px wide. Colour, radius and type are copied from `amneziawg-ui`'s
-`web-ui/internal/ui/style/style.go` - one dark palette, `#a8c7fa` as the only
-accent, 8/16/24/28 corners, a 36/24/22/20/15/13/12 type scale at regular weight -
-so the two products look like one. No script anywhere, so the CSP is
-`script-src 'none'`.
+The front end is `internal/server/views/` plus one `app.css`: `amneziawg-ui`'s own
+panel — a fixed sidebar carrying the fleet's counts, a 52px top bar with the page's
+name and a light/dark switch, cards, badges and one data table — copied from that
+repository's `internal/panel/assets/app.css`, tokens and all, so the two products
+look like one. The mechanism is not copied: every page is rendered on the server,
+the theme is a cookie the switch writes and the phone's sidebar is a checkbox, so
+no page carries a script and the CSP stays `default-src 'none'`.
 
 Files: the Go module under `cmd/` and `internal/`, `Dockerfile`,
 `docker-compose.yml`, `docker-compose.example.yml`, `Makefile`, `scripts/`
 (`e2e.sh`, `check-licences.sh`, `prune-runs.sh`), `.github/workflows/` (six),
 the eight documents plus this one, `LICENSE`, `THIRD_PARTY_NOTICES.md`.
+
+### Fifth pass, 2026-12-10 — the installation's own shell, and what a picture found
+
+The brief: make the panel look like `amneziawg-ui` as it is now, and make it
+simple to use. That repository replaced its canvas front end with a DOM panel on
+2026-12-10, so "as it is now" means that panel's shell, tokens and components — a
+fixed 232px sidebar with the counts, a 52px top bar with the page's name and a
+theme switch, cards, badges, one `table.data`, and `#4f7cff` in two schemes.
+`app.css` was rewritten around those values and every template rewritten to that
+vocabulary.
+
+The mechanism was not copied, because this panel has no script: the theme is a
+cookie (`awgc_theme`) a POST writes and the page reads while rendering, and the
+phone's sidebar is a checkbox behind the hamburger. Both are new; both cost zero
+JavaScript; the CSP is still `default-src 'none'`.
+
+Two changes are structural rather than cosmetic. **A state is coloured in Go**
+(`toneOf`), so no template writes a data value into a class name — the collision
+recorded in AGENTS.md cannot happen again. And the fleet page opens with four
+figures, which is what makes "is anything wrong" one look instead of a table read.
+
+Four defects came from looking at the screenshots rather than the source: a
+hamburger in the desktop top bar (`.hamburger` lost to `.btn` at equal
+specificity), an empty 232px drawer on the sign-in page, `:target` panels whose
+heading and Cancel sat under the sticky bar (`scroll-margin-top`), and — at 390px
+— an action column that fell off the right edge of every table while
+`.table-wrap`'s scroll hid the fact. Row actions that cannot fit are `col-hide`d
+and kept on the page that owns them; the section links wrap instead of scrolling.
+
+Verified: `gofmt`, `vet`, staticcheck, `go test ./...` (three new tests: the
+theme cookie and its return path, a foreign return refused, and every page in the
+shell with no `<script>` and no permissive CSP); `scripts/e2e.sh` 50 checks
+against the rebuilt image, including the switch; and a browser pass over 27
+screenshots at 1280 and 390 - every page, both schemes, the phone's menu, the
+`:target` panel and a client's disclosure - with console errors, failed requests,
+4xx and horizontal overflow collected and none reported. The four pictures the
+documents embed were retaken at 1200x760 from a live demo.
+
+Not done: nothing is pushed. The work is committed locally and the published
+image is still the previous build.
 
 ### Fourth pass, 2026-12-10 — a review of what the third one shipped
 

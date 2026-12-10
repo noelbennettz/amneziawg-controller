@@ -16,6 +16,7 @@ func (s *Server) eventViews(rowID string, limit int) []eventView {
 		out = append(out, eventView{
 			When:         event.At,
 			Kind:         event.Kind,
+			Tone:         toneOf(event.Kind),
 			Installation: event.Installation,
 			Actor:        event.Actor,
 			Detail:       event.Detail,

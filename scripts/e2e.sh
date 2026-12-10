@@ -210,7 +210,7 @@ check "the result settles the command" 204 -X POST -H 'Content-Type: application
 	-H "Authorization: Bearer ${token}" --data @"$work/result.json" "${BASE}/api/register"
 
 check "the activity page shows it settled" 200 -b "$jar" -c "$jar" "${BASE}/installations/${row}/activity"
-grep -q 'acked' "$work/body" || fail "the command is not shown as acked"
+grep -q '>done<' "$work/body" || fail "the command is not shown as done"
 ok "the command is acked on the page"
 
 printf '== the server pages, against the real API\n'
@@ -327,6 +327,15 @@ csrf=$(csrf_of)
 check "a route outside the allow list" 400 -b "$jar" -c "$jar" -X POST \
 	--data-urlencode "csrf=$csrf" --data-urlencode "method=POST" \
 	--data-urlencode "path=/api/settings" "${BASE}/installations/${row}/command"
+
+printf '== the theme switch\n'
+check "GET / for the switch" 200 -b "$jar" -c "$jar" "${BASE}/"
+csrf=$(csrf_of)
+check "POST /theme" 303 -b "$jar" -c "$jar" -X POST \
+	--data-urlencode "csrf=$csrf" --data-urlencode "back=/" "${BASE}/theme"
+check "a page in the other scheme" 200 -b "$jar" -c "$jar" "${BASE}/"
+grep -q 'data-theme="light"' "$work/body" || fail "the theme cookie did not change the scheme the page is drawn in"
+ok "the switch is a cookie, and the page comes back in the light scheme"
 
 printf '== revocation\n'
 csrf=$(csrf_of)

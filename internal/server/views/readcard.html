@@ -2,41 +2,43 @@
 {{/* One read: the answer is behind a disclosure, because five screens of JSON is
      not what an operator came for. */}}
 <div class="card read" id="read-{{.Name}}">
-  <div class="row">
-    <h3 class="grow">{{.Label}}</h3>
+  <div class="card-head">
+    <h3>{{.Label}}</h3>
     {{if .Fresh}}
-      {{if .Error}}<span class="chip failed">failed</span>{{else}}<span class="chip acked">{{.Status}}</span>{{end}}
+      <span class="badge {{.Tone}}">{{if .Error}}failed{{else}}{{.Status}}{{end}}</span>
     {{else if .State}}
-      <span class="chip {{.State}}">{{.State}}</span>
+      <span class="badge {{.Tone}}">{{if eq .State "offered"}}sent{{else}}{{.State}}{{end}}</span>
     {{end}}
   </div>
+  <div class="card-body">
+    <div class="btn-row">
+      <form method="post" action="/installations/{{.RowID}}/fetch">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <input type="hidden" name="view" value="{{.Name}}">
+        {{if .Sid}}<input type="hidden" name="sid" value="{{.Sid}}">{{end}}
+        {{if .Cid}}<input type="hidden" name="cid" value="{{.Cid}}">{{end}}
+        <input type="hidden" name="back" value="{{.Back}}">
+        <button type="submit" class="sm">{{if .Fresh}}Read again{{else}}Read{{end}}</button>
+      </form>
+      {{if .Fresh}}
+        {{if .CommandID}}<a class="btn sm" href="/commands/{{.CommandID}}/body">Download</a>{{end}}
+        <span class="dim caption">answered {{.Age}} ago</span>
+      {{else if .State}}
+        <span class="dim caption">queued {{.Age}} ago</span>
+      {{end}}
+    </div>
 
-  <div class="btn-row mt-2">
-    <form method="post" action="/installations/{{.RowID}}/fetch">
-      <input type="hidden" name="csrf" value="{{.CSRF}}">
-      <input type="hidden" name="view" value="{{.Name}}">
-      {{if .Sid}}<input type="hidden" name="sid" value="{{.Sid}}">{{end}}
-      {{if .Cid}}<input type="hidden" name="cid" value="{{.Cid}}">{{end}}
-      <input type="hidden" name="back" value="{{.Back}}">
-      <button type="submit" class="sm">{{if .Fresh}}Read again{{else}}Read{{end}}</button>
-    </form>
     {{if .Fresh}}
-      {{if .CommandID}}<a class="btn sm" href="/commands/{{.CommandID}}/body">Download</a>{{end}}
-      <span class="faint small">answered {{.Age}} ago</span>
-    {{else if .State}}
-      <span class="faint small">queued {{.Age}} ago</span>
+      {{if .Error}}<p class="warn-text caption">{{.Error}}</p>{{end}}
+      {{if .Binary}}
+        <p class="muted caption">The answer is binary; download it.</p>
+      {{else if .HTML}}
+        <details>
+          <summary>Show the answer</summary>
+          <div class="body"><pre>{{.HTML}}</pre></div>
+        </details>
+      {{end}}
     {{end}}
   </div>
-
-  {{if .Fresh}}
-    {{if .Error}}<p class="warn-text small mt-2">{{.Error}}</p>{{end}}
-    {{if .Binary}}
-      <p class="muted small mt-2">The answer is binary; download it.</p>
-    {{else if .HTML}}
-      <details class="mt-1"><summary>Show the answer</summary>
-        <div class="body"><pre class="body">{{.HTML}}</pre></div>
-      </details>
-    {{end}}
-  {{end}}
 </div>
 {{end}}

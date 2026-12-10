@@ -36,37 +36,54 @@ operator running both should not have to learn two sets of behaviours.
 | Audit | JSON lines per event, never a request body, never a credential |
 | Version | `-X` injected `Version`, `Commit`, `BuildTime`, defaults `dev` / `unknown` |
 
-**One deliberate divergence:** there is no script at all, and the look is a
-synthesis of three sources that must not drift apart:
+**One deliberate divergence:** there is no script at all, and the look is
+`amneziawg-ui`'s own panel, not an interpretation of it:
 
 | What | From |
 |---|---|
-| layout, density, control shapes | headplane (`tale/headplane`): a 52px bar with an accent underline for the current section, one action in the page header, dense table rows (36px header, 10px cells, a hairline each), 1px borders instead of shadows, 32/28px buttons, fields labelled above the control |
-| colour roles | `amneziawg-ui`'s `web-ui/internal/ui/style/style.go`: one dark palette, `#a8c7fa` as the only accent, pastel state colours |
-| type sizes, shape scale | Material Design 3, as that file uses it |
+| shell, tokens, components | `amneziawg-ui`'s `internal/panel/assets/app.css`: a fixed 232px sidebar, a 52px top bar, cards with a head and a body, one `table.data`, badges, 30/26px buttons, `#4f7cff` as the only accent, near-black in the dark theme and paper in the light one |
+| the two schemes | the same file's `:root` and `[data-theme="light"]` blocks, copied value for value |
 
-Borrowing both is deliberate: headplane solves "a list of machines and their
-state" better than the installation's canvas widgets do, and the installation
-ows the colours because the two panels are read side by side. A colour is
-changed there first; a layout idea is taken from headplane's components and
-translated into plain CSS.
+The two panels are read side by side, so a colour or a component is changed in the
+installation first and copied here second. What is *not* copied is the mechanism:
+that panel is drawn by JavaScript modules, and this one is server-rendered. The
+gap is closed without a script:
+
+- **the theme** is a cookie (`awgc_theme`) written by a POST from the switch in
+  the top bar, read while the page is rendered. The first paint is already the
+  right scheme, there is no flash to hide, and `[data-theme]` on `<html>` is the
+  only state the stylesheet needs.
+- **the phone's sidebar** is a checkbox before `.shell` and a `<label>` in the top
+  bar; `:checked ~ .shell .sidebar` slides the panel in and `:checked ~ .shell
+  .nav-scrim` dims the page behind it. A `<label>` behind the nav closes it, so the
+  only way to open a menu is the hamburger and the only way to leave it is a link
+  or the scrim.
+- **the CSP stays `script-src`-free** (`default-src 'none'`), and
+  `TestEveryPageIsDrawnInTheShellAndWithoutAScript` fails if a `<script>` ever
+  appears in a template.
 
 The rules that keep it from turning back into a pile:
 
 - depth is a border and one tonal step, never a shadow except over a floating
   layer
 - hierarchy is size and weight; nothing is coloured that is not a state
+- **a state is coloured in Go, not in the template.** `toneOf` maps a state word
+  to `ok`/`warn`/`bad`/`accent`/`neutral`; a template writes `class="badge
+  {{.Tone}}"` and never `class="badge {{.Kind}}"`. A class is global, and the day
+  an event kind shares a name with a page class the browser says nothing and the
+  page is wrong.
 - a page describes itself in one line and explains itself in a `<details>`
 - an object is five pages (summary, instance/clients, activity/settings,
   advanced, danger), each a route, never one long scroll and never tabs
-- a dialog is a `<details>`, a page with work in flight reloads with a
-  `meta refresh` that returns to the page it was on, and a field is a native
-  control
+- a form that opens in place is a `:target` panel, a page with work in flight
+  reloads with a `meta refresh` that returns to the page it was on, and a field is
+  a native control; `.target-panel` carries a `scroll-margin-top` so the sticky
+  bar does not eat its heading
 
 **Looking at the UI.** Never judge it from the HTML. This machine has Chrome
 (`/usr/bin/google-chrome`) and node (`tools/node/bin`); `puppeteer-core` drives it
-against the running container, logs in, and saves full-page screenshots that are
-then read as images. Two things that only a screenshot shows:
+against the running container, logs in, and saves screenshots that are then read
+as images. Things that only a screenshot shows:
 
 - the CSP is `style-src 'self'`, so a `style=` attribute in a template is **dead
   code** - the browser drops it silently. Styling lives in `app.css`, spacing
@@ -77,6 +94,17 @@ then read as images. Two things that only a screenshot shows:
   also called `login`: every event row inherited the card's margins and grew by
   160px. Measure rows with `getBoundingClientRect` when a table looks wrong, and
   keep page-level class names away from data values.
+- a layout rule can lose to a later one at equal specificity: `.hamburger {
+  display: none }` came before `.btn { display: inline-flex }`, so a hamburger sat
+  in the desktop top bar. Name the element the rule is about (`.btn.hamburger`).
+- a `:target` panel scrolled into view lands under the sticky bar unless it
+  carries a `scroll-margin-top`; the panel's own heading and Cancel disappear.
+- at 390px a table's action column is the first thing to fall off the right edge,
+  and `.table-wrap`'s horizontal scroll hides that it did. Actions that cannot fit
+  are marked `col-hide` and kept on the page that owns them.
+- a **full-page** screenshot resolves `position: sticky` at the scroll offset, so
+  the top bar appears in the middle of a picture of a scrolled page. That is the
+  capture, not the layout: take a viewport shot when the picture is the point.
 
 
 The password rule is not a starting point to tune later: 19 MiB / t=2 / p=1 is

@@ -74,14 +74,23 @@ restored volume, a deliberate rotation — but no other box can.
 
 ## The pages
 
-The panel is eleven pages and contains no script: every control is a form, a
-link or a native element, so it works with scripting off and there is nothing to
-load before the first pixel. Its density and its control shapes follow
-[headplane](https://github.com/tale/headplane), and its colours are the
-installation's own palette, so the two panels read as one product.
+The panel is thirteen pages drawn on the server, and it contains no script: every
+control is a form, a link or a native element, so it works with scripting off and
+there is nothing to load before the first pixel. Its shell, its components and its
+colours are the ones `amneziawg-ui`'s own panel uses — a fixed sidebar carrying the
+fleet's counts and how much of it is live, a top bar with the page's name and a
+light/dark switch, cards, badges and one data table on a near-black page (paper in
+the light scheme) — so the two panels read as one product. The two things a script
+would normally do are the only things this panel does differently: the theme is a
+cookie the switch writes, and the phone's sidebar is a checkbox behind the
+hamburger.
 
-**Fleet** (`/`) is every installation with its standing, how long ago its last
-beat arrived, what it holds, its build and the address it beats from.
+**Fleet** (`/`) opens with four figures — installations and how many are live,
+servers running, clients on them, join keys still usable — then the table: one row
+per installation with its standing, how long ago its last beat arrived, what it
+holds, its build and the address it beats from. Standing is measured from arrival:
+**live** inside two of the box's own intervals, **stale** to five, **silent**
+beyond.
 
 **Installation** is five pages under `/installations/{id}`, with a row of links
 between them: **Summary** (`/`), **Instance** (`/instance`, the document the last
@@ -102,6 +111,11 @@ beat carried and its servers — open one for its clients), **Activity**
 One page shows one thing. A section that shares a page with four others cannot be
 linked to, keeps a laptop screen showing content nobody asked for, and puts the
 thing an operator wants below the thing they do not.
+
+Under a phone the sidebar folds behind the hamburger, the section links wrap
+instead of scrolling sideways, and a table drops its side columns — and the row
+actions that will not fit are carried by the page they belong to, so nothing is
+reachable only by dragging a table sideways.
 
 ![A server's summary: what the last beat said about it, and the two things to do about it](docs/server.png)
 

@@ -1,502 +1,625 @@
-/* AmneziaWG Controller — headplane's structure, in the installation's colours.
+/* AmneziaWG Controller — the same panel as amneziawg-ui's DOM front end, with
+ * the same tokens, the same shell and the same components.
  *
- * Three sources, each for one thing:
+ * One source, one reason:
  *
- *   layout, density, control shapes   headplane (tale/headplane): a 52px bar with
- *                                     an accent underline, dense 36px table rows,
- *                                     1px borders instead of shadows, 32/28px buttons,
- *                                     fields labelled above the control.
- *   colour roles                      amneziawg-ui's web-ui/internal/ui/style/style.go:
- *                                     one dark palette, #a8c7fa as the only accent.
- *   type sizes, shape scale           Material Design 3, as that file uses it.
+ *   look, tokens, shell, components   amneziawg-ui's internal/panel/assets/app.css:
+ *                                     near-black in the dark theme, paper in the
+ *                                     light one, a fixed 232px sidebar, a 52px
+ *                                     top bar, 1px borders instead of shadows,
+ *                                     one accent (#4f7cff) used for state and the
+ *                                     committing action, badges, one data table.
  *
- * The rules that make it read as one product rather than a theme:
- *   - depth is a border and a tonal step, never a shadow except over a dialog
- *   - hierarchy is size and weight, not colour; nothing is coloured that is not
- *     a state
- *   - a page describes itself in one line, and explains itself in a details
- *   - no script: fields are native, a dialog is a details, a page with work in
- *     flight reloads with a meta refresh
+ * The difference from that panel is the mechanism, not the look: every page here
+ * is drawn on the server, so the theme switch is a form that writes a cookie and
+ * the phone's sidebar is a checkbox. Nothing on any page is a script, which is
+ * why the CSP stays `script-src 'none'` and a page reads in a browser with
+ * scripting off.
+ *
+ * The rules that keep it from turning back into a pile:
+ *   - depth is a border and one tonal step, never a shadow except over a floating
+ *     layer (snackbar) and the phone's slide-over
+ *   - hierarchy is size and weight; nothing is coloured that is not a state
+ *   - a page describes itself in one line and explains itself in a <details>
+ *   - an object is five pages, each a route, never one long scroll and never tabs
+ *   - a template puts no data value into a class name: tones are decided in Go
+ *     (toneOf), because a class is global and a state word can collide with one
  */
 
 :root {
   color-scheme: dark;
 
-  /* amneziawg-ui's palette: page, card, raised, and the two hairlines. */
-  --canvas: #131314;
-  --surface: #1e1f20;
-  --raised: #2a2b2d;
-  --raised-high: #333537;
-  --line: #2f3134;
-  --line-strong: #3c4043;
+  --bg: #09090b;
+  --bg-elev: #0f0f11;
+  --card: #131316;
+  --card-hover: #1a1a1e;
+  --border: #26262b;
+  --border-strong: #3a3a41;
 
-  /* Text, in three steps: what you read, what supports it, what you hunt for. */
-  --fg: #e3e3e3;
-  --muted: #c4c7c5;
-  --faint: #8b8f93;
+  --fg: #ededf0;
+  --fg-muted: #a1a1aa;
+  --fg-dim: #71717a;
 
-  /* The one accent, and its container pair. */
-  --accent: #a8c7fa;
-  --on-accent: #0a305f;
-  --accent-subtle: rgba(168, 199, 250, .14);
+  --accent: #4f7cff;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(79, 124, 255, 0.14);
+  --accent-line: rgba(79, 124, 255, 0.45);
 
-  /* State: pastel in a dark scheme, each with the tint its chip sits on. */
-  --ok: #b7f0a8;
-  --ok-subtle: rgba(183, 240, 168, .13);
-  --warn: #f7dca6;
-  --warn-subtle: rgba(247, 220, 166, .13);
-  --bad: #ffb4ab;
-  --bad-subtle: rgba(255, 180, 171, .13);
-  --on-bad: #410002;
+  --ok: #4ade80;
+  --ok-soft: rgba(74, 222, 128, 0.13);
+  --warn: #fbbf24;
+  --warn-soft: rgba(251, 191, 36, 0.13);
+  --bad: #f87171;
+  --bad-soft: rgba(248, 113, 113, 0.13);
+  --violet: #c4b5fd;
+  --violet-soft: rgba(196, 181, 253, 0.13);
 
-  /* Interaction, as flat tints rather than overlays. */
-  --hover: rgba(255, 255, 255, .055);
-  --active: rgba(255, 255, 255, .1);
-  --focus: rgba(168, 199, 250, .45);
-  --selection: rgba(168, 199, 250, .3);
-
-  /* Type. Sizes from the installation's scale, weights from headplane. */
-  --font: "Inter", "Roboto", "Noto Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --mono: ui-monospace, "Roboto Mono", SFMono-Regular, Menlo, monospace;
-  --fs-page: 22px;
-  --fs-section: 15px;
-  --fs-body: 14px;
-  --fs-label: 13px;
-  --fs-caption: 12px;
-
-  /* Shape: control 8, chip 6, card 12, dialog 16. */
-  --r-xs: 6px;
-  --r-sm: 8px;
-  --r-md: 12px;
-  --r-lg: 16px;
-  --r-full: 999px;
+  --radius: 8px;
+  --radius-sm: 6px;
+  --radius-lg: 12px;
 
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 28px;
+  --space-5: 24px;
+  --space-6: 32px;
 
-  --container: 1080px;
+  --size-xs: 11px;
+  --size-sm: 12px;
+  --size-body: 13px;
+  --size-md: 14px;
+  --size-lg: 16px;
+  --size-xl: 20px;
+
+  --sidebar: 232px;
+  --topbar: 52px;
+
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Helvetica Neue",
+    Arial, "Noto Sans SC", "Noto Sans TC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #fafafa;
+  --bg-elev: #ffffff;
+  --card: #ffffff;
+  --card-hover: #f4f4f5;
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
+
+  --fg: #18181b;
+  --fg-muted: #52525b;
+  --fg-dim: #a1a1aa;
+
+  --accent: #2563eb;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(37, 99, 235, 0.09);
+  --accent-line: rgba(37, 99, 235, 0.35);
+
+  --ok: #15803d;
+  --ok-soft: rgba(21, 128, 61, 0.1);
+  --warn: #b45309;
+  --warn-soft: rgba(180, 83, 9, 0.1);
+  --bad: #b91c1c;
+  --bad-soft: rgba(185, 28, 28, 0.09);
+  --violet: #6d28d9;
+  --violet-soft: rgba(109, 40, 217, 0.09);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 
+html, body { height: 100%; }
+
 body {
   margin: 0;
-  min-height: 100vh;
-  background: var(--canvas);
+  background: var(--bg);
   color: var(--fg);
-  font: 400 var(--fs-body)/1.5 var(--font);
+  font-family: var(--font);
+  font-size: var(--size-body);
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 
-::selection { background: var(--selection); }
-* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+a { color: inherit; text-decoration: none; }
+a:hover { color: var(--accent); }
+h1, h2, h3, h4, p { margin: 0; }
+code { font-family: var(--mono); font-size: var(--size-sm); color: var(--fg-muted); }
 
-h1, h2, h3, h4 { margin: 0; }
-h1 { font-size: var(--fs-page); line-height: 1.3; font-weight: 600; letter-spacing: -.01em; }
-h2 { font-size: var(--fs-section); line-height: 1.4; font-weight: 600; }
-h3 { font-size: var(--fs-body); line-height: 1.4; font-weight: 600; }
-p { margin: 0; }
-
-a { color: var(--accent); text-decoration: none; }
-a:hover { text-decoration: underline; }
-
-code, .mono { font-family: var(--mono); font-size: .8125rem; }
-.muted { color: var(--muted); }
-.faint { color: var(--faint); }
-.small { font-size: var(--fs-caption); }
+.mono { font-family: var(--mono); font-size: var(--size-sm); }
+.muted { color: var(--fg-muted); }
+.dim { color: var(--fg-dim); }
+.caption { font-size: var(--size-sm); color: var(--fg-muted); }
 .warn-text { color: var(--bad); }
 
-table .mono, .facts .mono { font-size: .8125rem; color: var(--muted); }
-
-/* ── The bar: brand, tabs, account. One hairline under it, nothing else. ── */
-
-.shell { min-height: 100vh; display: flex; flex-direction: column; }
-
-.topbar {
-  position: sticky;
+.skip {
+  position: absolute;
+  left: -9999px;
   top: 0;
-  z-index: 20;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
+  padding: var(--space-2) var(--space-3);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  z-index: 60;
+}
+.skip:focus { left: var(--space-3); top: var(--space-3); }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
 }
 
-.topbar-inner {
-  max-width: var(--container);
-  margin: 0 auto;
-  height: 52px;
-  padding: 0 var(--space-5);
+/* ── Shell ───────────────────────────────────────────────────────────────── */
+
+.shell {
+  display: grid;
+  grid-template-columns: var(--sidebar) minmax(0, 1fr);
+  min-height: 100dvh;
+}
+
+/* The sign-in and error pages have no fleet to navigate: one column, and the
+   brand moves into the top bar rather than sitting over an empty drawer. */
+.shell.signed-out { grid-template-columns: minmax(0, 1fr); }
+
+/* An anchor scrolled into view lands under the sticky bar otherwise, which puts
+   the panel's own heading - and its Cancel - out of sight. */
+.target-panel, details { scroll-margin-top: calc(var(--topbar) + var(--space-3)); }
+
+.sidebar {
+  background: var(--bg-elev);
+  border-right: 1px solid var(--border);
   display: flex;
-  align-items: center;
-  gap: var(--space-5);
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-3);
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  overflow-y: auto;
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: var(--fs-label);
-  font-weight: 600;
-  letter-spacing: -.01em;
+  padding: 0 var(--space-2);
+  min-height: 30px;
   color: var(--fg);
-  white-space: nowrap;
 }
-.brand:hover { text-decoration: none; }
-.brand .mark {
-  width: 18px;
-  height: 18px;
-  border-radius: var(--r-xs);
-  background: var(--accent);
-  color: var(--on-accent);
-  display: grid;
-  place-items: center;
-  font-size: 10px;
-  font-weight: 700;
+.brand img { width: 22px; height: 22px; border-radius: 5px; display: block; }
+.brand b { font-size: var(--size-md); font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
+/* The one word that says this is the fleet panel and not the installation's. */
+.brand .brand-sub {
+  font-size: var(--size-xs);
+  color: var(--fg-dim);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0 6px;
+  line-height: 16px;
 }
 
-.tabs-nav {
-  display: flex;
-  align-self: stretch;
-  gap: 2px;
-  min-width: 0;
-  overflow-x: auto;
-  font-size: var(--fs-label);
-  font-weight: 500;
-}
-.tabs-nav a {
+.nav { display: flex; flex-direction: column; gap: 1px; }
+.nav-item {
   display: flex;
   align-items: center;
-  padding: 0 var(--space-3);
-  color: var(--muted);
+  gap: var(--space-2);
+  padding: 6px var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--fg-muted);
+  font-size: var(--size-body);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.nav-item svg { width: 15px; height: 15px; flex: none; fill: currentColor; opacity: 0.8; }
+.nav-item:hover { background: var(--card-hover); color: var(--fg); }
+.nav-item[aria-current="page"] { background: var(--accent-soft); color: var(--fg); font-weight: 500; }
+.nav-item[aria-current="page"] svg { fill: var(--accent); opacity: 1; }
+.nav-count {
+  margin-left: auto;
+  font-size: var(--size-xs);
+  color: var(--fg-dim);
+  font-variant-numeric: tabular-nums;
+}
+/* Sign out is a form, because it changes a cookie; it looks like the nav. */
+.nav-item.as-button {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sidebar-foot {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+.sidebar-foot .who { font-size: var(--size-sm); color: var(--fg-muted); padding: 0 var(--space-2); }
+.sidebar-foot .build { font-size: var(--size-xs); color: var(--fg-dim); padding: var(--space-1) var(--space-2) 0; }
+
+.content { display: flex; flex-direction: column; min-width: 0; }
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: var(--topbar);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-5);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.topbar h1 {
+  font-size: var(--size-md);
+  font-weight: 500;
+  letter-spacing: -0.01em;
   white-space: nowrap;
-  box-shadow: inset 0 -2px 0 transparent;
-  transition: color .1s, box-shadow .1s;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.tabs-nav a:hover { color: var(--fg); text-decoration: none; }
-.tabs-nav a[aria-current="page"] { color: var(--fg); box-shadow: inset 0 -2px 0 var(--accent); }
+.topbar .right { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
+.topbar form { margin: 0; }
 
-.topbar .spacer { margin-left: auto; }
-.topbar .who { font-size: var(--fs-caption); color: var(--faint); white-space: nowrap; }
+.hamburger { display: none; }
+/* The class is on a .btn, and .btn sets display: inline-flex further down. The
+   later rule wins at equal specificity, so the desktop switch has to name the
+   element it is switching off - otherwise a hamburger sits in the top bar at
+   1280px with nothing to open. */
+.btn.hamburger { display: none; }
 
-main { flex: 1; width: 100%; max-width: var(--container); margin: 0 auto; padding: var(--space-6) var(--space-5) 96px; }
-
-footer {
-  max-width: var(--container);
-  margin: 0 auto;
-  padding: 0 var(--space-5) var(--space-6);
+main {
+  flex: 1;
+  width: 100%;
+  max-width: 1160px;
+  padding: var(--space-5);
   display: flex;
-  justify-content: space-between;
-  gap: var(--space-4);
-  font-size: var(--fs-caption);
-  color: var(--faint);
+  flex-direction: column;
+  gap: var(--space-5);
 }
 
-@media (max-width: 720px) {
-  .topbar-inner { padding: 0 var(--space-4); gap: var(--space-3); }
-  main { padding: var(--space-4) var(--space-4) 64px; }
-  footer { padding: 0 var(--space-4) var(--space-4); }
+/* The phone's sidebar is this checkbox: checked, the panel slides in and the
+   scrim behind it puts it away again. No script, and the state is in the
+   document, so a page load never has to unset it. */
+.nav-check { position: fixed; left: -9999px; top: 0; }
+.nav-scrim { display: none; }
+
+/* The theme switch draws one glyph at a time: the moon while the page is dark
+   (clicking goes light) and the sun while it is light. */
+#theme svg { width: 15px; height: 15px; }
+#theme .i-moon { fill: currentColor; stroke: none; }
+#theme .i-sun { fill: none; stroke: currentColor; }
+[data-theme="light"] #theme .i-moon { display: none; }
+[data-theme="dark"] #theme .i-sun { display: none; }
+
+/* ── Page head: name, one line about it, its one action ──────────────────── */
+
+.page-head { display: flex; align-items: flex-start; gap: var(--space-4); flex-wrap: wrap; }
+.page-head .text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.page-head h2 { font-size: var(--size-xl); font-weight: 600; letter-spacing: -0.02em; }
+.page-head p { color: var(--fg-muted); max-width: 78ch; }
+.page-head .actions { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+
+.crumbs { display: flex; align-items: center; gap: 6px; font-size: var(--size-sm); color: var(--fg-dim); }
+.crumbs a { color: var(--fg-muted); }
+
+/* ── Cards ───────────────────────────────────────────────────────────────── */
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
 }
-
-/* ── Page header: title, one line about it, actions at the right ─────────── */
-
-.page-header {
+.card-head {
   display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  min-height: 44px;
   flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-  margin-bottom: var(--space-5);
 }
-.page-header .text { min-width: 0; }
-.page-header .sub { color: var(--muted); font-size: var(--fs-label); margin-top: var(--space-1); }
-.page-header .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); max-width: 100%; }
+.card-head h3 { font-size: var(--size-body); font-weight: 600; }
+.card-head .right { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
+.card-body { padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+.card.callout-danger { border-color: color-mix(in srgb, var(--bad) 35%, transparent); }
+.card.notice-ok { border-color: var(--accent-line); }
 
-.crumbs { font-size: var(--fs-caption); color: var(--faint); display: flex; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-3); }
-.crumbs a { color: var(--muted); }
+/* ── Figures ─────────────────────────────────────────────────────────────── */
 
-/* ── Buttons: 32/28, 8-point corners, a border on the quiet ones ─────────── */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--space-3); }
+.stat {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: inherit;
+}
+.stat .label { font-size: var(--size-sm); color: var(--fg-muted); }
+.stat .value {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.stat .foot { font-size: var(--size-sm); color: var(--fg-dim); }
+
+/* ── Tables ──────────────────────────────────────────────────────────────── */
+
+.table-wrap { overflow-x: auto; }
+
+table.data { width: 100%; border-collapse: collapse; font-size: var(--size-body); }
+table.data th {
+  text-align: left;
+  font-size: var(--size-xs);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--fg-dim);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  background: var(--card);
+}
+table.data td {
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+  color: var(--fg);
+}
+table.data tbody tr:last-child td { border-bottom: 0; }
+table.data tbody tr { transition: background-color 100ms ease; }
+table.data tbody tr:hover { background: var(--card-hover); }
+table.data td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.data th.num { text-align: right; }
+table.data td.actions { width: 1%; white-space: nowrap; text-align: right; }
+table.data th.actions { width: 1%; }
+table.data .primary { display: flex; align-items: center; gap: var(--space-2); min-width: 0; flex-wrap: wrap; }
+table.data .primary .name { font-weight: 500; }
+table.data .sub { font-size: var(--size-sm); color: var(--fg-dim); }
+table.data td.actions .btn-row { display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: var(--space-2); }
+td.shrink, th.shrink { width: 1%; white-space: nowrap; }
+td.wide, th.wide { width: 42%; }
+.detail-row > td { padding: 0; background: transparent; }
+.detail-row:hover { background: transparent; }
+
+/* ── Badges: one state word in the tone it deserves ──────────────────────── */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card-hover);
+  color: var(--fg-muted);
+  font-size: var(--size-xs);
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.badge.ok { color: var(--ok); background: var(--ok-soft); border-color: transparent; }
+.badge.warn { color: var(--warn); background: var(--warn-soft); border-color: transparent; }
+.badge.bad { color: var(--bad); background: var(--bad-soft); border-color: transparent; }
+.badge.accent { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+.badge.violet { color: var(--violet); background: var(--violet-soft); border-color: transparent; }
+.badge .dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+/* ── Buttons: 30/26, 6-point corners; the filled one commits ─────────────── */
 
 .btn, button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 32px;
-  padding: 0 var(--space-3);
-  border: 1px solid transparent;
-  border-radius: var(--r-sm);
-  background: var(--surface);
+  height: 30px;
+  padding: 0 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--card);
   color: var(--fg);
-  font: 500 var(--fs-label)/1 var(--font);
+  font: inherit;
+  font-size: var(--size-body);
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  text-decoration: none;
-  transition: background-color .1s, border-color .1s, color .1s;
+  transition: background-color 120ms ease, border-color 120ms ease;
 }
-.btn:hover, button:hover { text-decoration: none; }
-.btn:focus-visible, button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.btn:disabled, button:disabled { opacity: .5; cursor: not-allowed; }
-
-/* The one action that commits. */
-.btn.primary, button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.btn.primary:hover, button.primary:hover { background: #bcd5fb; }
-/* Everything else that is a button but does not commit. */
-.btn, button { border-color: var(--line-strong); }
-.btn:hover, button:hover { background: var(--raised); }
-.btn.ghost, button.ghost { border-color: transparent; background: transparent; color: var(--muted); }
-.btn.ghost:hover, button.ghost:hover { background: var(--hover); color: var(--fg); }
-.btn.danger, button.danger { background: transparent; border-color: rgba(255, 180, 171, .45); color: var(--bad); }
-.btn.danger:hover, button.danger:hover { background: var(--bad-subtle); }
-.btn.quiet, button.quiet { border-color: transparent; background: transparent; color: var(--accent); padding: 0 var(--space-1); }
-.btn.quiet:hover, button.quiet:hover { background: var(--accent-subtle); }
-.btn.sm, button.sm { height: 28px; padding: 0 var(--space-2); font-size: var(--fs-caption); }
+.btn svg, button svg { width: 14px; height: 14px; fill: currentColor; opacity: 0.9; }
+.btn:hover, button:hover { background: var(--card-hover); border-color: var(--border-strong); color: var(--fg); }
+.btn:disabled, button:disabled { opacity: 0.5; cursor: default; }
+.btn.filled, button.filled, .btn.primary, button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.btn.filled:hover, button.filled:hover, .btn.primary:hover, button.primary:hover {
+  background: color-mix(in srgb, var(--accent) 88%, white);
+  border-color: transparent;
+  color: var(--accent-fg);
+}
+.btn.tonal, button.tonal { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+.btn.tonal:hover, button.tonal:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.btn.danger, button.danger { color: var(--bad); border-color: transparent; background: var(--bad-soft); }
+.btn.danger:hover, button.danger:hover { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
+.btn.ghost, button.ghost { background: transparent; border-color: transparent; color: var(--fg-muted); }
+.btn.ghost:hover, button.ghost:hover { background: var(--card-hover); color: var(--fg); }
+.btn.icon, button.icon { width: 30px; padding: 0; }
+.btn.sm, button.sm { height: 26px; padding: 0 8px; font-size: var(--size-sm); }
+.btn.sm.icon, button.sm.icon { width: 26px; padding: 0; }
 
 .btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .btn-row.end { justify-content: flex-end; }
 
-/* ── Cards: surface plus a hairline. No shadow, ever. ───────────────────── */
-
-.card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  padding: var(--space-5);
-}
-.card > * + * { margin-top: var(--space-4); }
-.card.flush { padding: 0; overflow: hidden; }
-.card.callout-danger { border-color: rgba(255, 180, 171, .35); background: var(--bad-subtle); }
-.card.notice-ok { border-color: rgba(168, 199, 250, .35); background: var(--accent-subtle); }
-
-
-.grow { flex: 1 1 auto; min-width: 0; }
-.row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
-.row.end { justify-content: flex-end; }
-.stack { display: grid; gap: var(--space-4); }
-.grid-2 { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
-
-/* ── Tables: headplane's density. 36px header, 10px rows, a hairline each. ─ */
-
-.table-wrap { overflow-x: auto; }
-.card.flush .table-wrap { padding: 0 var(--space-2); }
-table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: var(--fs-body); }
-th {
-  height: 36px;
-  padding: 0 var(--space-3);
-  text-align: left;
-  font-size: var(--fs-caption);
-  font-weight: 500;
-  color: var(--faint);
-  white-space: nowrap;
-}
-td { padding: 10px var(--space-3); vertical-align: middle; }
-tbody tr { border-top: 1px solid var(--line); }
-tbody tr:hover { background: var(--hover); }
-td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-th:first-child, td:first-child { padding-left: var(--space-3); }
-th:last-child, td:last-child { padding-right: var(--space-3); }
-td.actions { text-align: right; white-space: nowrap; width: 1%; }
-th.shrink, td.shrink { width: 1%; white-space: nowrap; }
-th.wide, td.wide { width: 42%; }
-td.actions .btn-row { flex-wrap: nowrap; justify-content: flex-end; }
-td.actions .btn, td.actions button { height: 26px; padding: 0 var(--space-2); font-size: var(--fs-caption); }
-.detail-row > td { padding: 0; background: transparent; }
-.detail-row:hover { background: transparent; }
-
-/* ── Fields: label above the control, as headplane draws them ───────────── */
+/* ── Fields: label above the control ─────────────────────────────────────── */
 
 form { margin: 0; }
-.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.field > label, .field > .label {
-  font-size: var(--fs-caption);
-  font-weight: 500;
-  color: var(--muted);
-}
-.field > input, .field > select, .field > textarea {
-  width: 100%;
-  height: 34px;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-sm);
-  background: var(--canvas);
-  color: var(--fg);
-  font: 400 var(--fs-label)/1.4 var(--font);
-  appearance: none;
-}
-.field > textarea { height: auto; min-height: 96px; padding: var(--space-2); font-family: var(--mono); font-size: var(--fs-caption); line-height: 1.5; resize: vertical; }
-.field > input:focus, .field > select:focus, .field > textarea:focus {
-  outline: 2px solid var(--focus);
-  outline-offset: -1px;
-  border-color: var(--accent);
-}
-.field > input::placeholder, .field > textarea::placeholder { color: var(--faint); }
-.field select option { background: var(--raised); color: var(--fg); }
 
-.form-grid { display: grid; gap: var(--space-3) var(--space-4); grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+input, select, textarea {
+  font: inherit;
+  font-size: var(--size-body);
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 6px 9px;
+  width: 100%;
+  min-height: 30px;
+}
+input[type="checkbox"] { width: auto; min-height: 0; accent-color: var(--accent); }
+textarea { min-height: 132px; font-family: var(--mono); font-size: var(--size-sm); resize: vertical; }
+input:hover, select:hover, textarea:hover { border-color: var(--border-strong); }
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+input::placeholder, textarea::placeholder { color: var(--fg-dim); }
+
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.field > label, .field > .label { font-size: var(--size-sm); font-weight: 500; color: var(--fg-muted); }
+.hint { font-size: var(--size-sm); color: var(--fg-dim); line-height: 1.45; }
+
+.check { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--size-body); color: var(--fg-muted); cursor: pointer; }
+.check input { flex: none; }
+
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-3); }
+.form-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.form-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .form-grid .wide { grid-column: 1 / -1; }
 .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 
-.check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-label); color: var(--muted); }
-.check input { width: 15px; height: 15px; accent-color: var(--accent); }
+/* ── Sections of one object: a row of links, the current one marked ──────── */
 
-/* ── Chips: 6-point corners, a tint of the state, never a pill ─────────── */
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 22px;
-  padding: 0 7px;
-  border-radius: var(--r-xs);
-  background: var(--raised);
-  color: var(--muted);
-  font-size: var(--fs-caption);
-  font-weight: 500;
-  white-space: nowrap;
-}
-.chip .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.chip.live, .chip.acked, .chip.running, .chip.active { background: var(--ok-subtle); color: var(--ok); }
-.chip.stale, .chip.offered, .chip.pending, .chip.suspended { background: var(--warn-subtle); color: var(--warn); }
-.chip.silent, .chip.failed, .chip.expired, .chip.stopped, .chip.conflict, .chip.deleted { background: var(--bad-subtle); color: var(--bad); }
-.chip.neutral { background: var(--raised); color: var(--muted); }
-.chip.accent { background: var(--accent-subtle); color: var(--accent); }
-
-/* ── Facts: label above value, in columns. No lines, no boxes. ─────────── */
-
-.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4) var(--space-5); margin: 0; }
-@media (max-width: 640px) { .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.facts > div { min-width: 0; }
-.facts dt { font-size: var(--fs-caption); color: var(--faint); margin-bottom: 2px; }
-.facts dd { margin: 0; font-size: var(--fs-label); color: var(--fg); overflow-wrap: anywhere; }
-
-/* ── Sections: a heading, one line of context, then the box ─────────────── */
-
-section { scroll-margin-top: 72px; }
-section + section { margin-top: var(--space-6); }
-.section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); }
-.card + .section-head, .grid-2 + .section-head, .table-wrap + .section-head { margin-top: var(--space-5); }
-.section-head .sub { color: var(--faint); font-size: var(--fs-caption); }
-.section-head .actions { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); max-width: 100%; }
-
-.section-nav { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-bottom: var(--space-5); }
+.section-nav { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .section-nav a {
   height: 28px;
   display: inline-flex;
   align-items: center;
-  padding: 0 var(--space-2);
-  border-radius: var(--r-xs);
-  font-size: var(--fs-caption);
-  color: var(--faint);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--size-body);
+  color: var(--fg-muted);
 }
-.section-nav a:hover { background: var(--hover); color: var(--fg); text-decoration: none; }
-.section-nav a[aria-current="page"] { background: var(--accent-subtle); color: var(--accent); }
+.section-nav a:hover { background: var(--card-hover); color: var(--fg); }
+.section-nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
 
-/* ── A note: the paragraph that would otherwise be a wall ──────────────── */
+/* ── Facts: label above value, in columns. No lines, no boxes. ──────────── */
 
-details { border-radius: var(--r-sm); }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-4); margin: 0; }
+.facts > div { min-width: 0; }
+.facts dt { font-size: var(--size-sm); color: var(--fg-dim); margin-bottom: 2px; }
+.facts dd { margin: 0; font-size: var(--size-body); color: var(--fg); overflow-wrap: anywhere; }
+
+/* ── A note: the paragraph that would otherwise be a wall ───────────────── */
+
+details { border-radius: var(--radius-sm); }
 details > summary {
   display: flex;
   align-items: center;
   gap: 6px;
   padding: var(--space-2) 0;
-  font-size: var(--fs-label);
-  color: var(--muted);
+  font-size: var(--size-body);
+  color: var(--fg-muted);
   cursor: pointer;
   list-style: none;
   width: fit-content;
 }
 details > summary::-webkit-details-marker { display: none; }
-details > summary::before { content: "▸"; font-size: 9px; color: var(--faint); }
+details > summary::before { content: "▸"; font-size: 9px; color: var(--fg-dim); }
 details[open] > summary::before { content: "▾"; }
-details[open] > summary:hover, details > summary:hover { color: var(--fg); }
-details > .body { padding: var(--space-2) 0 var(--space-3) 15px; display: grid; gap: var(--space-3); max-width: 100%; }
-details > .body > .card, details > .body > form > .card { max-width: calc(100vw - 64px); }
+details > summary:hover { color: var(--fg); }
+details > .body { padding: var(--space-2) 0 var(--space-3) 15px; display: flex; flex-direction: column; gap: var(--space-3); max-width: 100%; }
 
-/* A disclosure that behaves like a card, for a form hiding under a row. */
-/* A client's extra controls hang under its row. The bar is deliberately quiet:
-   a full-width filled strip under every client reads as a section divider and
-   drowns the table, so the summary is a small muted line and only the opened
-   panel gets a surface. */
+/* A client's extra controls hang under its row. The summary is a quiet caption:
+   a filled strip under every row reads as a section divider and drowns the
+   table, so only the opened panel gets a surface. */
 details.card-details { background: transparent; }
-details.card-details > summary {
-  padding: var(--space-1) var(--space-5) var(--space-3);
-  width: auto;
-  border: 0;
-  font-size: var(--fs-caption);
-  color: var(--muted);
-}
-details.card-details > summary:hover { color: var(--fg); }
+details.card-details > summary { padding: var(--space-1) var(--space-4) var(--space-3); font-size: var(--size-sm); }
 details.card-details > .body {
-  margin: 0 var(--space-5) var(--space-4);
+  margin: 0 var(--space-4) var(--space-4);
   padding: var(--space-4);
-  background: var(--canvas);
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
 }
 
-/* ── A body of text the box sent: a .conf, a link, an answer ──────────── */
+/* ── A body of text a box sent: a .conf, a link, an answer ──────────────── */
 
-pre.body {
+pre {
   margin: 0;
   padding: var(--space-3);
-  background: var(--canvas);
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   font-family: var(--mono);
-  font-size: var(--fs-caption);
-  line-height: 1.6;
-  color: var(--muted);
-  max-height: 320px;
-  overflow: auto;
+  font-size: var(--size-sm);
+  line-height: 1.55;
+  color: var(--fg-muted);
   white-space: pre-wrap;
   word-break: break-word;
+  max-height: 46vh;
+  overflow: auto;
+  user-select: text;
 }
 
-/* ── Callout, empty state, snackbar ───────────────────────────────────── */
+/* ── Callout, empty state, snackbar ──────────────────────────────────────── */
 
 .callout {
   display: flex;
   gap: var(--space-3);
   align-items: flex-start;
   padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-sm);
-  background: var(--surface);
-  font-size: var(--fs-label);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--card);
+  font-size: var(--size-body);
 }
 .callout .grow { line-height: 1.5; }
-.callout.warn { border-color: rgba(247, 220, 166, .35); background: var(--warn-subtle); color: var(--warn); }
-.callout.error { border-color: rgba(255, 180, 171, .35); background: var(--bad-subtle); color: var(--bad); }
+.callout.warn { border-color: color-mix(in srgb, var(--warn) 35%, transparent); background: var(--warn-soft); color: var(--warn); }
+.callout.error { border-color: color-mix(in srgb, var(--bad) 35%, transparent); background: var(--bad-soft); color: var(--bad); }
 
-.empty { padding: 40px var(--space-4); text-align: center; color: var(--muted); font-size: var(--fs-label); }
-.empty strong { display: block; color: var(--fg); font-weight: 600; margin-bottom: var(--space-1); }
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-5);
+  text-align: center;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+}
+.empty h3 { font-size: var(--size-lg); font-weight: 600; }
+.empty p, .empty .caption { color: var(--fg-muted); max-width: 58ch; }
+.empty ol { margin: 0; padding-left: var(--space-5); color: var(--fg-muted); text-align: left; display: flex; flex-direction: column; gap: var(--space-1); }
 
 .snackbar {
   position: fixed;
   left: 50%;
   bottom: var(--space-5);
   transform: translateX(-50%);
-  z-index: 30;
-  max-width: min(520px, calc(100vw - 32px));
-  padding: 10px var(--space-4);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-sm);
-  background: var(--raised-high);
+  background: var(--card);
+  border: 1px solid var(--border-strong);
   color: var(--fg);
-  font-size: var(--fs-label);
-  box-shadow: 0 8px 24px -8px rgba(0, 0, 0, .7);
+  padding: 9px var(--space-4);
+  border-radius: var(--radius);
+  font-size: var(--size-body);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+  z-index: 70;
+  max-width: min(560px, calc(100vw - 2 * var(--space-4)));
 }
-.snackbar.error { border-color: rgba(255, 180, 171, .4); color: var(--bad); }
+.snackbar.bad, .snackbar.error { border-color: var(--bad); color: var(--bad); }
 
-/* ── The one page that is a card in the middle ────────────────────────── */
-
-.signin { max-width: 340px; margin: 64px auto 96px; }
-.signin h1 { font-size: 20px; margin-bottom: var(--space-1); }
-.signin .sub { color: var(--muted); font-size: var(--fs-label); margin-bottom: var(--space-4); }
-
-/* ── Activity: one line each, the state at the right ──────────────────── */
+/* ── Activity: one line each, the state at the right ────────────────────── */
 
 .activity { list-style: none; margin: 0; padding: 0; }
 .activity li {
@@ -504,38 +627,17 @@ pre.body {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
-  padding: 10px var(--space-5);
-  border-top: 1px solid var(--line);
-  font-size: var(--fs-body);
+  padding: 10px var(--space-4);
+  border-top: 1px solid var(--border);
+  font-size: var(--size-body);
 }
 .activity li:first-child { border-top: 0; }
-.activity .when { margin-left: auto; color: var(--faint); font-size: var(--fs-caption); }
-
-td .names { display: flex; flex-direction: column; gap: 1px; }
-td .names .sub { color: var(--faint); font-size: var(--fs-caption); }
+.activity .when { margin-left: auto; color: var(--fg-dim); font-size: var(--size-sm); }
 
 /* ── The answer behind a read: closed until somebody wants it ───────────── */
 
-.read h3 { font-size: var(--fs-label); font-weight: 500; }
-.read details > summary { font-size: var(--fs-caption); color: var(--faint); }
-.read pre.body { max-height: 260px; margin-top: var(--space-2); }
-
-/* ── The few utilities the templates need ────────────────────────────────
- * They exist because style="..." is inert here: the page ships
- * style-src 'self', which the browser applies to style attributes too. Every
- * spacing decision lives in this file for that reason. */
-
-.mt-1 { margin-top: var(--space-1); }
-.mt-2 { margin-top: var(--space-2); }
-.mt-3 { margin-top: var(--space-3); }
-.mt-5 { margin-top: var(--space-5); }
-.mb-3 { margin-bottom: var(--space-3); }
-.mb-4 { margin-bottom: var(--space-4); }
-.row.end-align { align-items: flex-end; }
-.form-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.form-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.field.narrow { max-width: 260px; }
-.read details { margin-top: var(--space-1); }
+.read .card-head h3 { font-size: var(--size-body); }
+.read pre { max-height: 280px; }
 
 /* ── The panel a page action opens ────────────────────────────────────────
  * "Add a client" and "Issue a batch" are links to an anchor; the browser marks
@@ -543,49 +645,87 @@ td .names .sub { color: var(--faint); font-size: var(--fs-caption); }
  * labels can use the whole grid. Cancel is a link back to the page. */
 
 .target-panel { display: none; }
-.target-panel:target { display: block; margin-bottom: var(--space-4); }
-.target-panel:target + * { margin-top: 0; }
+.target-panel:target { display: block; }
+.target-panel .card { border-color: var(--accent-line); }
 
-/* ── On a phone: one column, no side columns, a nav that scrolls ───────── */
+/* ── The one page that is a card in the middle ──────────────────────────── */
 
-@media (max-width: 760px) {
-  .hide-sm { display: none; }
+.signin { max-width: 380px; margin: var(--space-6) auto 0; width: 100%; }
+.signin .card-body { gap: var(--space-3); padding: var(--space-5); }
+.signin h2 { font-size: var(--size-xl); font-weight: 600; letter-spacing: -0.02em; }
+.signin .caption { margin-top: -6px; }
+
+/* ── The few utilities the templates need ─────────────────────────────────
+ * They exist because style="..." is inert here: the page ships style-src
+ * 'self', which the browser applies to style attributes too. Every spacing
+ * decision lives in this file for that reason. */
+
+.grow { flex: 1 1 auto; min-width: 0; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.row.end { justify-content: flex-end; }
+.row.end-align { align-items: flex-end; }
+.grid-2 { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.stack { display: flex; flex-direction: column; gap: var(--space-3); }
+.field.narrow { max-width: 260px; }
+
+/* ── Narrow ──────────────────────────────────────────────────────────────── */
+
+/* Below a laptop the sidebar is a panel over the page, opened by the hamburger
+   in the top bar and closed by the scrim behind it or by following a link. */
+@media (max-width: 900px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 264px;
+    z-index: 45;
+    transform: translateX(-100%);
+    transition: transform 200ms ease;
+  }
+  .nav-check:checked ~ .shell .sidebar { transform: translateX(0); box-shadow: 24px 0 60px rgba(0, 0, 0, 0.5); }
+  .nav-check:checked ~ .shell .nav-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 40;
+  }
+  .btn.hamburger { display: inline-flex; }
+  .topbar { padding: 0 var(--space-4); }
+  main { padding: var(--space-4); gap: var(--space-4); }
+  .page-head .actions { margin-left: 0; width: 100%; }
 }
 
 @media (max-width: 640px) {
-  /* The bar keeps the brand and the account on one line and puts the sections
-   * on a second, full width, where they can be scrolled with a thumb. */
-  .topbar-inner {
-    flex-wrap: wrap;
-    height: auto;
-    min-height: 52px;
-    padding: var(--space-2) var(--space-4) 0;
-  }
-  .tabs-nav {
-    order: 3;
-    flex: 1 0 100%;
-    height: 40px;
-    margin: 0 calc(var(--space-4) * -1);
-    padding: 0 var(--space-4);
-  }
-  .tabs-nav a { padding: 0 var(--space-3); }
-  .who { display: none; }
-
+  /* Any element, not only a table cell: a row action that does not fit a phone
+     is marked col-hide and its page keeps the same action where it does fit. */
+  .col-hide { display: none; }
+  table.data th, table.data td { padding: var(--space-2) var(--space-3); }
+  .table-wrap { -webkit-overflow-scrolling: touch; }
+  /* Two figures to a row: four stacked is a screen of scrolling before the page
+     starts. */
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+  .stat { padding: var(--space-3); }
+  .stat .value { font-size: 19px; }
   .form-grid, .form-grid.two, .form-grid.three { grid-template-columns: 1fr; }
-  .page-header { flex-direction: column; align-items: stretch; }
-  .page-header .actions { justify-content: flex-start; }
-  .section-head .actions { margin-left: 0; }
-  .section-nav { flex-wrap: nowrap; overflow-x: auto; }
-  .facts { grid-template-columns: 1fr 1fr; }
-  table { min-width: 0; }
-  td, th { padding-left: var(--space-2); padding-right: var(--space-2); }
-  /* A name is one word: "edge-1" breaking after the hyphen is unreadable. */
-  td .names, td .names a, td .names span, td a { white-space: nowrap; }
-  main { padding: var(--space-4) var(--space-3) 48px; }
-  .activity li { padding-left: var(--space-4); padding-right: var(--space-4); }
+  /* Five sections wrap into two rows; a row that scrolls sideways hides the
+     last page with no sign that it exists. */
+  .section-nav { flex-wrap: wrap; }
+  .page-head { flex-direction: column; align-items: stretch; }
+  .page-head h2 { font-size: 18px; }
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+  .activity li { padding-left: var(--space-3); padding-right: var(--space-3); }
+  .signin { margin-top: var(--space-4); }
+  /* A thumb is not a cursor: every target grows to a size a finger can hit. */
+  .btn, button { height: 36px; padding: 0 12px; }
+  .btn.icon, button.icon { width: 36px; }
+  .btn.sm, button.sm { height: 32px; padding: 0 10px; }
+  .btn.sm.icon, button.sm.icon { width: 32px; padding: 0; }
+  input, select, textarea { min-height: 38px; }
+  .nav-item { padding: 9px var(--space-2); }
+  main { padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom)); }
 }
 
-@media (max-width: 420px) {
-  /* Below a narrow phone the wordmark costs more than it says. */
-  .brand .wordmark { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
 }

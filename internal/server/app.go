@@ -48,6 +48,7 @@ func (s *Server) App() *fiber.App {
 	app.Get("/login", s.loginPage)
 	app.Post("/login", s.loginSubmit)
 	app.Post("/logout", s.logout)
+	app.Post("/theme", s.toggleTheme)
 
 	// The one route an installation reaches. It is not unauthenticated: it
 	// carries a credential, and it is the only route without a session.

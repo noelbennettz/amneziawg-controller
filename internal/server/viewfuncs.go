@@ -97,6 +97,30 @@ func hasScope(scopes []string, want string) bool {
 	return false
 }
 
+// toneOf maps a state word onto one of the badge tones the stylesheet has. It
+// exists because a template must not put a data value into a class name: a class
+// is global, an event kind is a word like "login", and a collision between the
+// two is silent in the browser and absurd on the page (AGENTS.md records the one
+// that cost a session).
+//
+// The vocabulary is the wire's, so a state this table does not know is drawn
+// neutral rather than guessed at.
+func toneOf(state string) string {
+	switch state {
+	case "live", "active", "running", "acked", "enrolled", "ok", "command-acked":
+		return "ok"
+	case "stale", "offered", "pending", "queued", "suspended", "expired",
+		"contract-too-new", "login-failed", "command-expired", "join-key-revoked":
+		return "warn"
+	case "silent", "failed", "stopped", "conflict", "beat-refused", "revoked",
+		"store-error", "command-failed":
+		return "bad"
+	case "command-queued", "join-key-issued", "renamed", "rotated":
+		return "accent"
+	}
+	return "neutral"
+}
+
 // rowOf projects a row for the templates.
 func (s *Server) rowOf(row store.Installation) rowView {
 	now := float64(time.Now().Unix())
@@ -105,6 +129,7 @@ func (s *Server) rowOf(row store.Installation) rowView {
 		ID:         row.ID,
 		Name:       row.Name,
 		Status:     status,
+		Tone:       toneOf(status),
 		Since:      since(age),
 		Version:    row.Version,
 		Commit:     shortCommit(row.Commit),
@@ -134,6 +159,7 @@ func (s *Server) serverViews(row store.Installation, ctx cardCtx) []serverView {
 			Name:     server.Name,
 			Protocol: server.Protocol,
 			Status:   server.Status,
+			Tone:     toneOf(server.Status),
 			Endpoint: server.Endpoint,
 			Subnet:   server.Subnet,
 			PublicIP: server.PublicIP,
@@ -156,6 +182,7 @@ func (s *Server) clientViewOf(row store.Installation, sid string, client contrac
 		ID:           client.ID,
 		Name:         client.Name,
 		Status:       client.Status,
+		Tone:         toneOf(client.Status),
 		ClientIP:     client.ClientIP,
 		AllowedIPs:   client.AllowedIPs,
 		TrafficUsed:  client.TrafficUsed,
@@ -164,6 +191,8 @@ func (s *Server) clientViewOf(row store.Installation, sid string, client contrac
 	}
 	if client.SuspendAt != nil {
 		cv.SuspendAt = *client.SuspendAt
+		// A suspended client is not "active" whatever the box last called it.
+		cv.Tone = "warn"
 	}
 	read := func(name string) readCard {
 		view, ok := readViewByName(name)
@@ -217,6 +246,7 @@ func (s *Server) serverDetail(row store.Installation, sid string, ctx cardCtx) (
 				Name:         server.Name,
 				Protocol:     server.Protocol,
 				Status:       server.Status,
+				Tone:         toneOf(server.Status),
 				Endpoint:     server.Endpoint,
 				Subnet:       server.Subnet,
 				PublicIP:     server.PublicIP,
@@ -251,6 +281,7 @@ func (s *Server) commandViews(rowID string) []commandView {
 			Path:      cmd.Path,
 			State:     cmd.State,
 			StateWord: stateWord(cmd.State),
+			Tone:      toneOf(cmd.State),
 			Sentence:  sentenceOf(cmd),
 			When:      cmd.CreatedAt,
 			Attempts:  cmd.Attempts,

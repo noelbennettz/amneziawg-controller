@@ -77,11 +77,14 @@ func readKey(name, sid, cid string) string {
 // readResult is one read as a page shows it: the state of the command, how old
 // the answer is, and the body ready to display.
 type readResult struct {
-	Name   string
-	Label  string
-	Key    string
-	Scope  string
-	State  string
+	Name  string
+	Label string
+	Key   string
+	Scope string
+	State string
+	// Tone is the badge tone the state is drawn in; wrapOne decides it, so every
+	// card and the client reset path agree.
+	Tone   string
 	Status int
 	Error  string
 	Age    string
@@ -184,10 +187,7 @@ func (s *Server) fetchRead(c fiber.Ctx) error {
 	if _, err := s.queueOp(c, row, view.Op, sid, cid, "", readKey(name, sid, cid)); err != nil {
 		return err
 	}
-	back := formString(c, "back")
-	if !strings.HasPrefix(back, "/") || strings.HasPrefix(back, "//") {
-		back = "/installations/" + row.ID
-	}
+	back := safeBack(formString(c, "back"), "/installations/"+row.ID)
 	return c.Redirect().Status(fiber.StatusSeeOther).To(back)
 }
 

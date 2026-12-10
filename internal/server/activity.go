@@ -102,5 +102,19 @@ func (s *Server) activityViews(rowID string) []commandView {
 // wrapOne is wrap for a single read, which is how a client's three answers are
 // made.
 func (c cardCtx) wrapOne(read readResult) readCard {
+	read.Tone = readTone(read)
 	return readCard{readResult: read, RowID: c.RowID, CSRF: c.CSRF, Back: c.Back}
+}
+
+// readTone is the badge tone of a read: a fresh answer takes the colour of its
+// outcome, and a read still in flight the colour of its state.
+func readTone(read readResult) string {
+	switch {
+	case read.Fresh && read.Error != "":
+		return "bad"
+	case read.Fresh:
+		return "ok"
+	default:
+		return toneOf(read.State)
+	}
 }

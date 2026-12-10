@@ -24,7 +24,7 @@ itself and reports on the next beat.
                           └───────── commands in the reply ────────┘
 ```
 
-![The fleet: one row per installation, its standing, what it holds, and the page's one action](docs/fleet.png)
+![The fleet: four figures over one row per installation — its standing, its last beat, what it holds and its build](docs/fleet.png)
 
 ## Quick start
 
