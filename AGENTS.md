@@ -98,6 +98,10 @@ as images. Things that only a screenshot shows:
 - a layout rule can lose to a later one at equal specificity: `.hamburger {
   display: none }` came before `.btn { display: inline-flex }`, so a hamburger sat
   in the desktop top bar. Name the element the rule is about (`.btn.hamburger`).
+- the top bar carries a form (the theme switch) on **every** page, so a
+  `page.click('button[type="submit"]')` presses it and not the form under the
+  cursor: address a form by its action. It cost two sessions, once on the login
+  page and once on the first-run page.
 - a `:target` panel scrolled into view lands under the sticky bar unless it
   carries a `scroll-margin-top`; the panel's own heading and Cancel disappear.
 - at 390px a table's action column is the first thing to fall off the right edge,

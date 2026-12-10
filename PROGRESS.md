@@ -34,6 +34,46 @@ Files: the Go module under `cmd/` and `internal/`, `Dockerfile`,
 (`e2e.sh`, `check-licences.sh`, `prune-runs.sh`), `.github/workflows/` (six),
 the eight documents plus this one, `LICENSE`, `THIRD_PARTY_NOTICES.md`.
 
+### Eighth pass, 2026-12-10 — the first run is the installation's first run
+
+The panel used to invent a password on its first start and print it to the log.
+The installation does something better and this now does the same, because the two
+are read next to each other and an operator should not learn two habits.
+
+A panel with no operator password answers nothing but `/status`, `/api/register`
+and a one-time `/setup?token=…` page. The token is minted at startup, printed once,
+good for an hour, replaced - never extended - by the next start, and only its
+digest reaches `state.json`. The page asks for the password (twelve characters, no
+`changeme`), and for the login name too when `CONTROLLER_USER` is not configured.
+One deliberate difference from the installation: the enrolment route stays
+reachable during the first run, because a fleet enrols before an operator has
+finished the start and that route carries a credential of its own.
+
+Changing a password now has the same doors: the environment (`CONTROLLER_PASSWORD`
+is hashed on start and replaces a hash it does not match, and it beats a pending
+first run), the first-run page, and `reset-password` on the container - a generated
+password printed once, the session key rotated so every session ends, refused while
+`CONTROLLER_PASSWORD` is set, and documented as run with the panel stopped because
+a running one holds its copy of `state.json`.
+
+Tests: `internal/server/setup_test.go` (a first start serves the setup page and
+nothing else - 303 for a page, 503 for JSON, 403 for a wrong token with the
+sentence about the log; the form refuses a short password, a mismatch and a missing
+name; the good form stores the pair, spends the link and the login works; the setup
+write is limited like the login) and `cmd/awg-controller/config_test.go` (a first
+start mints a link and no password, an environment password closes a pending first
+run, the floor holds, `reset-password` prints a new password and rotates the session
+key). `scripts/e2e.sh` grew the same block against the real image on port 18444:
+**61 checks**. A browser pass finished a real first run: `/` → the setup page, the
+link without a token says where the current one is, the form stores the password
+and lands on `/login`, the chosen name signs in, and the spent link no longer opens
+the page.
+
+Docs: README's quick start is now the page flow with `reset-password` beside it;
+DOCS has the four ways a password changes and the states a start can be in; the
+compose files, AGENTS, SECURITY and the "locked out" entry follow. The pngs are
+unchanged; the setup page is the same shell, centred card.
+
 ### Seventh pass, 2026-12-10 — six languages, the count pass, and what a search found
 
 The panel now speaks the same six languages as `amneziawg-ui` — English, Russian,
