@@ -23,12 +23,6 @@ const setupPath = "/setup"
 // and for CONTROLLER_PASSWORD, which is checked where it is read.
 const MinPasswordLength = 12
 
-// setupTokenTTL is how long the printed link stays usable. It is measured from
-// the moment it is printed, and every start prints a new one: an expired token
-// costs a restart rather than a lockout, and a restart is what an operator who
-// lost the link was going to do anyway.
-const setupTokenTTL = time.Hour
-
 // pendingSetup is the state the gate, the login page and the setup page ask.
 func (s *Server) pendingSetup() bool { return s.store.SetupPending() }
 
