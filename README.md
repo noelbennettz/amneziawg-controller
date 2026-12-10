@@ -31,12 +31,28 @@ Chinese. The browser's `Accept-Language` picks one; there is no switch to forget
 
 ## Quick start
 
-Two commands. The first start generates the operator password and prints it once.
+Set the operator's password first. The environment is the only place it is set,
+and a start that sees a value the stored hash does not match replaces it — the
+same line is how you change it later:
+
+```yaml
+    environment:
+      CONTROLLER_PASSWORD: "twelve characters or more"
+```
 
 ```sh
 docker compose up -d
+```
+
+Leave the variable out and the first start generates a password and prints it
+exactly once. Both paths store an argon2id hash in the volume and nothing else:
+
+```sh
 docker compose logs app | grep -A6 'generated one'
 ```
+
+There is no page for it and one operator only: `CONTROLLER_USER` (default
+`admin`) is the login name, and changing either variable takes a restart.
 
 Then open <http://127.0.0.1:8443/>, sign in, and **Join keys → Issue** a key for
 each box. On every installation, put the panel's registration URL and that key in

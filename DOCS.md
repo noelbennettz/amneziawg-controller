@@ -293,7 +293,7 @@ join key. Restore the volume and the fleet together, or not at all.
 | `CONTROLLER_PORT` | `8443` | listen port |
 | `CONTROLLER_DATA_DIR` | `/var/lib/awg-controller` | where `state.json` and `secret.key` live |
 | `CONTROLLER_USER` | `admin` | the operator's login name |
-| `CONTROLLER_PASSWORD` | generated | twelve characters at least; hashed on start. Unset on the first start, one is generated and printed once |
+| `CONTROLLER_PASSWORD` | generated | twelve characters at least, `changeme` refused; hashed on start and replaced when it differs. See [The password](#the-password-and-the-only-three-ways-it-changes) |
 | `CONTROLLER_SESSION_HOURS` | `12` | how long a login lasts |
 | `CONTROLLER_TLS_CERT`, `CONTROLLER_TLS_KEY` | — | terminate TLS in the process; both or neither |
 | `CONTROLLER_SECURE_COOKIE` | `false` | mark the session cookie `Secure` without owning a certificate, for a proxy that terminates TLS |
@@ -307,6 +307,25 @@ rather than ignored: a typo in `CONTROLLER_TRUST_PROXY` would otherwise look lik
 a working deployment whose refusal throttle counts the proxy's address.
 `CONTROLLER_PASSWORD` is refused when it is shorter than twelve characters or is
 `changeme`, and it replaces the stored hash on the start that differs from it.
+
+### The password, and the only three ways it changes
+
+The panel has one operator and no user management. The login name is
+`CONTROLLER_USER` (default `admin`) and it is read from the environment on every
+start, not stored. The password is stored in the volume as an argon2id hash
+(19 MiB, t=2, p=1), and the environment is the written intent that the volume is
+brought into line with:
+
+| What the environment says | What happens on start |
+|---|---|
+| `CONTROLLER_PASSWORD` set, twelve characters or more | hashed and stored, or replaced when the stored hash does not already match it. This is how a password is chosen *and* how it is changed |
+| `CONTROLLER_PASSWORD` unset, no hash in the volume | a password is generated and printed to the log exactly once |
+| `CONTROLLER_PASSWORD` unset, a hash already in the volume | nothing: the stored password stays. There is no way back to "no password" except a volume without `state.json` |
+
+Two consequences an operator should know before the first start: the value lives
+in `docker-compose.yml` (or a `.env` beside it), so treat that file as a
+credential; and a copy of the volume is a copy of the hash, which is why a restore
+of an old `state.json` also restores the password it had.
 
 ## docker compose parameters
 
