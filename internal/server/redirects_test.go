@@ -42,16 +42,31 @@ func TestAFormReturnsToThePageItWasOn(t *testing.T) {
 		form   url.Values
 		expect string
 	}{
-		{"a new client", base + "/clients",
-			url.Values{"name": {"phone"}}, base + "/clients"},
-		{"the client editor", base + "/clients/" + cid + "/update",
-			url.Values{"allowed_ips": {"0.0.0.0/0"}}, base + "/clients"},
-		{"the server settings", base + "/update",
-			url.Values{"endpoint": {"vpn.example.com"}}, base + "/settings"},
-		{"a new server", "/installations/" + rowID + "/servers",
-			url.Values{"name": {"hk-02"}}, "/installations/" + rowID + "/instance"},
-		{"the hand-written console", "/installations/" + rowID + "/command",
-			url.Values{"method": {"GET"}, "path": {"/api/servers"}}, "/installations/" + rowID + "/advanced"},
+		{
+			"a new client", base + "/clients",
+			url.Values{"name": {"phone"}},
+			base + "/clients",
+		},
+		{
+			"the client editor", base + "/clients/" + cid + "/update",
+			url.Values{"allowed_ips": {"0.0.0.0/0"}},
+			base + "/clients",
+		},
+		{
+			"the server settings", base + "/update",
+			url.Values{"endpoint": {"vpn.example.com"}},
+			base + "/settings",
+		},
+		{
+			"a new server", "/installations/" + rowID + "/servers",
+			url.Values{"name": {"hk-02"}},
+			"/installations/" + rowID + "/instance",
+		},
+		{
+			"the hand-written console", "/installations/" + rowID + "/command",
+			url.Values{"method": {"GET"}, "path": {"/api/servers"}},
+			"/installations/" + rowID + "/advanced",
+		},
 	}
 	for _, c := range cases {
 		form := url.Values{"csrf": {csrf}}

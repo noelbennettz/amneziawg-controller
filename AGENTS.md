@@ -84,7 +84,14 @@ The rules that keep it from turning back into a pile:
 **Looking at the UI.** Never judge it from the HTML. This machine has Chrome
 (`/usr/bin/google-chrome`) and node (`tools/node/bin`); `puppeteer-core` drives it
 against the running container, logs in, and saves screenshots that are then read
-as images. Things that only a screenshot shows:
+as images. `docs/*.png` come from a live demo, not from an empty panel: issue four
+join keys through the panel with the labels you want, then beat scripted documents
+at `/api/register` with a throwaway `main` under `internal/harness/cmd/` (it is the
+only importer of the internal harness), spacing the beats five seconds apart so
+the row's observed interval is five, and let the boxes you want stale or silent go
+quiet — `live` is two intervals, `stale` five, `silent` beyond. Delete the throwaway
+after the pictures; the recipe is here because it took three attempts to line the
+states up. Things that only a screenshot shows:
 
 - the CSP is `style-src 'self'`, so a `style=` attribute in a template is **dead
   code** - the browser drops it silently. Styling lives in `app.css`, spacing

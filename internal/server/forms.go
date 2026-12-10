@@ -168,9 +168,17 @@ func formList(c fiber.Ctx, name string) []string {
 // tunnel parameters it has no business choosing.
 var (
 	obfuscationNumbers = []struct{ field, key string }{
-		{"jc", "Jc"}, {"jmin", "Jmin"}, {"jmax", "Jmax"},
-		{"s1", "S1"}, {"s2", "S2"}, {"s3", "S3"}, {"s4", "S4"},
-		{"h1", "H1"}, {"h2", "H2"}, {"h3", "H3"}, {"h4", "H4"},
+		{"jc", "Jc"},
+		{"jmin", "Jmin"},
+		{"jmax", "Jmax"},
+		{"s1", "S1"},
+		{"s2", "S2"},
+		{"s3", "S3"},
+		{"s4", "S4"},
+		{"h1", "H1"},
+		{"h2", "H2"},
+		{"h3", "H3"},
+		{"h4", "H4"},
 	}
 	// The 3.x knobs that may be a number or an "a-b" range, which is why they
 	// travel as strings the installation parses itself.

@@ -1,6 +1,6 @@
 # AmneziaWG Controller — operator handbook
 
-This document describes AmneziaWG Controller **2026.12.09** and the wire it
+This document describes AmneziaWG Controller **2026.12.10** and the wire it
 speaks, `api_version` 4. `README.md` is the two-minute version; this is the one
 to come back to.
 
@@ -19,10 +19,12 @@ When this document says "installation", it means an
 - [Rotation, revocation and restores](#rotation-revocation-and-restores)
 - [Environment variables](#environment-variables)
 - [docker compose parameters](#docker-compose-parameters)
+- [Verifying a published image](#verifying-a-published-image)
 - [TLS and the reverse proxy](#tls-and-the-reverse-proxy)
 - [Limits](#limits)
 - [Troubleshooting](#troubleshooting)
 - [Removal](#removal)
+- [The wire](#the-wire)
 
 ## What the panel holds
 
@@ -74,7 +76,8 @@ restored volume, a deliberate rotation — but no other box can.
 
 ## The pages
 
-The panel is thirteen pages drawn on the server, and it contains no script: every
+The panel is fifteen pages drawn on the server — thirteen behind the login, plus
+`/login` and the first run's `/setup` — and it contains no script: every
 control is a form, a link or a native element, so it works with scripting off and
 there is nothing to load before the first pixel. Its shell, its components and its
 colours are the ones `amneziawg-ui`'s own panel uses — a fixed sidebar carrying the
@@ -317,6 +320,8 @@ argon2id hash (19 MiB, t=2, p=1). Nothing is ever stored in the clear, and the
 panel never invents a password: a credential a server generated and wrote to a log
 is a credential in a log that outlives the container.
 
+![The first run: the one-time link's page, with the name field a deployment that set no CONTROLLER_USER is asked for](docs/setup.png)
+
 | State on start | What the panel does |
 |---|---|
 | a hash in the volume, `CONTROLLER_PASSWORD` unset | nothing: the operator signs in. A leftover first run is closed |
@@ -366,6 +371,31 @@ password it had.
 | `volumes` | `data:/var/lib/awg-controller`. A host directory works the same way |
 | `restart` | `unless-stopped`; the process drains its connections on `SIGTERM` |
 | `cap_add`, `devices`, `sysctls`, `network_mode` | none of them. This service needs no capability, no tunnel device and no host network |
+
+## Verifying a published image
+
+Every image is signed keylessly with cosign by the workflow that built it, and an
+SPDX software bill of materials rides along as an attestation. Both are bound to
+the digest rather than the tag. cosign v3 is what reads them — a v2 binary reports
+"no signatures found", because the bundle is a v3 OCI index:
+
+```sh
+IMG=ghcr.io/noelbennettz/amneziawg-controller:latest
+ID='^https://github.com/noelbennettz/amneziawg-controller/\.github/workflows/docker\.yml@refs/heads/main$'
+
+cosign verify "$IMG" \
+  --certificate-identity-regexp "$ID" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+cosign verify-attestation --type spdxjson "$IMG" \
+  --certificate-identity-regexp "$ID" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+The first prints the claims and the digest they were made over; the second prints
+the SBOM inside the attestation. A digest — from `docker buildx imagetools
+inspect`, or the one a compose file pins — verifies the same way in place of the
+tag.
 
 ## TLS and the reverse proxy
 

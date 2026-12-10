@@ -21,8 +21,10 @@ func seedRows(tb testing.TB, st *Store, n int) {
 			APIVersion: contract.APIVersion,
 			Version:    "bench", Commit: "bench",
 			TotalServers: 1, TotalClients: 2, ActiveServers: 1,
-			Controller: contract.InstanceController{Mode: "push", RPC: true,
-				Scopes: []string{"instance", "servers", "clients", "traffic", "diagnostics"}},
+			Controller: contract.InstanceController{
+				Mode: "push", RPC: true,
+				Scopes: []string{"instance", "servers", "clients", "traffic", "diagnostics"},
+			},
 		}}
 		if got := st.ApplyBeat(beat, HashToken(keys[0].Token), "192.0.2.1"); got.Outcome != BeatEnrolled {
 			tb.Fatalf("enrol %d: %+v", i, got)

@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+
 	"github.com/gofiber/fiber/v3"
 
 	"amneziawg-controller/internal/contract"

@@ -128,13 +128,17 @@ func TestTheSetupPageFinishesTheFirstRun(t *testing.T) {
 	if status, _ := postedTo(t, client, "/setup", short); status != http.StatusBadRequest {
 		t.Errorf("a short password = %d, want 400", status)
 	}
-	mismatch := url.Values{"csrf": {csrf}, "token": {token}, "user": {"ops"},
-		"password": {"a long enough password"}, "confirm": {"another one, long too"}}
+	mismatch := url.Values{
+		"csrf": {csrf}, "token": {token}, "user": {"ops"},
+		"password": {"a long enough password"}, "confirm": {"another one, long too"},
+	}
 	if status, _ := postedTo(t, client, "/setup", mismatch); status != http.StatusBadRequest {
 		t.Errorf("a mismatched confirmation = %d, want 400", status)
 	}
-	noName := url.Values{"csrf": {csrf}, "token": {token},
-		"password": {"a long enough password"}, "confirm": {"a long enough password"}}
+	noName := url.Values{
+		"csrf": {csrf}, "token": {token},
+		"password": {"a long enough password"}, "confirm": {"a long enough password"},
+	}
 	if status, _ := postedTo(t, client, "/setup", noName); status != http.StatusBadRequest {
 		t.Errorf("a first run with no name = %d, want 400", status)
 	}
@@ -142,8 +146,10 @@ func TestTheSetupPageFinishesTheFirstRun(t *testing.T) {
 		t.Fatal("a refused form closed the first run")
 	}
 
-	form := url.Values{"csrf": {csrf}, "token": {token}, "user": {"ops"},
-		"password": {"a long enough password"}, "confirm": {"a long enough password"}}
+	form := url.Values{
+		"csrf": {csrf}, "token": {token}, "user": {"ops"},
+		"password": {"a long enough password"}, "confirm": {"a long enough password"},
+	}
 	status, location := postedTo(t, client, "/setup", form)
 	if status != http.StatusSeeOther || location != "/login" {
 		t.Fatalf("POST /setup = %d to %q, want 303 to /login", status, location)
@@ -186,8 +192,10 @@ func TestTheSetupPageIsLimitedLikeTheLogin(t *testing.T) {
 	}
 	csrf := cookieValue(jar, csrfCookie)
 
-	attempt := url.Values{"csrf": {csrf}, "token": {"wrong"}, "user": {"ops"},
-		"password": {"a long enough password"}, "confirm": {"a long enough password"}}
+	attempt := url.Values{
+		"csrf": {csrf}, "token": {"wrong"}, "user": {"ops"},
+		"password": {"a long enough password"}, "confirm": {"a long enough password"},
+	}
 	for i := 0; i < 5; i++ {
 		postedTo(t, client, "/setup", attempt)
 	}

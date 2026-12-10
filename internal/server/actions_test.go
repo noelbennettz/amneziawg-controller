@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/base64"
 	"io"
 	"net/http"
 	"net/url"
@@ -110,6 +111,11 @@ func TestAClientActionQueuesTheRightRoute(t *testing.T) {
 			t.Errorf("%s was never queued", key)
 		}
 	}
+}
+
+// base64Decode is what the store does to a command body before it is queued.
+func base64Decode(encoded string) ([]byte, error) {
+	return base64.StdEncoding.DecodeString(encoded)
 }
 
 // decodeCommandBody is the JSON a command carries, base64 decoded.

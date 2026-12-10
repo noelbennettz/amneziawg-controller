@@ -17,10 +17,6 @@ func base64Encode(raw string) string {
 
 // base64Decode is the same in reverse, for the places that read a body back:
 // a page showing an answer, and a test asserting on one.
-func base64Decode(encoded string) ([]byte, error) {
-	return base64.StdEncoding.DecodeString(encoded)
-}
-
 // serverName finds the name the last beat gave a server, so a command's label
 // says "hk-01" rather than an id nobody recognises.
 func (s *Server) serverName(row store.Installation, sid string) string {
