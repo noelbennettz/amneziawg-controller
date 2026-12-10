@@ -354,7 +354,7 @@ SETUP_BASE="http://127.0.0.1:${SETUP_PORT}"
 SETUP=("${NAME}-setup" "${VOLUME}-setup")
 docker rm -f "${SETUP[0]}" >/dev/null 2>&1 || true
 docker volume rm -f "${SETUP[1]}" >/dev/null 2>&1 || true
-trap 'docker rm -f "$NAME" "${SETUP[0]}" >/dev/null 2>&1 || true; docker volume rm -f "$VOLUME" "${SETUP[1]}" >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
+trap 'docker rm -f "$NAME" "${SETUP[0]}" "${NAME}-hashed" >/dev/null 2>&1 || true; docker volume rm -f "$VOLUME" "${SETUP[1]}" "${VOLUME}-hashed" >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
 docker run -d --name "${SETUP[0]}" -p "127.0.0.1:${SETUP_PORT}:8443" \
 	-e CONTROLLER_INSECURE_HTTP=true \
 	-v "${SETUP[1]}:/var/lib/awg-controller" \
@@ -395,5 +395,42 @@ grep -q 'Fleet' "$work/body" || fail "the page after the first run is not the fl
 ok "the first run is finished by the page and by nothing else"
 docker rm -f "${SETUP[0]}" >/dev/null 2>&1
 docker volume rm -f "${SETUP[1]}" >/dev/null 2>&1
+
+printf '\n== a password pasted as a hash\n'
+# A compose file can carry the hash instead of the plaintext: hash-password
+# prints one, and a start that sees a value beginning $argon2id$ stores it as
+# given rather than hashing the hash.
+HASHED_PORT=${HASHED_PORT:-18445}
+HASHED_BASE="http://127.0.0.1:${HASHED_PORT}"
+hash=$(printf '%s\n' "$PASSWORD" | docker run --rm -i "$IMAGE" hash-password | head -1)
+case "$hash" in
+"\$argon2id\$v=19\$"*) ok "hash-password printed an argon2id hash" ;;
+*) fail "hash-password printed '$hash'" ;;
+esac
+docker run -d --name "${NAME}-hashed" -p "127.0.0.1:${HASHED_PORT}:8443" \
+	-e CONTROLLER_INSECURE_HTTP=true -e "CONTROLLER_PASSWORD=$hash" \
+	-v "${VOLUME}-hashed:/var/lib/awg-controller" \
+	"$IMAGE" >/dev/null
+deadline=$(($(date +%s) + 60))
+until curl -fsS -o /dev/null "${HASHED_BASE}/status" 2>/dev/null; do
+	if [ "$(date +%s)" -ge "$deadline" ]; then
+		docker logs "${NAME}-hashed" >&2
+		fail "the container with a pasted hash never answered /status"
+	fi
+	sleep 1
+done
+docker logs "${NAME}-hashed" >"$work/hashed.log" 2>&1
+grep -q 'as a hash and stored exactly as given' "$work/hashed.log" ||
+	fail "the start did not report taking the hash as given"
+ok "a pasted hash is stored as given"
+hashed_jar="$work/hashed-jar"
+check "GET /login with a pasted hash" 200 -c "$hashed_jar" "${HASHED_BASE}/login"
+csrf=$(csrf_of)
+check "the plaintext of a pasted hash signs in" 303 -b "$hashed_jar" -c "$hashed_jar" -X POST \
+	--data-urlencode "csrf=$csrf" --data-urlencode "user=admin" \
+	--data-urlencode "password=$PASSWORD" "${HASHED_BASE}/login"
+check "the fleet page after a pasted hash" 200 -b "$hashed_jar" -c "$hashed_jar" "${HASHED_BASE}/"
+docker rm -f "${NAME}-hashed" >/dev/null 2>&1
+docker volume rm -f "${VOLUME}-hashed" >/dev/null 2>&1
 
 printf '\nPASS: the image answers the wire in CONTRACT.md, and a first start finishes only on its page\n'

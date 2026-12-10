@@ -51,8 +51,17 @@ docker compose run --rm app reset-password   # prints a new password, ends every
 
 `CONTROLLER_PASSWORD` in the environment is the other way, for a deployment that
 would rather not touch the page: it is hashed on start, replaced when it differs,
-and it beats the link. `CONTROLLER_USER` names the operator — set, it is left out
-of the setup form; unset, the page asks for one.
+and it beats the link. A value that starts with `$argon2id$` is taken as a hash,
+so the plaintext never has to sit in the file:
+
+```sh
+printf '%s' 'twelve characters or more' | docker run --rm -i \
+  ghcr.io/noelbennettz/amneziawg-controller:latest hash-password
+```
+
+Every `$` in a compose file is an interpolation — write each one as `$$`.
+`CONTROLLER_USER` names the operator: set, it is left out of the setup form;
+unset, the page asks for one.
 
 Then sign in and **Join keys → Issue** a key for each box. On every installation,
 put the panel's registration URL and that key in its environment and restart it:

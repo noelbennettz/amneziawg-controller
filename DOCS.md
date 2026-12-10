@@ -293,7 +293,7 @@ join key. Restore the volume and the fleet together, or not at all.
 | `CONTROLLER_PORT` | `8443` | listen port |
 | `CONTROLLER_DATA_DIR` | `/var/lib/awg-controller` | where `state.json` and `secret.key` live |
 | `CONTROLLER_USER` | the name chosen on the first run, else `admin` | the operator's login name; set, the setup page leaves the field out |
-| `CONTROLLER_PASSWORD` | unset | twelve characters at least, `changeme` refused; hashed on start and replaced when it differs. Unset, the first run is finished on a one-time link. See [The first run](#the-first-run-and-the-four-ways-a-password-changes) |
+| `CONTROLLER_PASSWORD` | unset | twelve characters at least, `changeme` refused; hashed on start and replaced when it differs. A value beginning `$argon2id$` is taken as a hash (`hash-password` prints one). Unset, the first run is finished on a one-time link. See [The first run](#the-first-run-and-the-four-ways-a-password-changes) |
 | `CONTROLLER_SESSION_HOURS` | `12` | how long a login lasts |
 | `CONTROLLER_TLS_CERT`, `CONTROLLER_TLS_KEY` | — | terminate TLS in the process; both or neither |
 | `CONTROLLER_SECURE_COOKIE` | `false` | mark the session cookie `Secure` without owning a certificate, for a proxy that terminates TLS |
@@ -320,7 +320,7 @@ is a credential in a log that outlives the container.
 | State on start | What the panel does |
 |---|---|
 | a hash in the volume, `CONTROLLER_PASSWORD` unset | nothing: the operator signs in. A leftover first run is closed |
-| `CONTROLLER_PASSWORD` set, twelve characters or more | hashes it and stores it, or replaces a hash it does not match. This is how a password is chosen *and* changed from the environment |
+| `CONTROLLER_PASSWORD` set, twelve characters or more | hashes it and stores it, or replaces a hash it does not match. This is how a password is chosen *and* changed from the environment. A value that begins `$argon2id$` is stored as given, so the plaintext need not be in the file |
 | no hash, `CONTROLLER_PASSWORD` unset | mints a setup token, prints `/setup?token=…` once, and answers nothing but `/status`, `/api/register` and that page until an operator chooses a password there. The token is good for an hour and every start mints a new one — the old link stops working rather than the operator being locked out |
 | `reset-password` on the container | replaces the hash with a generated password, prints it once, and rotates the session key so every session ends |
 
@@ -334,7 +334,19 @@ docker compose start app
 ```
 
 It refuses when `CONTROLLER_PASSWORD` is set, because the next start would replace
-what it wrote. The first-run page is the one write reachable without a session, so
+what it wrote.
+
+A hash made elsewhere is accepted too, which is how a compose file avoids holding
+the plaintext. The hash is checked before it is trusted — the format, the argon2id
+parameters (a hash asking for 4 GiB is refused rather than run on every login) and
+that it is not a hash of `changeme` — and it is stored byte for byte:
+
+```sh
+printf '%s' 'twelve characters or more' | docker run --rm -i amneziawg-controller hash-password
+```
+
+Every `$` in a compose file is an interpolation, so the pasted value writes each
+one as `$$`. The first-run page is the one write reachable without a session, so
 a wrong token there counts against the address exactly as a wrong password does.
 
 Two consequences an operator should know before the first start: the setup link

@@ -68,6 +68,8 @@ func main() {
 	switch command {
 	case "":
 		err = run(cfg)
+	case "hash-password":
+		err = hashPassword(os.Stdin, os.Stdout)
 	case "reset-password":
 		err = resetPassword(cfg, os.Stdout)
 	case "help", "-h", "--help":
@@ -89,6 +91,9 @@ func usage(w io.Writer) {
 	fmt.Fprintln(w, "Without a command it starts the panel and serves the web UI.")
 	fmt.Fprintln(w, "")
 	fmt.Fprintln(w, "Commands:")
+	fmt.Fprintln(w, "  hash-password    read a password from stdin, print its argon2id hash: put that")
+	fmt.Fprintln(w, "                   in CONTROLLER_PASSWORD (every $ becomes $$ in compose) and the")
+	fmt.Fprintln(w, "                   plaintext never reaches the file or `docker inspect`")
 	fmt.Fprintln(w, "  reset-password   replace the operator password with a generated one, print it,")
 	fmt.Fprintln(w, "                   and end every session. Stop the panel first: a running one")
 	fmt.Fprintln(w, "                   holds its copy of state.json and would write over this.")

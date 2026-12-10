@@ -188,7 +188,7 @@ import upwards is a package that is doing two things.
 | `CONTROLLER_PORT` | `8443` | listen port |
 | `CONTROLLER_DATA_DIR` | `/var/lib/awg-controller` | `state.json`, `secret.key` |
 | `CONTROLLER_USER` | chosen on the first run, else `admin` | operator login name; set, the setup page leaves the field out |
-| `CONTROLLER_PASSWORD` | unset | at least 12 characters, `changeme` refused; hashed on start and replaced when the environment differs. Never generated: a first start with no password prints a one-time `/setup?token=` link instead, and the panel serves only `/status`, `/api/register` and that page until one is chosen |
+| `CONTROLLER_PASSWORD` | unset | at least 12 characters, `changeme` refused; hashed on start and replaced when the environment differs. A value beginning `$argon2id$` is a hash (`hash-password` prints one) and is stored as given, after `ValidHash` checks the format and the parameter ceilings and refuses a hash of `changeme`. Never generated: a first start with no password prints a one-time `/setup?token=` link instead, and the panel serves only `/status`, `/api/register` and that page until one is chosen |
 | `CONTROLLER_SESSION_HOURS` | `12` | session lifetime |
 | `CONTROLLER_TLS_CERT`, `CONTROLLER_TLS_KEY` | — | terminate TLS in-process |
 | `CONTROLLER_TRUST_PROXY` | `false` | read the client address from `X-Forwarded-For` |

@@ -34,6 +34,11 @@ services:
       # Leave it out on the first start and the log prints a one-time
       # /setup?token= link instead: the panel answers nothing but /status and
       # that page until a password is chosen there.
+      #
+      # A value beginning $argon2id$ is taken as a hash, which is how the
+      # plaintext stays out of this file:
+      #   printf '%s' 'twelve characters' | docker run --rm -i IMAGE hash-password
+      # Every $ in a compose file is an interpolation: write each one as $$.
       # CONTROLLER_PASSWORD: "at-least-twelve-characters"
       # CONTROLLER_USER: "admin"
       # How long a login lasts.

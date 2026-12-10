@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -90,27 +91,28 @@ func bootstrapPassword(st *store.Store, cfg settings) error {
 	operator := st.Operator()
 
 	if cfg.Password != "" {
-		if len(cfg.Password) < minPasswordLength {
-			return fmt.Errorf("CONTROLLER_PASSWORD is %d characters; this panel guards every installation in the fleet, so twelve is the floor", len(cfg.Password))
-		}
-		if strings.EqualFold(cfg.Password, "changeme") {
-			return errors.New("CONTROLLER_PASSWORD is the default password of every tutorial; choose another one")
+		hash, preHashed, err := operatorHash(cfg.Password)
+		if err != nil {
+			return err
 		}
 		if operator.PasswordHash != "" {
-			if ok, err := server.VerifyPassword(operator.PasswordHash, cfg.Password); err == nil && ok {
-				// The stored hash already is what the environment says. A
-				// leftover first run must not lock the operator out of the
-				// panel they have just configured.
+			if operator.PasswordHash == hash {
+				// The volume already is what the environment says. A leftover
+				// first run must not lock the operator out of the panel they
+				// have just configured.
 				if st.SetupPending() {
 					st.ClearSetup()
 					st.Sync()
 				}
 				return nil
 			}
-		}
-		hash, err := server.HashPassword(cfg.Password)
-		if err != nil {
-			return err
+			if ok, err := server.VerifyPassword(operator.PasswordHash, cfg.Password); err == nil && ok {
+				if st.SetupPending() {
+					st.ClearSetup()
+					st.Sync()
+				}
+				return nil
+			}
 		}
 		// A name chosen on the first-run page survives an environment that
 		// does not name one.
@@ -123,7 +125,11 @@ func bootstrapPassword(st *store.Store, cfg settings) error {
 		}
 		st.SetOperatorPassword(name, hash)
 		st.Sync()
-		log.Printf("the operator password was taken from CONTROLLER_PASSWORD and stored as a hash")
+		if preHashed {
+			log.Printf("the operator password was taken from CONTROLLER_PASSWORD as a hash and stored exactly as given")
+		} else {
+			log.Printf("the operator password was taken from CONTROLLER_PASSWORD and stored as a hash")
+		}
 		return nil
 	}
 
@@ -175,6 +181,74 @@ func announceSetup(w io.Writer, user, token string, expires time.Time) {
 	fmt.Fprintln(w, " environment and restart: an environment password beats this link.")
 	fmt.Fprintln(w, line)
 	fmt.Fprintln(w)
+}
+
+// operatorHash is what CONTROLLER_PASSWORD amounts to. A value that looks like
+// an argon2id hash is taken as one - that is what `hash-password` prints, and
+// pasting it keeps the plaintext out of the compose file and out of
+// `docker inspect` - and anything else is a plaintext this start hashes.
+//
+// A pasted hash is checked before it is trusted: it comes from a file, it is
+// verified on every login, and a hash asking for 4 GiB must be refused rather
+// than run.
+func operatorHash(value string) (string, bool, error) {
+	if strings.HasPrefix(value, "$argon2id$") {
+		if err := server.ValidHash(value); err != nil {
+			return "", true, fmt.Errorf("CONTROLLER_PASSWORD looks like an argon2id hash but is not one this service will run (%v); make it with `hash-password`", err)
+		}
+		if ok, _ := server.VerifyPassword(value, "changeme"); ok {
+			return "", true, errors.New(`CONTROLLER_PASSWORD is a hash of "changeme", the default password of every tutorial; choose another one`)
+		}
+		return value, true, nil
+	}
+	if len(value) < minPasswordLength {
+		return "", false, fmt.Errorf("CONTROLLER_PASSWORD is %d characters; this panel guards every installation in the fleet, so twelve is the floor", len(value))
+	}
+	if strings.EqualFold(value, "changeme") {
+		return "", false, errors.New("CONTROLLER_PASSWORD is the default password of every tutorial; choose another one")
+	}
+	hash, err := server.HashPassword(value)
+	return hash, false, err
+}
+
+// hashPassword prints the argon2id hash of a password read from stdin, which is
+// what a compose file carries instead of the plaintext. The password is read
+// from stdin and never from an argument: an argument is in the shell history and
+// in the process list of every machine the command ran on.
+func hashPassword(r io.Reader, w io.Writer) error {
+	password, err := readPassword(r)
+	if err != nil {
+		return err
+	}
+	hash, err := server.HashPassword(password)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(w, hash)
+	fmt.Fprintln(w, "")
+	fmt.Fprintln(w, "Put it in the compose file as the value of CONTROLLER_PASSWORD. A `$` in a")
+	fmt.Fprintln(w, "compose file is an interpolation, so every one of them is written as `$$`.")
+	return nil
+}
+
+// readPassword is one line of stdin, without its newline: a trailing newline is
+// what a shell hands over and not part of what the operator typed.
+func readPassword(r io.Reader) (string, error) {
+	line, err := bufio.NewReader(r).ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return "", err
+	}
+	line = strings.TrimRight(line, "\r\n")
+	if line == "" {
+		return "", errors.New("no password on stdin: pipe one in, e.g. `printf '%s' 'twelve characters' | <container> hash-password`")
+	}
+	if len(line) < minPasswordLength {
+		return "", fmt.Errorf("that password is %d characters; twelve is the floor", len(line))
+	}
+	if strings.EqualFold(line, "changeme") {
+		return "", errors.New(`"changeme" is the default password of every tutorial; choose another one`)
+	}
+	return line, nil
 }
 
 // randomToken is 32 bytes of base64url: a link nobody can guess, short enough to
