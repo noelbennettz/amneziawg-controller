@@ -22,7 +22,10 @@ versions=$(api "/user/packages/container/${PACKAGE}/versions?per_page=100" \
 	--jq '.[] | "\(.id)\t\(.created_at)\t\((.metadata.container.tags // []) | join(","))"')
 
 latest=$(printf '%s\n' "$versions" | awk -F'\t' '$3 ~ /(^|,)latest(,|$)/ {print $2; exit}')
-[ -n "$latest" ] || { echo "no version carries the latest tag" >&2; exit 1; }
+[ -n "$latest" ] || {
+	echo "no version carries the latest tag" >&2
+	exit 1
+}
 centre=$(date -u -d "$latest" +%s)
 
 keep=""
