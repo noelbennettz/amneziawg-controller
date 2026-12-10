@@ -74,6 +74,15 @@ DOCS has the four ways a password changes and the states a start can be in; the
 compose files, AGENTS, SECURITY and the "locked out" entry follow. The pngs are
 unchanged; the setup page is the same shell, centred card.
 
+Then the same day, the gap that question found: the installation lets a compose
+file carry a hash instead of the plaintext, and this did not. `hash-password`
+reads a password from stdin and prints the argon2id hash; `CONTROLLER_PASSWORD`
+that begins `$argon2id$` is stored as given - checked first by `server.ValidHash`
+(format, the same parameter ceilings a stored hash is held to, and not a hash of
+`changeme`), because a string from a file is verified on every login. The parse
+moved into `parseHash` and `VerifyPassword`, `ValidHash` and the check share it.
+`scripts/e2e.sh` has the real case on port 18445 and **66 checks** now.
+
 ### Seventh pass, 2026-12-10 — six languages, the count pass, and what a search found
 
 The panel now speaks the same six languages as `amneziawg-ui` — English, Russian,
