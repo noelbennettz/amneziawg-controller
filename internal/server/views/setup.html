@@ -1,0 +1,32 @@
+{{define "setup"}}
+<div class="signin">
+  <div class="card">
+    <div class="card-body">
+      <h2>{{t "First start"}}</h2>
+      {{if .SetupExpired}}
+      <p class="caption">{{t "This link is no longer valid. The current one is in the container log — search for /setup?token= — and restarting the container prints a new one."}}</p>
+      <div class="btn-row"><a class="btn" href="/login">{{t "Back to the fleet"}}</a></div>
+      {{else}}
+      <p class="caption">{{t "No operator password is set yet. Choose one here to finish the first run. The link that brought you here works once and expires an hour after it was printed."}}</p>
+      {{if .SetupProblem}}<p class="warn-text caption">{{.SetupProblem}}</p>{{end}}
+      <form method="post" action="{{.Path}}" class="stack">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <input type="hidden" name="token" value="{{.SetupToken}}">
+        {{if .ChooseUser}}
+        <label class="field"><span class="label">{{t "Operator name"}}</span>
+          <input type="text" name="user" value="{{.SetupName}}" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        </label>
+        {{end}}
+        <label class="field"><span class="label">{{t "New password (at least 12 characters)"}}</span>
+          <input type="password" name="password" autocomplete="new-password" minlength="12" required autofocus>
+        </label>
+        <label class="field"><span class="label">{{t "Repeat the password"}}</span>
+          <input type="password" name="confirm" autocomplete="new-password" minlength="12" required>
+        </label>
+        <button type="submit" class="filled">{{t "Save the password"}}</button>
+      </form>
+      {{end}}
+    </div>
+  </div>
+</div>
+{{end}}

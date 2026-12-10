@@ -50,7 +50,7 @@ response they are given.
 
 | Attack | Answer |
 |--------|--------|
-| Password guessing | argon2id at 19 MiB / t=2 / p=1, so each attempt costs the attacker time and the service memory; five failures from one address inside fifteen minutes block it, and a generated password is 24 characters of base64url |
+| Password guessing | argon2id at 19 MiB / t=2 / p=1, so each attempt costs the attacker time and the service memory; five failures from one address inside fifteen minutes block it, a password `reset-password` generates is 24 characters of base64url, and a setup token is 256 bits; only its digest is stored |
 | Credential stuffing against the beat | uniform `401`, constant-time hash comparison, per-source throttle, one event per refusal |
 | A leaked join key | single use, expires, counted per newly bound `instance_id`; a used key is worthless |
 | Cross-site request forgery | double-submit cookie on every session route that changes state; the beat carries no cookie and needs none |

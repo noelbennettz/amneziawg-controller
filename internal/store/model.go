@@ -30,11 +30,18 @@ type state struct {
 }
 
 // Operator is the one login this service has. The password is a PHC string; the
-// plaintext lives in the environment and once in the startup log, never here.
+// plaintext never reaches this package.
+//
+// A first start has no password: SetupTokenHash holds the digest of a token
+// minted at startup and printed to the log once, and while it is there the panel
+// serves the setup page and nothing else. Only the digest is kept, because the
+// file sits on the volume and a copy of it must not be a way in.
 type Operator struct {
-	User         string  `json:"user"`
-	PasswordHash string  `json:"password_hash"`
-	UpdatedAt    float64 `json:"updated_at"`
+	User           string  `json:"user"`
+	PasswordHash   string  `json:"password_hash"`
+	UpdatedAt      float64 `json:"updated_at"`
+	SetupExpires   float64 `json:"setup_expires,omitempty"`
+	SetupTokenHash string  `json:"setup_token_sha256,omitempty"`
 }
 
 // Installation is one enrolled box, as the last beat described it.

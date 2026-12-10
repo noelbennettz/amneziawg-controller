@@ -24,6 +24,7 @@ const (
 	EventJoinKeyIssued  = "join-key-issued"
 	EventJoinKeyRevoked = "join-key-revoked"
 	EventLogin          = "login"
+	EventSetup          = "setup"
 	EventLoginFailed    = "login-failed"
 	EventRevoked        = "revoked"
 	EventRotated        = "rotated"

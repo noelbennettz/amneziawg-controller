@@ -31,32 +31,31 @@ Chinese. The browser's `Accept-Language` picks one; there is no switch to forget
 
 ## Quick start
 
-Set the operator's password first. The environment is the only place it is set,
-and a start that sees a value the stored hash does not match replaces it — the
-same line is how you change it later:
-
-```yaml
-    environment:
-      CONTROLLER_PASSWORD: "twelve characters or more"
-```
+Start it and finish the first run in the browser. The first start writes no
+password: it prints a one-time link, and until you use it the panel answers
+nothing but `/status` and that page.
 
 ```sh
 docker compose up -d
+docker compose logs app | grep -A8 'first start'
 ```
 
-Leave the variable out and the first start generates a password and prints it
-exactly once. Both paths store an argon2id hash in the volume and nothing else:
+Open `http://127.0.0.1:8443/setup?token=…` from that output and choose the
+password (twelve characters or more). The link works once and expires an hour
+after it was printed; restarting the container prints a new one.
 
 ```sh
-docker compose logs app | grep -A6 'generated one'
+docker compose stop app
+docker compose run --rm app reset-password   # prints a new password, ends every session
 ```
 
-There is no page for it and one operator only: `CONTROLLER_USER` (default
-`admin`) is the login name, and changing either variable takes a restart.
+`CONTROLLER_PASSWORD` in the environment is the other way, for a deployment that
+would rather not touch the page: it is hashed on start, replaced when it differs,
+and it beats the link. `CONTROLLER_USER` names the operator — set, it is left out
+of the setup form; unset, the page asks for one.
 
-Then open <http://127.0.0.1:8443/>, sign in, and **Join keys → Issue** a key for
-each box. On every installation, put the panel's registration URL and that key in
-its environment and restart it:
+Then sign in and **Join keys → Issue** a key for each box. On every installation,
+put the panel's registration URL and that key in its environment and restart it:
 
 ```yaml
     environment:

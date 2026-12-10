@@ -49,7 +49,7 @@ func (s *Server) queueCommand(c fiber.Ctx) error {
 	// strings that alias the connection's buffer, and the next request on that
 	// connection writes over it.
 	label := strings.Clone(c.FormValue("label"))
-	if _, err := s.store.QueueCommand(rowID, method, path, body, label, s.cfg.User); err != nil {
+	if _, err := s.store.QueueCommand(rowID, method, path, body, label, s.userName()); err != nil {
 		return fail(fiber.StatusBadRequest, "%s", err.Error())
 	}
 	// Wake the beat waiting for this box, so the work leaves now rather than at
@@ -70,7 +70,7 @@ func (s *Server) renameInstallation(c fiber.Ctx) error {
 	if name == "" {
 		return fail(fiber.StatusBadRequest, "a name is not empty")
 	}
-	if !s.store.Rename(c.Params("id"), name, s.cfg.User) {
+	if !s.store.Rename(c.Params("id"), name, s.userName()) {
 		return fail(fiber.StatusNotFound, "no such installation")
 	}
 	return c.Redirect().Status(fiber.StatusSeeOther).To("/installations/" + c.Params("id"))
@@ -85,7 +85,7 @@ func (s *Server) deleteInstallation(c fiber.Ctx) error {
 	if err := s.checkCSRF(c); err != nil {
 		return err
 	}
-	if !s.store.DeleteInstallation(c.Params("id"), s.cfg.User) {
+	if !s.store.DeleteInstallation(c.Params("id"), s.userName()) {
 		return fail(fiber.StatusNotFound, "no such installation")
 	}
 	return c.Redirect().Status(fiber.StatusSeeOther).To("/")

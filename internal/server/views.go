@@ -77,6 +77,14 @@ type view struct {
 	CanClients bool
 	Scopes     string
 
+	// The first-run page: the token in the link, what is wrong with what was
+	// posted, and whether this start lets the operator name themselves.
+	SetupToken   string
+	SetupExpired bool
+	ChooseUser   bool
+	SetupName    string
+	SetupProblem string
+
 	Keys     []keyView
 	Issued   []store.IssuedKey
 	DefUses  int
@@ -264,6 +272,19 @@ func (s *Server) baseView(c fiber.Ctx) view {
 	// page that lied, and there is exactly one place to keep honest.
 	s.fillCounts(&data)
 	return data
+}
+
+// userName is the login name in force: what the environment configures, else the
+// name chosen on the first-run page, else the default. It is read on every call
+// because a restart may have changed the environment under a stored name.
+func (s *Server) userName() string {
+	if s.cfg.User != "" {
+		return s.cfg.User
+	}
+	if user := s.store.Operator().User; user != "" {
+		return user
+	}
+	return "admin"
 }
 
 // text is one sentence in a page's language. A page whose title is a box's own

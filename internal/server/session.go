@@ -55,7 +55,7 @@ func (s *Server) sessionUser(c fiber.Ctx) (string, bool) {
 	if err != nil || time.Now().Unix() > expiry {
 		return "", false
 	}
-	if subtle.ConstantTimeCompare([]byte(user), []byte(s.cfg.User)) != 1 {
+	if subtle.ConstantTimeCompare([]byte(user), []byte(s.userName())) != 1 {
 		return "", false
 	}
 	return user, true

@@ -38,12 +38,27 @@ func (s *Server) App() *fiber.App {
 		if s.secure(c) {
 			c.Set("Strict-Transport-Security", "max-age=31536000")
 		}
+		// A panel with no operator password is closed except for its health,
+		// the setup page and the route an installation enrols on. A navigation
+		// goes to the page that finishes the first run; a request for data is
+		// told what is missing.
+		if s.pendingSetup() && !setupAllowed(c.Path()) {
+			if strings.HasPrefix(c.Path(), "/api/") {
+				return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{
+					"error": "the panel has no operator password yet: open " + setupPath + " with the token printed at startup",
+				})
+			}
+			return c.Redirect().Status(fiber.StatusSeeOther).To(setupPath)
+		}
 		return c.Next()
 	})
 
 	app.Get("/status", s.status)
 	app.Get("/static/app.css", s.stylesheet)
 	app.Get("/static/icon.svg", s.icon)
+
+	app.Get(setupPath, s.showSetup)
+	app.Post(setupPath, s.submitSetup)
 
 	app.Get("/login", s.loginPage)
 	app.Post("/login", s.loginSubmit)

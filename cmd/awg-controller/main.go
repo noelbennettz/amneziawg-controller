@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"os/signal"
@@ -54,13 +55,112 @@ func main() {
 	log.SetFlags(log.LstdFlags | log.LUTC)
 	log.SetPrefix("awg-controller: ")
 
+	command := ""
+	if len(os.Args) > 1 {
+		command = strings.TrimSpace(os.Args[1])
+	}
+
 	cfg, err := fromEnv()
 	if err != nil {
 		log.Fatalf("configuration: %v", err)
 	}
-	if err := run(cfg); err != nil {
+
+	switch command {
+	case "":
+		err = run(cfg)
+	case "reset-password":
+		err = resetPassword(cfg, os.Stdout)
+	case "help", "-h", "--help":
+		usage(os.Stdout)
+		return
+	default:
+		fmt.Fprintf(os.Stderr, "unknown command %q\n\n", command)
+		usage(os.Stderr)
+		os.Exit(2)
+	}
+	if err != nil {
 		log.Fatalf("%v", err)
 	}
+}
+
+// usage lists the commands and what they are for.
+func usage(w io.Writer) {
+	fmt.Fprintf(w, "Usage: %s [command]\n\n", filepath.Base(os.Args[0]))
+	fmt.Fprintln(w, "Without a command it starts the panel and serves the web UI.")
+	fmt.Fprintln(w, "")
+	fmt.Fprintln(w, "Commands:")
+	fmt.Fprintln(w, "  reset-password   replace the operator password with a generated one, print it,")
+	fmt.Fprintln(w, "                   and end every session. Stop the panel first: a running one")
+	fmt.Fprintln(w, "                   holds its copy of state.json and would write over this.")
+	fmt.Fprintln(w, "  help             print this")
+	fmt.Fprintln(w, "")
+	fmt.Fprintln(w, "The first start writes no password: it prints a one-time /setup?token= link")
+	fmt.Fprintln(w, "instead, and the panel answers nothing but /status and that page until an")
+	fmt.Fprintln(w, "operator chooses one. CONTROLLER_PASSWORD in the environment is the other way,")
+	fmt.Fprintln(w, "and it beats both the link and a generated one.")
+}
+
+// resetPassword is the way back in when the password is gone: a generated one,
+// printed once, and a new session key so every session the old password issued
+// ends. It refuses when CONTROLLER_PASSWORD is set, because the environment
+// would overwrite the hash on the next start and the operator would be told a
+// password that does not work.
+func resetPassword(cfg settings, out io.Writer) error {
+	if cfg.Password != "" {
+		return errors.New("CONTROLLER_PASSWORD is set in this environment, and the environment beats the stored hash: remove it and restart, or set the password you want there")
+	}
+	dir := cfg.DataDir
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("data directory %s: %w", dir, err)
+	}
+	st, err := store.Open(filepath.Join(dir, "state.json"))
+	if err != nil {
+		return err
+	}
+	st.Start()
+	defer st.Close()
+
+	password, err := randomPassword()
+	if err != nil {
+		return err
+	}
+	hash, err := server.HashPassword(password)
+	if err != nil {
+		return err
+	}
+	st.ResetPassword(hash)
+	st.Sync()
+	if err := rotateSessionKey(filepath.Join(dir, "secret.key")); err != nil {
+		return err
+	}
+
+	operator := st.Operator()
+	name := operator.User
+	if cfg.User != "" {
+		name = cfg.User
+	}
+	if name == "" {
+		name = defaultUserName
+	}
+	fmt.Fprintf(out, "New operator password: %s\n", password)
+	fmt.Fprintf(out, "Stored as an argon2id hash in %s, and every session is ended.\n", filepath.Join(dir, "state.json"))
+	fmt.Fprintf(out, "Login name: %s\n", name)
+	fmt.Fprintln(out, "Start the panel again to use it.")
+	return nil
+}
+
+// rotateSessionKey replaces the cookie signing key. Every session signed with
+// the old one stops verifying, which is what "end every session" means for a
+// key that lives on the volume.
+func rotateSessionKey(path string) error {
+	key := make([]byte, 32)
+	if _, err := rand.Read(key); err != nil {
+		return err
+	}
+	if err := os.WriteFile(path, []byte(base64.RawURLEncoding.EncodeToString(key)+"\n"), 0o600); err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	return nil
 }
 
 // run is main without the exit codes, so a test could drive it.

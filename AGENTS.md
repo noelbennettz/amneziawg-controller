@@ -183,8 +183,8 @@ import upwards is a package that is doing two things.
 |----------|---------|---------|
 | `CONTROLLER_PORT` | `8443` | listen port |
 | `CONTROLLER_DATA_DIR` | `/var/lib/awg-controller` | `state.json`, `secret.key` |
-| `CONTROLLER_USER` | `admin` | operator login name |
-| `CONTROLLER_PASSWORD` | generated | at least 12 characters, `changeme` refused; hashed on start and replaced when the environment differs. Generated on a first start with none, and printed exactly once |
+| `CONTROLLER_USER` | chosen on the first run, else `admin` | operator login name; set, the setup page leaves the field out |
+| `CONTROLLER_PASSWORD` | unset | at least 12 characters, `changeme` refused; hashed on start and replaced when the environment differs. Never generated: a first start with no password prints a one-time `/setup?token=` link instead, and the panel serves only `/status`, `/api/register` and that page until one is chosen |
 | `CONTROLLER_SESSION_HOURS` | `12` | session lifetime |
 | `CONTROLLER_TLS_CERT`, `CONTROLLER_TLS_KEY` | — | terminate TLS in-process |
 | `CONTROLLER_TRUST_PROXY` | `false` | read the client address from `X-Forwarded-For` |
@@ -194,8 +194,9 @@ import upwards is a package that is doing two things.
 | `CONTROLLER_ENROL_HOURS` | `24` | default join-key lifetime |
 
 Two rules on these: a value that changes what the service trusts (TLS, proxy)
-is refused if malformed rather than ignored, and the generated password is
-printed to the log exactly once, on the start that generated it.
+is refused if malformed rather than ignored, and no credential is ever invented
+and written to a log - the first run prints a link, and `reset-password` prints
+a password once, on the machine that asked for it.
 
 ## CI to add with the first code
 

@@ -35,7 +35,7 @@ func (s *Server) queueOp(c fiber.Ctx, row store.Installation, opName, sid, cid, 
 	if rawBody != "" {
 		rawBody = base64Encode(rawBody)
 	}
-	cmd, err := s.store.QueueCommand(row.ID, op.Method, path, rawBody, label, s.cfg.User)
+	cmd, err := s.store.QueueCommand(row.ID, op.Method, path, rawBody, label, s.userName())
 	if err != nil {
 		return store.Command{}, fail(fiber.StatusBadRequest, "%s", err.Error())
 	}

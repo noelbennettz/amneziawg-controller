@@ -2,9 +2,11 @@
 # reverse proxy in front of it on the same host.
 #
 #   docker compose up -d
-#   docker compose logs app | grep -A6 'generated one'
+#   docker compose logs app | grep -A8 'first start'
 #
-# The log line is the operator password on the first start; it is printed once.
+# The log line carries a one-time /setup?token= link: the first start writes no
+# password, and the panel answers nothing but /status and that page until one is
+# chosen there.
 #
 # Why CONTROLLER_INSECURE_HTTP: the process is not terminating TLS here, and
 # without either a certificate or this switch it refuses to start. It only
@@ -23,7 +25,7 @@ services:
       - "127.0.0.1:8443:8443/tcp"
     environment:
       CONTROLLER_PORT: "8443"
-      # Leave it out and the first start generates one and prints it once.
+      # Leave it out and the first start prints a one-time /setup?token= link.
       # CONTROLLER_PASSWORD: "at-least-twelve-characters"
       CONTROLLER_INSECURE_HTTP: "true"
     volumes:

@@ -31,8 +31,9 @@ services:
       # Where state.json and secret.key live. Keep it at the volume mount below.
       # CONTROLLER_DATA_DIR: "/var/lib/awg-controller"
       # The one login. Twelve characters at least; "changeme" is refused.
-      # Leave it out on the first start and the generated password is printed
-      # once, in the log.
+      # Leave it out on the first start and the log prints a one-time
+      # /setup?token= link instead: the panel answers nothing but /status and
+      # that page until a password is chosen there.
       # CONTROLLER_PASSWORD: "at-least-twelve-characters"
       # CONTROLLER_USER: "admin"
       # How long a login lasts.

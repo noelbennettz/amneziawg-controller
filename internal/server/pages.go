@@ -63,6 +63,11 @@ func (s *Server) staticFile(c fiber.Ctx, name, contentType string) error {
 
 // loginPage is the way in.
 func (s *Server) loginPage(c fiber.Ctx) error {
+	if s.pendingSetup() {
+		// There is no password to log in with yet: the first-run page is the
+		// only thing that can finish this installation.
+		return c.Redirect().Status(fiber.StatusSeeOther).To(setupPath)
+	}
 	if _, ok := s.sessionUser(c); ok {
 		return c.Redirect().Status(fiber.StatusSeeOther).To("/")
 	}
@@ -91,7 +96,7 @@ func (s *Server) loginSubmit(c fiber.Ctx) error {
 
 	operator := s.store.Operator()
 	ok := false
-	if subtleEqual(c.FormValue("user"), s.cfg.User) && operator.PasswordHash != "" {
+	if subtleEqual(c.FormValue("user"), s.userName()) && operator.PasswordHash != "" {
 		if verified, err := VerifyPassword(operator.PasswordHash, c.FormValue("password")); err == nil && verified {
 			ok = true
 		}
@@ -104,8 +109,8 @@ func (s *Server) loginSubmit(c fiber.Ctx) error {
 	}
 
 	s.limiter.succeeded(source)
-	s.issueSession(c, s.cfg.User)
-	s.store.AddEvent(store.Event{Kind: store.EventLogin, Actor: s.cfg.User, IP: source})
+	s.issueSession(c, s.userName())
+	s.store.AddEvent(store.Event{Kind: store.EventLogin, Actor: s.userName(), IP: source})
 	return c.Redirect().Status(fiber.StatusSeeOther).To("/")
 }
 

@@ -292,8 +292,8 @@ join key. Restore the volume and the fleet together, or not at all.
 |---|---|---|
 | `CONTROLLER_PORT` | `8443` | listen port |
 | `CONTROLLER_DATA_DIR` | `/var/lib/awg-controller` | where `state.json` and `secret.key` live |
-| `CONTROLLER_USER` | `admin` | the operator's login name |
-| `CONTROLLER_PASSWORD` | generated | twelve characters at least, `changeme` refused; hashed on start and replaced when it differs. See [The password](#the-password-and-the-only-three-ways-it-changes) |
+| `CONTROLLER_USER` | the name chosen on the first run, else `admin` | the operator's login name; set, the setup page leaves the field out |
+| `CONTROLLER_PASSWORD` | unset | twelve characters at least, `changeme` refused; hashed on start and replaced when it differs. Unset, the first run is finished on a one-time link. See [The first run](#the-first-run-and-the-four-ways-a-password-changes) |
 | `CONTROLLER_SESSION_HOURS` | `12` | how long a login lasts |
 | `CONTROLLER_TLS_CERT`, `CONTROLLER_TLS_KEY` | — | terminate TLS in the process; both or neither |
 | `CONTROLLER_SECURE_COOKIE` | `false` | mark the session cookie `Secure` without owning a certificate, for a proxy that terminates TLS |
@@ -308,24 +308,39 @@ a working deployment whose refusal throttle counts the proxy's address.
 `CONTROLLER_PASSWORD` is refused when it is shorter than twelve characters or is
 `changeme`, and it replaces the stored hash on the start that differs from it.
 
-### The password, and the only three ways it changes
+### The first run, and the four ways a password changes
 
 The panel has one operator and no user management. The login name is
-`CONTROLLER_USER` (default `admin`) and it is read from the environment on every
-start, not stored. The password is stored in the volume as an argon2id hash
-(19 MiB, t=2, p=1), and the environment is the written intent that the volume is
-brought into line with:
+`CONTROLLER_USER` when the environment sets one, otherwise the name chosen on the
+first-run page, otherwise `admin`. The password is stored in the volume as an
+argon2id hash (19 MiB, t=2, p=1). Nothing is ever stored in the clear, and the
+panel never invents a password: a credential a server generated and wrote to a log
+is a credential in a log that outlives the container.
 
-| What the environment says | What happens on start |
+| State on start | What the panel does |
 |---|---|
-| `CONTROLLER_PASSWORD` set, twelve characters or more | hashed and stored, or replaced when the stored hash does not already match it. This is how a password is chosen *and* how it is changed |
-| `CONTROLLER_PASSWORD` unset, no hash in the volume | a password is generated and printed to the log exactly once |
-| `CONTROLLER_PASSWORD` unset, a hash already in the volume | nothing: the stored password stays. There is no way back to "no password" except a volume without `state.json` |
+| a hash in the volume, `CONTROLLER_PASSWORD` unset | nothing: the operator signs in. A leftover first run is closed |
+| `CONTROLLER_PASSWORD` set, twelve characters or more | hashes it and stores it, or replaces a hash it does not match. This is how a password is chosen *and* changed from the environment |
+| no hash, `CONTROLLER_PASSWORD` unset | mints a setup token, prints `/setup?token=…` once, and answers nothing but `/status`, `/api/register` and that page until an operator chooses a password there. The token is good for an hour and every start mints a new one — the old link stops working rather than the operator being locked out |
+| `reset-password` on the container | replaces the hash with a generated password, prints it once, and rotates the session key so every session ends |
 
-Two consequences an operator should know before the first start: the value lives
-in `docker-compose.yml` (or a `.env` beside it), so treat that file as a
-credential; and a copy of the volume is a copy of the hash, which is why a restore
-of an old `state.json` also restores the password it had.
+`reset-password` is run with the panel stopped: a running one holds its copy of
+`state.json` and would write over the result.
+
+```sh
+docker compose stop app
+docker compose run --rm app reset-password
+docker compose start app
+```
+
+It refuses when `CONTROLLER_PASSWORD` is set, because the next start would replace
+what it wrote. The first-run page is the one write reachable without a session, so
+a wrong token there counts against the address exactly as a wrong password does.
+
+Two consequences an operator should know before the first start: the setup link
+sits in the container log for up to an hour (only its digest is on the volume), and
+a copy of the volume is a copy of the hash — a restored `state.json` restores the
+password it had.
 
 ## docker compose parameters
 
@@ -401,8 +416,10 @@ it is `live` and the command still does not leave, a proxy in front is cutting t
 hold — see [TLS and the reverse proxy](#tls-and-the-reverse-proxy).
 
 **Locked out of the login.** The password is in the volume as a hash and cannot be
-recovered. Set `CONTROLLER_PASSWORD` in the environment and restart: the panel
-replaces the stored hash on the start that differs from it.
+recovered. Two ways back: set `CONTROLLER_PASSWORD` in the environment and restart
+(the panel replaces the stored hash on the start that differs from it), or run
+`docker compose run --rm app reset-password` with the panel stopped and it prints
+a new one.
 
 ## Removal
 

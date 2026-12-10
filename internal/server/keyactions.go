@@ -23,7 +23,7 @@ func (s *Server) rotateInstallation(c fiber.Ctx) error {
 	if !ok {
 		return fail(fiber.StatusNotFound, "no such installation")
 	}
-	issued, err := s.store.IssueJoinKeys(1, row.Name, 1, float64(s.cfg.EnrolHours)*3600, s.cfg.User)
+	issued, err := s.store.IssueJoinKeys(1, row.Name, 1, float64(s.cfg.EnrolHours)*3600, s.userName())
 	if err != nil {
 		return fail(fiber.StatusBadRequest, "%s", err.Error())
 	}
@@ -54,7 +54,7 @@ func (s *Server) issueKeys(c fiber.Ctx) error {
 	// The label outlives the request: clone it away from the connection's
 	// buffer before it becomes an installation's name.
 	label := strings.Clone(strings.TrimSpace(c.FormValue("label")))
-	issued, err := s.store.IssueJoinKeys(count, label, uses, float64(hours)*3600, s.cfg.User)
+	issued, err := s.store.IssueJoinKeys(count, label, uses, float64(hours)*3600, s.userName())
 	if err != nil {
 		return fail(fiber.StatusBadRequest, "%s", err.Error())
 	}
@@ -70,7 +70,7 @@ func (s *Server) revokeKey(c fiber.Ctx) error {
 	if err := s.checkCSRF(c); err != nil {
 		return err
 	}
-	if !s.store.RevokeJoinKey(c.Params("id"), s.cfg.User) {
+	if !s.store.RevokeJoinKey(c.Params("id"), s.userName()) {
 		return fail(fiber.StatusNotFound, "no such key")
 	}
 	return c.Redirect().Status(fiber.StatusSeeOther).To("/keys")

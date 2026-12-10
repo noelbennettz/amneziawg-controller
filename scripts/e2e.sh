@@ -344,4 +344,56 @@ check "revoke the installation" 303 -b "$jar" -c "$jar" -X POST \
 check "the revoked box's next beat" 401 -X POST -H 'Content-Type: application/json' \
 	-H "Authorization: Bearer ${token}" --data @"$work/beat.json" "${BASE}/api/register"
 
-printf '\nPASS: the image answers the wire in CONTRACT.md\n'
+printf '\n== a first start with no password\n'
+# The panel must not invent a password: a first start prints a one-time link,
+# serves the setup page and nothing else, and takes the password the operator
+# chooses there. The enrolment route stays open, because a fleet enrols before
+# an operator has finished the start.
+SETUP_PORT=${SETUP_PORT:-18444}
+SETUP_BASE="http://127.0.0.1:${SETUP_PORT}"
+SETUP=("${NAME}-setup" "${VOLUME}-setup")
+docker rm -f "${SETUP[0]}" >/dev/null 2>&1 || true
+docker volume rm -f "${SETUP[1]}" >/dev/null 2>&1 || true
+trap 'docker rm -f "$NAME" "${SETUP[0]}" >/dev/null 2>&1 || true; docker volume rm -f "$VOLUME" "${SETUP[1]}" >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
+docker run -d --name "${SETUP[0]}" -p "127.0.0.1:${SETUP_PORT}:8443" \
+	-e CONTROLLER_INSECURE_HTTP=true \
+	-v "${SETUP[1]}:/var/lib/awg-controller" \
+	"$IMAGE" >/dev/null
+deadline=$(($(date +%s) + 60))
+until curl -fsS -o /dev/null "${SETUP_BASE}/status" 2>/dev/null; do
+	if [ "$(date +%s)" -ge "$deadline" ]; then
+		docker logs "${SETUP[0]}" >&2
+		fail "the first-start container never answered /status"
+	fi
+	sleep 1
+done
+
+check "the health still answers before a password exists" 200 "${SETUP_BASE}/status"
+if target=$(curl -sS -o /dev/null -w '%{redirect_url}' "${SETUP_BASE}/"); then
+	[ "${target##*/}" = setup ] || fail "GET / before a password answered $target, want the setup page"
+	ok "a page before a password goes to /setup"
+fi
+check "the setup page without a token" 403 "${SETUP_BASE}/setup"
+token=$(docker logs "${SETUP[0]}" 2>&1 | grep -o '/setup?token=[A-Za-z0-9_-]*' | head -1)
+[ -n "$token" ] || fail "the first start printed no /setup?token= link"
+ok "the first start printed a setup link"
+setup_jar="$work/setup-jar"
+check "the setup page with its token" 200 -c "$setup_jar" "${SETUP_BASE}/${token#/}"
+csrf=$(csrf_of)
+check "POST /setup" 303 -b "$setup_jar" -c "$setup_jar" -X POST \
+	--data-urlencode "csrf=$csrf" --data-urlencode "token=${token#*=}" \
+	--data-urlencode "user=admin" --data-urlencode "password=$PASSWORD" \
+	--data-urlencode "confirm=$PASSWORD" "${SETUP_BASE}/setup"
+check "the spent link" 303 -b "$setup_jar" "${SETUP_BASE}/${token#/}"
+check "GET /login after the first run" 200 -b "$setup_jar" -c "$setup_jar" "${SETUP_BASE}/login"
+csrf=$(csrf_of)
+check "the chosen password signs in" 303 -b "$setup_jar" -c "$setup_jar" -X POST \
+	--data-urlencode "csrf=$csrf" --data-urlencode "user=admin" \
+	--data-urlencode "password=$PASSWORD" "${SETUP_BASE}/login"
+check "the fleet page after the first run" 200 -b "$setup_jar" -c "$setup_jar" "${SETUP_BASE}/"
+grep -q 'Fleet' "$work/body" || fail "the page after the first run is not the fleet"
+ok "the first run is finished by the page and by nothing else"
+docker rm -f "${SETUP[0]}" >/dev/null 2>&1
+docker volume rm -f "${SETUP[1]}" >/dev/null 2>&1
+
+printf '\nPASS: the image answers the wire in CONTRACT.md, and a first start finishes only on its page\n'
