@@ -34,6 +34,50 @@ Files: the Go module under `cmd/` and `internal/`, `Dockerfile`,
 (`e2e.sh`, `check-licences.sh`, `prune-runs.sh`), `.github/workflows/` (six),
 the eight documents plus this one, `LICENSE`, `THIRD_PARTY_NOTICES.md`.
 
+### Ninth pass, 2026-12-10 — the sweep: tests, translations, dead code, docs, pictures
+
+The pass that assumes nothing. What it found, in the order it found it:
+
+- **Dead code.** `base64Decode` was production code whose only caller was a test:
+  it lives in that test now. `.badge.violet` was a tone nothing emits - gone with
+  its two custom properties. `gofumpt` reformatted six files. `deadcode` also
+  reports `harness.*`, `Store.SetClock` and `Catalog.Keys`, which are test-only by
+  design; that is recorded rather than "fixed".
+- **Translations.** 262 keys in each of six dictionaries, and every key is
+  reachable: the 37 that a literal search called unused are event kinds and
+  standing words looked up by value (`{{t .Kind}}`), which is why the search had
+  to be by corpus and not by call site. The only English left in the templates is
+  the brand, the product word "controller" and the HTTP verbs the raw console
+  prints.
+- **Docs against the code.** DOCS said thirteen pages (fifteen: the ten
+  installation and server pages, fleet, keys, events, `/login`, `/setup`),
+  described 2026.12.09 (2026.12.10), and its Contents table omitted "The wire".
+  README was restructured to the installation's shape - the current-`main` note
+  and badges, Requirements before Quick start, the first run with an
+  `> [!IMPORTANT]` callout, "Check it came up", `### Change it, or set your own`
+  (reset-password and hash-password together, as the sibling has them),
+  `### Enrol the first box`, and a removal line. README promised a "Verifying a
+  published image" section that DOCS did not have; the section exists now, with
+  the two cosign v3 commands, **run against the published digest before they were
+  written down** (a v2 binary reports "no signatures found": the bundle is a v3
+  OCI index).
+- **Pictures.** All six retaken at 1200x760 from a live demo - four scripted
+  installations (two live, one stale, one silent), two servers, ten clients, one
+  suspended by quota - plus `docs/setup.png`, the first-run page of a container
+  that has no password, embedded where DOCS explains that flow. The demo is the
+  harness beaten over the wire by a throwaway `main` under `internal/harness/cmd`
+  (deleted after the shots); the recipe and the standing arithmetic (five-second
+  beats, live at two intervals, stale at five, silent beyond) are in AGENTS.
+- **Two traps the pass itself hit.** The create panel is a `:target` panel, so a
+  browser has to navigate to `#new-server`, not scroll to it; and a screenshot of
+  an open client panel clipped the row under the sticky top bar until the row got
+  a `scroll-margin-top` in the driver.
+
+Verified: `go test ./...` green, `gofmt`/`vet`/`staticcheck` clean, `go mod tidy`
+silent, `scripts/e2e.sh` **66 checks** against the rebuilt image, and a browser
+pass over the six pages with no console error, no failed request and no page wider
+than the window.
+
 ### Eighth pass, 2026-12-10 — the first run is the installation's first run
 
 The panel used to invent a password on its first start and print it to the log.
