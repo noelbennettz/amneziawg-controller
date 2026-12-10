@@ -34,10 +34,10 @@ func (s *Server) serverName(row store.Installation, sid string) string {
 	return sid
 }
 
-// createServer queues POST /api/servers. Obfuscation parameters are left out on
-// purpose: the installation generates them when the switch is on, and a panel
-// that invented Jc and H1 values would be writing tunnel parameters it has no
-// business choosing.
+// createServer queues POST /api/servers. The obfuscation set is left out unless
+// the operator filled the whole custom block: the installation generates it
+// otherwise, and a panel that invented Jc and H1 values would be writing tunnel
+// parameters it has no business choosing.
 func (s *Server) createServer(c fiber.Ctx) error {
 	row, err := s.guarded(c)
 	if err != nil {
@@ -46,6 +46,10 @@ func (s *Server) createServer(c fiber.Ctx) error {
 	name := formString(c, "name")
 	if name == "" {
 		return fail(fiber.StatusBadRequest, "a server needs a name")
+	}
+	params, err := formObfuscation(c)
+	if err != nil {
+		return err
 	}
 	b := body{}
 	b.put("name", name)
@@ -73,6 +77,16 @@ func (s *Server) createServer(c fiber.Ctx) error {
 		if value != nil {
 			b.set(key, *value)
 		}
+	}
+	if params != nil {
+		// A set only takes effect while obfuscation is on. Sending it beside
+		// "off" would be a form the installation drops in silence, which is
+		// the kind of thing an operator discovers a week later.
+		if off, ok := b["obfuscation"].(bool); ok && !off {
+			return fail(fiber.StatusBadRequest, "a custom obfuscation set needs obfuscation on")
+		}
+		b.set("obfuscation_params", params)
+		b.set("obfuscation", true)
 	}
 	raw, err := b.json()
 	if err != nil {

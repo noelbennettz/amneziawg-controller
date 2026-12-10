@@ -34,6 +34,44 @@ Files: the Go module under `cmd/` and `internal/`, `Dockerfile`,
 (`e2e.sh`, `check-licences.sh`, `prune-runs.sh`), `.github/workflows/` (six),
 the eight documents plus this one, `LICENSE`, `THIRD_PARTY_NOTICES.md`.
 
+### Sixth pass, 2026-12-10 — the operator's four findings
+
+Four things came back from using it on a phone: the sign-in card was pinned under
+the top bar, taps and swipes were unreliable, the sidebar repeated "1 of 1 live"
+above every page, and the DNS switch and custom obfuscation the installation's own
+form has were missing here. All four are fixed, and three of them were one-line
+CSS mistakes with a real cause:
+
+- the sign-in card is centred in the window now (`justify-content: center` on the
+  signed-out main) rather than hanging 32px under the bar;
+- the phone's sidebar checkbox was `position: fixed; left: -9999px`, which is the
+  classic way to make a phone allow a horizontal pan and to put an invisible tap
+  target a screen away from the thumb — it is clipped instead; a client's
+  disclosure was sized to its words, so a tap at the end of the row hit the row
+  and opened nothing — a summary is now its whole line, 40px tall on a phone; and
+  with `-webkit-tap-highlight-color: transparent` there was no press feedback at
+  all, so every pressable thing has an `:active` state and `touch-action:
+  manipulation`;
+- the live chip in the sidebar is gone. The fleet page's first figure already says
+  how much of it is live, and a chip above every page said it again;
+- the create panel now matches `amneziawg-ui`'s: **DNS for the clients** is an
+  explicit choice between the server's own forwarder and the list beside it, and
+  **Use your own obfuscation parameters** carries the eleven numbers, the two 3.x
+  switches and the client-side timings. `formObfuscation` is all-or-nothing — it
+  names the empty fields rather than letting the installation answer a beat later
+  about a number nobody typed — and a set forces `obfuscation: true`, because the
+  box drops a parameter set while obfuscation is off, silently. The set is fixed
+  once the server exists, and the settings page says so.
+
+Verified: `gofmt`, `vet`, staticcheck, `go test ./...` with `obfuscation_test.go`
+(the queued body carries the DNS choice, the list, every number and both
+switches; a partial set is a 400 and queues nothing; an empty block leaves the box
+to generate), `scripts/e2e.sh` 50 checks against the rebuilt image, a touch pass
+that drives a real thumb (a swipe scrolls 743 -> 1004, a tap at the end of a client
+row opens it, a nav tap navigates, the theme tap flips the scheme, a sideways swipe
+leaves `scrollX` at 0, and the sign-in card lands at the middle), and 13 pages at
+1280 and 390 with nothing reported and nothing overflowing.
+
 ### Fifth pass, 2026-12-10 — the installation's own shell, and what a picture found
 
 The brief: make the panel look like `amneziawg-ui` as it is now, and make it

@@ -188,7 +188,7 @@ older than the change.</span></div>
 <div class="card">
   <div class="card-head">
     <h3>Settings</h3>
-    <div class="right"><span class="dim caption">the subnet, the port and the keys change by recreating the server</span></div>
+    <div class="right"><span class="dim caption">the subnet, the port, the keys and the obfuscation set change by recreating the server</span></div>
   </div>
   <div class="card-body">
     <form method="post" action="/installations/{{.Row.ID}}/servers/{{.Server.ID}}/update" class="stack">
@@ -198,7 +198,7 @@ older than the change.</span></div>
         <label class="field"><span class="label">MTU</span><input type="number" name="mtu" min="576" max="1500" placeholder="blank keeps it"></label>
         <label class="field"><span class="label">DNS</span><input type="text" name="dns" class="mono" placeholder="1.1.1.1, 9.9.9.9"></label>
         <label class="field"><span class="label">DNS for new clients</span><select name="dns_via_server">
-          <option value="">leave it</option><option value="true">through the server</option><option value="false">the list</option>
+          <option value="">leave it</option><option value="true">the server answers it</option><option value="false">this list</option>
         </select></label>
         <label class="field"><span class="label">Start with the box</span><select name="auto_start">
           <option value="">leave it</option><option value="true">yes</option><option value="false">no</option>

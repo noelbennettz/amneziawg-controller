@@ -45,7 +45,6 @@
     </nav>
 
     <div class="sidebar-foot">
-      <span class="badge {{if .LiveCount}}ok{{end}}"><span class="dot"></span>{{.LiveCount}} of {{.FleetCount}} live</span>
       <span class="who">{{.User}}</span>
       <form method="post" action="/logout">
         <input type="hidden" name="csrf" value="{{.CSRF}}">

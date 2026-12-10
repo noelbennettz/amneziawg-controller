@@ -112,6 +112,8 @@
 *, *::before, *::after { box-sizing: border-box; }
 
 html, body { height: 100%; }
+/* Stop iOS inflating the text of a page it thinks is too small. */
+html { -webkit-text-size-adjust: 100%; }
 
 body {
   margin: 0;
@@ -162,8 +164,11 @@ code { font-family: var(--mono); font-size: var(--size-sm); color: var(--fg-mute
 }
 
 /* The sign-in and error pages have no fleet to navigate: one column, and the
-   brand moves into the top bar rather than sitting over an empty drawer. */
+   brand moves into the top bar rather than sitting over an empty drawer. The
+   card is centred in the window rather than pinned under the bar: a page with
+   nothing else on it that puts its only card at the top reads as unfinished. */
 .shell.signed-out { grid-template-columns: minmax(0, 1fr); }
+.shell.signed-out main { justify-content: center; }
 
 /* An anchor scrolled into view lands under the sticky bar otherwise, which puts
    the panel's own heading - and its Cancel - out of sight. */
@@ -211,6 +216,7 @@ code { font-family: var(--mono); font-size: var(--size-sm); color: var(--fg-mute
   border-radius: var(--radius-sm);
   color: var(--fg-muted);
   font-size: var(--size-body);
+  touch-action: manipulation;
   transition: background-color 120ms ease, color 120ms ease;
 }
 .nav-item svg { width: 15px; height: 15px; flex: none; fill: currentColor; opacity: 0.8; }
@@ -288,8 +294,22 @@ main {
 
 /* The phone's sidebar is this checkbox: checked, the panel slides in and the
    scrim behind it puts it away again. No script, and the state is in the
-   document, so a page load never has to unset it. */
-.nav-check { position: fixed; left: -9999px; top: 0; }
+   document, so a page load never has to unset it.
+ *
+ * It is clipped rather than pushed off-screen: a fixed box at left: -9999px is
+ * the classic way to make a phone allow a horizontal pan, and a tap that lands
+ * on an invisible control a screen away does nothing at all. */
+.nav-check {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .nav-scrim { display: none; }
 
 /* The theme switch draws one glyph at a time: the moon while the page is dark
@@ -436,6 +456,8 @@ td.wide, th.wide { width: 42%; }
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
+  /* No 300ms wait for a second tap to mean "zoom" on a phone. */
+  touch-action: manipulation;
   transition: background-color 120ms ease, border-color 120ms ease;
 }
 .btn svg, button svg { width: 14px; height: 14px; fill: currentColor; opacity: 0.9; }
@@ -459,6 +481,14 @@ td.wide, th.wide { width: 42%; }
 
 .btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .btn-row.end { justify-content: flex-end; }
+
+/* A tap has to look like it landed. The browser's own highlight is off (it is a
+   grey flash on a dark page), and without a hover state a phone gives no other
+   signal - which is how "the buttons do nothing" reads. */
+.btn:active, button:active { background: var(--card-hover); }
+.btn.filled:active, button.filled:active, button.primary:active { filter: brightness(0.92); }
+.nav-item:active, .section-nav a:active { background: var(--accent-soft); }
+a:active { opacity: 0.85; }
 
 /* ── Fields: label above the control ─────────────────────────────────────── */
 
@@ -509,6 +539,7 @@ input::placeholder, textarea::placeholder { color: var(--fg-dim); }
   border-radius: var(--radius-sm);
   font-size: var(--size-body);
   color: var(--fg-muted);
+  touch-action: manipulation;
 }
 .section-nav a:hover { background: var(--card-hover); color: var(--fg); }
 .section-nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
@@ -532,7 +563,9 @@ details > summary {
   color: var(--fg-muted);
   cursor: pointer;
   list-style: none;
-  width: fit-content;
+  /* The whole line is the target, not the width of its words: on a phone a
+     summary that ends where its text does looks like a label nobody can press. */
+  width: 100%;
 }
 details > summary::-webkit-details-marker { display: none; }
 details > summary::before { content: "▸"; font-size: 9px; color: var(--fg-dim); }
@@ -544,7 +577,7 @@ details > .body { padding: var(--space-2) 0 var(--space-3) 15px; display: flex; 
    a filled strip under every row reads as a section divider and drowns the
    table, so only the opened panel gets a surface. */
 details.card-details { background: transparent; }
-details.card-details > summary { padding: var(--space-1) var(--space-4) var(--space-3); font-size: var(--size-sm); }
+details.card-details > summary { padding: var(--space-1) var(--space-4) var(--space-3); font-size: var(--size-sm); width: auto; }
 details.card-details > .body {
   margin: 0 var(--space-4) var(--space-4);
   padding: var(--space-4);
@@ -650,7 +683,7 @@ pre {
 
 /* ── The one page that is a card in the middle ──────────────────────────── */
 
-.signin { max-width: 380px; margin: var(--space-6) auto 0; width: 100%; }
+.signin { max-width: 380px; margin: 0 auto; width: 100%; }
 .signin .card-body { gap: var(--space-3); padding: var(--space-5); }
 .signin h2 { font-size: var(--size-xl); font-weight: 600; letter-spacing: -0.02em; }
 .signin .caption { margin-top: -6px; }
@@ -722,7 +755,10 @@ pre {
   .btn.sm, button.sm { height: 32px; padding: 0 10px; }
   .btn.sm.icon, button.sm.icon { width: 32px; padding: 0; }
   input, select, textarea { min-height: 38px; }
-  .nav-item { padding: 9px var(--space-2); }
+  .nav-item { padding: 10px var(--space-2); }
+  .section-nav a { height: 40px; padding: 0 var(--space-3); }
+  details > summary { padding: 11px 0; }
+  details.card-details > summary { padding: 8px var(--space-4) 10px; }
   main { padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom)); }
 }
 

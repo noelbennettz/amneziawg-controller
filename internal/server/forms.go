@@ -155,3 +155,77 @@ func formList(c fiber.Ctx, name string) []string {
 	}
 	return out
 }
+
+// The custom obfuscation set a server can be created with, as the create form
+// names it. The right-hand side is the installation's own JSON, so a set typed
+// here is validated there by the rules that form uses - with one check on this
+// side first: an incomplete set is refused before it is queued, because the
+// installation's answer would name a number the operator never touched.
+//
+// An empty form means "the installation generates the set", which stays the
+// default and the safer choice: its generator rolls four separate paddings and a
+// fresh header protection key, and a panel that invented them would be writing
+// tunnel parameters it has no business choosing.
+var (
+	obfuscationNumbers = []struct{ field, key string }{
+		{"jc", "Jc"}, {"jmin", "Jmin"}, {"jmax", "Jmax"},
+		{"s1", "S1"}, {"s2", "S2"}, {"s3", "S3"}, {"s4", "S4"},
+		{"h1", "H1"}, {"h2", "H2"}, {"h3", "H3"}, {"h4", "H4"},
+	}
+	// The 3.x knobs that may be a number or an "a-b" range, which is why they
+	// travel as strings the installation parses itself.
+	obfuscationTunings = []struct{ field, key string }{
+		{"content_padding_addition", "ContentPaddingAddition"},
+		{"rekey_after_time", "RekeyAfterTime"},
+		{"rekey_timeout", "RekeyTimeout"},
+		{"reject_after_time", "RejectAfterTime"},
+		{"keepalive_timeout", "KeepaliveTimeout"},
+		{"max_handshake_attempts", "MaxHandshakeAttempts"},
+		{"persistent_keepalive", "PersistentKeepalive"},
+	}
+)
+
+// formObfuscation reads the optional custom set: nil when the whole block is
+// empty, a complete parameter object when it is not. The two 3.x switches go
+// with a set because the JSON's zero value is false, and a ticked box means the
+// behaviour the generator would have produced.
+func formObfuscation(c fiber.Ctx) (map[string]any, error) {
+	params := map[string]any{}
+	for _, number := range obfuscationNumbers {
+		value, ok, err := formInt(c, number.field)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			params[number.key] = value
+		}
+	}
+	for _, tuning := range obfuscationTunings {
+		if value := formString(c, tuning.field); value != "" {
+			params[tuning.key] = value
+		}
+	}
+	if len(params) == 0 {
+		return nil, nil
+	}
+
+	missing := make([]string, 0, len(obfuscationNumbers))
+	for _, number := range obfuscationNumbers {
+		if _, ok := params[number.key]; !ok {
+			missing = append(missing, number.key)
+		}
+	}
+	if len(missing) > 0 {
+		return nil, fail(fiber.StatusBadRequest,
+			"a custom obfuscation set needs every number: %s is empty. Fill them all, or leave them all empty and let the box generate the set",
+			strings.Join(missing, ", "))
+	}
+	params["RandomTrailers"] = formFlag(c, "random_trailers")
+	params["DisableCookies"] = formFlag(c, "disable_cookies")
+	return params, nil
+}
+
+// formFlag reads a checkbox: a box that is ticked sends something, and an
+// unticked one sends nothing at all. That is a false the caller has to decide
+// on, not a field that was left out.
+func formFlag(c fiber.Ctx, name string) bool { return c.FormValue(name) != "" }

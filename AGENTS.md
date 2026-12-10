@@ -102,6 +102,17 @@ as images. Things that only a screenshot shows:
 - at 390px a table's action column is the first thing to fall off the right edge,
   and `.table-wrap`'s horizontal scroll hides that it did. Actions that cannot fit
   are marked `col-hide` and kept on the page that owns them.
+- a **disclosure's target is its line, not its words**: a `<summary>` sized to its
+  text is a label a thumb cannot press, and the row around it looks broken.
+  `details > summary` is full width, and the phone's rules lift it to 40px anyway.
+- a control parked off-screen (`position: fixed; left: -9999px`) is what lets a
+  phone pan the page sideways; hide it with the clipped recipe instead.
+- `-webkit-tap-highlight-color: transparent` removes the only feedback a touch
+  gets; every pressable thing has an `:active` state and
+  `touch-action: manipulation`.
+- `Input.synthesizeScrollGesture` does nothing in this Chrome (headless 2026);
+  a scroll is proven by a real thumb — `Input.dispatchTouchEvent` with a
+  touchStart, ten touchMoves and a touchEnd.
 - a **full-page** screenshot resolves `position: sticky` at the scroll offset, so
   the top bar appears in the middle of a picture of a scrolled page. That is the
   capture, not the layout: take a viewport shot when the picture is the point.

@@ -160,10 +160,10 @@ an older revision. The pages show what its last beat said.</span></div>
           <label class="field"><span class="label">IPv6 subnet</span><input type="text" name="subnet_v6" class="mono" placeholder="optional"></label>
           <label class="field"><span class="label">MTU</span><input type="number" name="mtu" min="576" max="1500" placeholder="auto"></label>
           <label class="field"><span class="label">Endpoint</span><input type="text" name="endpoint" class="mono" placeholder="vpn.example.com"></label>
-          <label class="field"><span class="label">DNS</span><input type="text" name="dns" class="mono" placeholder="1.1.1.1, 9.9.9.9"></label>
-          <label class="field"><span class="label">DNS mode</span><select name="dns_via_server">
-            <option value="">installation default</option><option value="true">through the server</option><option value="false">the list</option>
+          <label class="field"><span class="label">DNS for the clients</span><select name="dns_via_server">
+            <option value="true" selected>the server answers it</option><option value="false">this list</option>
           </select></label>
+          <label class="field"><span class="label">DNS list</span><input type="text" name="dns" class="mono" placeholder="1.1.1.1, 9.9.9.9"></label>
           <label class="field"><span class="label">Obfuscation</span><select name="obfuscation">
             <option value="">installation default</option><option value="true">on</option><option value="false">off</option>
           </select></label>
@@ -171,8 +171,54 @@ an older revision. The pages show what its last beat said.</span></div>
             <option value="">installation default</option><option value="true">now</option><option value="false">leave it down</option>
           </select></label>
         </div>
+        <p class="hint">A new server answers DNS itself by default: their configs carry its tunnel address and it forwards
+        their queries. Choose <em>this list</em> and it is written into their configs instead.</p>
+
+        <details>
+          <summary>Use your own obfuscation parameters</summary>
+          <div class="body">
+            <p class="hint">Leave every field empty and the box generates the whole set, four separate paddings
+            included. Fill them all to choose your own. The header protection key is always generated with the server,
+            never typed here.</p>
+            <div class="form-grid three">
+              <label class="field"><span class="label">Jc (junk packets)</span><input type="number" name="jc" min="0" max="65535" placeholder="auto"></label>
+              <label class="field"><span class="label">Jmin (bytes)</span><input type="number" name="jmin" min="1" max="65535" placeholder="auto"></label>
+              <label class="field"><span class="label">Jmax (bytes)</span><input type="number" name="jmax" min="1" max="65535" placeholder="auto"></label>
+              <label class="field"><span class="label">S1</span><input type="number" name="s1" min="12" max="65535" placeholder="auto"></label>
+              <label class="field"><span class="label">S2</span><input type="number" name="s2" min="12" max="65535" placeholder="auto"></label>
+              <label class="field"><span class="label">S3</span><input type="number" name="s3" min="12" max="65535" placeholder="auto"></label>
+              <label class="field"><span class="label">S4</span><input type="number" name="s4" min="12" max="65535" placeholder="auto"></label>
+              <label class="field"><span class="label">H1</span><input type="number" name="h1" min="1" max="2147483647" placeholder="auto"></label>
+              <label class="field"><span class="label">H2</span><input type="number" name="h2" min="1" max="2147483647" placeholder="auto"></label>
+              <label class="field"><span class="label">H3</span><input type="number" name="h3" min="1" max="2147483647" placeholder="auto"></label>
+              <label class="field"><span class="label">H4</span><input type="number" name="h4" min="1" max="2147483647" placeholder="auto"></label>
+            </div>
+            <div class="row">
+              <label class="check"><input type="checkbox" name="random_trailers" value="1" checked> random trailers (3.1)</label>
+              <label class="check"><input type="checkbox" name="disable_cookies" value="1" checked> disable cookies</label>
+            </div>
+
+            <details>
+              <summary>Client-side timings (optional)</summary>
+              <div class="body">
+                <div class="form-grid three">
+                  <label class="field"><span class="label">Content padding</span><input type="text" name="content_padding_addition" class="mono" placeholder="e.g. 5-10"></label>
+                  <label class="field"><span class="label">Rekey after</span><input type="text" name="rekey_after_time" class="mono" placeholder="e.g. 120"></label>
+                  <label class="field"><span class="label">Rekey timeout</span><input type="text" name="rekey_timeout" class="mono" placeholder="e.g. 5"></label>
+                  <label class="field"><span class="label">Reject after</span><input type="text" name="reject_after_time" class="mono" placeholder="e.g. 180"></label>
+                  <label class="field"><span class="label">Keepalive timeout</span><input type="text" name="keepalive_timeout" class="mono" placeholder="e.g. 10"></label>
+                  <label class="field"><span class="label">Max handshake attempts</span><input type="text" name="max_handshake_attempts" class="mono" placeholder="e.g. 18"></label>
+                  <label class="field"><span class="label">Persistent keepalive</span><input type="text" name="persistent_keepalive" class="mono" placeholder="e.g. 25"></label>
+                </div>
+                <p class="hint">Each side applies these to itself, so they do not have to match. A number or an
+                <code>a-b</code> range; empty uses the engine's default.</p>
+              </div>
+            </details>
+          </div>
+        </details>
+
         <div class="form-actions"><button type="submit" class="filled">Create</button>
-          <span class="hint">Obfuscation parameters are generated by the box.</span></div>
+          <span class="hint">Obfuscation parameters left empty are generated by the box.</span></div>
       </form>
     </div>
   </div>
