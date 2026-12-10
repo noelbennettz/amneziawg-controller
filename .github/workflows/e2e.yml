@@ -19,6 +19,7 @@ on:
       - '**/*.md'
       - 'docs/**'
       - 'LICENSE'
+      - 'scripts/**'
   pull_request:
     paths-ignore:
       - '**/*.md'
