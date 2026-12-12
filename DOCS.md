@@ -1,6 +1,6 @@
 # AmneziaWG Controller — operator handbook
 
-This document describes AmneziaWG Controller **2026.12.10** and the wire it
+This document describes AmneziaWG Controller **2026.12.12** and the wire it
 speaks, `api_version` 4. `README.md` is the two-minute version; this is the one
 to come back to.
 
@@ -301,10 +301,14 @@ join key. Restore the volume and the fleet together, or not at all.
 | `CONTROLLER_USER` | the name chosen on the first run, else `admin` | the operator's login name; set, the setup page leaves the field out |
 | `CONTROLLER_PASSWORD` | unset | twelve characters at least, `changeme` refused; hashed on start and replaced when it differs. A value beginning `$argon2id$` is taken as a hash (`hash-password` prints one). Unset, the first run is finished on a one-time link. See [The first run](#the-first-run-and-the-four-ways-a-password-changes) |
 | `CONTROLLER_SESSION_HOURS` | `12` | how long a login lasts |
-| `CONTROLLER_TLS_CERT`, `CONTROLLER_TLS_KEY` | — | terminate TLS in the process; both or neither |
+| `CONTROLLER_TLS_MODE` | `off` | `off`, `cert` or `acme`: plain HTTP behind a proxy, a PEM pair on disk, or a Let's Encrypt certificate this process obtains and renews. `CONTROLLER_TLS_CERT` and `CONTROLLER_TLS_KEY` alone still mean `cert` |
+| `CONTROLLER_TLS_CERT`, `CONTROLLER_TLS_KEY` | — | the PEM pair for `cert` mode; both or neither, and the files must be readable by uid 65532 |
+| `CONTROLLER_TLS_DOMAIN` | — | the name the ACME certificate is issued for; `acme` only |
+| `CONTROLLER_TLS_CACHE` | `<data dir>/acme` | where an ACME deployment caches its certificate and account key; keep it on the volume |
+| `CONTROLLER_TLS_MIN_VERSION` | `1.2` | `1.2` or `1.3` |
 | `CONTROLLER_SECURE_COOKIE` | `false` | mark the session cookie `Secure` without owning a certificate, for a proxy that terminates TLS |
 | `CONTROLLER_TRUST_PROXY` | `false` | read the client address from `X-Forwarded-For`; only behind a proxy that appends it |
-| `CONTROLLER_INSECURE_HTTP` | `false` | development only: start without TLS. Refused unless on, and warns on every start |
+| `CONTROLLER_INSECURE_HTTP` | `false` | development only: start without TLS. Refused unless on, refused beside a TLS mode, and warns on every start |
 | `CONTROLLER_ENROL_DEFAULT_USES` | `1` | default use count for a new join key |
 | `CONTROLLER_ENROL_HOURS` | `24` | default join-key lifetime |
 
@@ -369,7 +373,7 @@ password it had.
 | Key | Meaning |
 |---|---|
 | `image` | `ghcr.io/noelbennettz/amneziawg-controller:latest`, or a dated tag that does not move |
-| `ports` | one TCP port. `127.0.0.1:8443:8443` with a proxy in front; `8443:8443` when this process terminates TLS |
+| `ports` | one TCP port. `127.0.0.1:8443:8443` with a proxy in front; `8443:8443` when this process terminates TLS; `443:8443` when it terminates ACME, because the challenge arrives on 443 |
 | `environment.*` | the variables above; `CONTROLLER_INSECURE_HTTP: "true"` is what the default file sets for a loopback deployment |
 | `volumes` | `data:/var/lib/awg-controller`. A host directory works the same way |
 | `restart` | `unless-stopped`; the process drains its connections on `SIGTERM` |
@@ -402,9 +406,32 @@ tag.
 
 ## TLS and the reverse proxy
 
-**In the process.** `CONTROLLER_TLS_CERT` and `CONTROLLER_TLS_KEY`, both, with the
-certificate re-read on the next start rather than on renewal. The image runs as
-uid 65532, so the files must be readable by it.
+**Three ways to serve it.** `CONTROLLER_TLS_MODE=off` is the default: plain
+HTTP, with a proxy in front of it or a firewall that keeps the port private.
+`cert` serves a PEM pair from disk and re-reads it when either file's
+modification time moves, so a certbot renewal takes effect on the next handshake
+instead of the next restart; a half-written PEM keeps the certificate already
+loaded. `acme` obtains and renews a Let's Encrypt certificate for
+`CONTROLLER_TLS_DOMAIN` by itself.
+
+**ACME needs three things.** A public name resolving to the host; the panel's
+port published as **443**, because the TLS-ALPN-01 challenge arrives there
+(`"443:8443/tcp"` in compose); and outbound HTTPS to Let's Encrypt. No port 80
+and no proxy: the answer is given during the TLS handshake on this listener. The
+certificate and the account key are cached in `<data dir>/acme` on the volume,
+created `0700` at startup — a cache on the container's scratch layer would
+request a new certificate on every restart, which is how a deployment reaches
+Let's Encrypt's rate limits.
+
+`CONTROLLER_TLS_MIN_VERSION` is `1.2` (default) or `1.3`. HSTS goes out on any
+TLS answer, and the session cookie is marked `Secure` whenever the process
+terminates TLS itself.
+
+**The health check** is the image's own `healthcheck` subcommand, not a `wget`
+line: it asks `/status` over loopback with the scheme the process serves, the
+certificate unverified (the connection never leaves the container), and, under
+ACME, the certificate's own name as SNI — autocert refuses a hello without one,
+so a name-less check would mark every ACME container unhealthy.
 
 **In front.** Any proxy that passes a request body and does not time out early.
 The one setting that matters:
@@ -460,6 +487,19 @@ them with a fresh key.
 it is `live` and the command still does not leave, a proxy in front is cutting the
 hold — see [TLS and the reverse proxy](#tls-and-the-reverse-proxy).
 
+**`docker compose ps` says `unhealthy`.** The image's health check asks loopback
+`/status` with the scheme the process serves. Under `acme` it also triggers the
+first certificate order if none is cached, so an unhealthy container that serves
+nothing is usually a name that does not resolve to the host, port 443 not
+published, or no outbound HTTPS to Let's Encrypt — `docker logs app` has the ACME
+error. With `cert`, check that uid 65532 can read both files.
+
+**The start says `no TLS`.** No certificate, no ACME name and no proxy:
+`CONTROLLER_TLS_MODE=acme` with `CONTROLLER_TLS_DOMAIN`, a `cert` pair, or
+`CONTROLLER_INSECURE_HTTP=true` for a deployment behind a proxy that terminates
+TLS. The switch is refused beside a TLS mode, because it would only suppress a
+warning the deployment no longer earns.
+
 **Locked out of the login.** The password is in the volume as a hash and cannot be
 recovered. Two ways back: set `CONTROLLER_PASSWORD` in the environment and restart
 (the panel replaces the stored hash on the start that differs from it), or run
@@ -472,7 +512,7 @@ a new one.
 |---|---|
 | `docker compose stop` | the container process. The volume and `state.json` stay; every installation's credential survives, so restarting brings the fleet back as it was |
 | `docker compose down` | the container. The named volume stays. `up -d` again is the same panel |
-| `docker compose down -v` | the container **and the volume**: `state.json`, `secret.key`, every installation row, join key and command. Every enrolled box now beats into a `401`; re-enrol them with fresh keys |
+| `docker compose down -v` | the container **and the volume**: `state.json`, `secret.key`, every installation row, join key and command. Every enrolled box now beats into a `401`; re-enrol them with fresh keys. An ACME cache goes with it, so the next start requests a new certificate and counts against Let's Encrypt's rate limit |
 | `docker image rm ghcr.io/noelbennettz/amneziawg-controller:latest` | the image cache only; nothing in the volume is touched |
 | host firewall / reverse proxy rules | not touched. If a proxy rule forwards to this container, remove it by hand |
 

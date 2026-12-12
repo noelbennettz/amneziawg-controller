@@ -29,7 +29,7 @@ directory, which is part of the source release.
 | github.com/tinylib/msgp | v1.6.5 | MIT | fiber's msgpack support |
 | github.com/valyala/bytebufferpool | v1.0.0 | MIT | fasthttp's buffer pool |
 | github.com/valyala/fasthttp | v1.78.0 | MIT | the HTTP engine under fiber |
-| golang.org/x/crypto | v0.58.0 | BSD-3-Clause | argon2id for the operator password |
+| golang.org/x/crypto | v0.58.0 | BSD-3-Clause | argon2id for the operator password, and ACME (autocert) for TLS |
 | golang.org/x/net | v0.62.0 | BSD-3-Clause | pulled in by x/crypto and fasthttp |
 | golang.org/x/sys | v0.49.0 | BSD-3-Clause | the same |
 | golang.org/x/text | v0.43.0 | BSD-3-Clause | the same |
@@ -38,7 +38,7 @@ directory, which is part of the source release.
 
 | Component | Licence | Notes |
 |---|---|---|
-| Alpine Linux 3.24.4 base | MIT and others | the packages in the base image state their licence in `/lib/apk/db/installed`; the only one this service uses is busybox, for `/bin/sh` and `wget` in the health check and the entrypoint |
+| Alpine Linux 3.24.4 base | MIT and others | the packages in the base image state their licence in `/lib/apk/db/installed`; this service runs the static binary directly and shells out to nothing, so busybox is present but unused |
 | AmneziaWG Controller | AGPL-3.0-only | `/usr/share/doc/amneziawg-controller/LICENSE` |
 
 The image contains no Alpine package beyond the base, because this service shells

@@ -354,7 +354,7 @@ SETUP_BASE="http://127.0.0.1:${SETUP_PORT}"
 SETUP=("${NAME}-setup" "${VOLUME}-setup")
 docker rm -f "${SETUP[0]}" >/dev/null 2>&1 || true
 docker volume rm -f "${SETUP[1]}" >/dev/null 2>&1 || true
-trap 'docker rm -f "$NAME" "${SETUP[0]}" "${NAME}-hashed" >/dev/null 2>&1 || true; docker volume rm -f "$VOLUME" "${SETUP[1]}" "${VOLUME}-hashed" >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
+trap 'docker rm -f "$NAME" "${SETUP[0]}" "${NAME}-hashed" "${NAME}-tls" "${NAME}-acme" >/dev/null 2>&1 || true; docker volume rm -f "$VOLUME" "${SETUP[1]}" "${VOLUME}-hashed" "${VOLUME}-tls" "${VOLUME}-acme" >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
 docker run -d --name "${SETUP[0]}" -p "127.0.0.1:${SETUP_PORT}:8443" \
 	-e CONTROLLER_INSECURE_HTTP=true \
 	-v "${SETUP[1]}:/var/lib/awg-controller" \
@@ -432,5 +432,83 @@ check "the plaintext of a pasted hash signs in" 303 -b "$hashed_jar" -c "$hashed
 check "the fleet page after a pasted hash" 200 -b "$hashed_jar" -c "$hashed_jar" "${HASHED_BASE}/"
 docker rm -f "${NAME}-hashed" >/dev/null 2>&1
 docker volume rm -f "${VOLUME}-hashed" >/dev/null 2>&1
+
+printf '\n== TLS terminated in the process\n'
+# cert mode: a self-signed pair, HTTPS answers, HSTS rides on it, and the
+# image's own health check speaks https. The pair is made by the host's openssl
+# and made world-readable, because the container runs as uid 65532.
+TLS_PORT=${TLS_PORT:-18446}
+TLS_BASE="https://127.0.0.1:${TLS_PORT}"
+mkdir -p "$work/tls"
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=localhost" \
+	-addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
+	-keyout "$work/tls/key.pem" -out "$work/tls/cert.pem" >/dev/null 2>&1
+chmod 644 "$work/tls/cert.pem" "$work/tls/key.pem"
+docker run -d --name "${NAME}-tls" -p "127.0.0.1:${TLS_PORT}:8443" \
+	-e CONTROLLER_PASSWORD="$PASSWORD" \
+	-e CONTROLLER_TLS_MODE=cert \
+	-e CONTROLLER_TLS_CERT=/var/lib/awg-controller/tls/cert.pem \
+	-e CONTROLLER_TLS_KEY=/var/lib/awg-controller/tls/key.pem \
+	-v "${VOLUME}-tls:/var/lib/awg-controller" \
+	-v "$work/tls:/var/lib/awg-controller/tls:ro" \
+	"$IMAGE" >/dev/null
+deadline=$(($(date +%s) + 60))
+until curl -kfsS -o /dev/null "${TLS_BASE}/status" 2>/dev/null; do
+	if [ "$(date +%s)" -ge "$deadline" ]; then
+		docker logs "${NAME}-tls" >&2
+		fail "the TLS container never answered /status over https"
+	fi
+	sleep 1
+done
+check "cert mode answers over https" 200 -k "${TLS_BASE}/status"
+curl -sSI -k "${TLS_BASE}/status" | grep -qi '^strict-transport-security:' ||
+	fail "a TLS answer carries no HSTS header"
+ok "HSTS rides on every TLS answer"
+check "a plaintext request to the TLS port gets no HTTP" 000 "http://127.0.0.1:${TLS_PORT}/status"
+docker exec "${NAME}-tls" /usr/bin/awg-controller healthcheck ||
+	fail "the image's health check fails against its own TLS listener"
+ok "the health check speaks https"
+docker logs "${NAME}-tls" 2>&1 | grep -q 'certificate /var/lib/awg-controller/tls/cert.pem' ||
+	fail "the startup line does not name the certificate"
+ok "the startup line names the certificate and its version"
+docker rm -f "${NAME}-tls" >/dev/null 2>&1
+docker volume rm -f "${VOLUME}-tls" >/dev/null 2>&1
+
+printf '\n== ACME, and what a start refuses\n'
+# A real issuance needs a public name and port 443, which this machine does not
+# have: what is checked here is everything up to the first handshake - the
+# manager is built, the cache lives on the volume, and a configuration that
+# cannot work is refused by name before the listener opens. --no-healthcheck
+# keeps the check from triggering an order against Let's Encrypt's rate limit.
+ACME_PORT=${ACME_PORT:-18447}
+docker run -d --name "${NAME}-acme" --no-healthcheck \
+	-p "127.0.0.1:${ACME_PORT}:8443" \
+	-e CONTROLLER_TLS_MODE=acme -e CONTROLLER_TLS_DOMAIN=panel.example.com \
+	-v "${VOLUME}-acme:/var/lib/awg-controller" \
+	"$IMAGE" >/dev/null
+deadline=$(($(date +%s) + 60))
+until docker logs "${NAME}-acme" 2>&1 | grep -q 'TLS-ALPN-01'; do
+	if [ "$(date +%s)" -ge "$deadline" ]; then
+		docker logs "${NAME}-acme" >&2
+		fail "the ACME container never printed its TLS line"
+	fi
+	sleep 1
+done
+docker exec "${NAME}-acme" test -d /var/lib/awg-controller/acme ||
+	fail "the ACME cache directory is not on the volume"
+ok "the ACME cache lives on the volume"
+docker rm -f "${NAME}-acme" >/dev/null 2>&1
+docker volume rm -f "${VOLUME}-acme" >/dev/null 2>&1
+
+out=$(docker run --rm -e CONTROLLER_TLS_MODE=acme "$IMAGE" 2>&1 || true)
+grep -q 'CONTROLLER_TLS_DOMAIN' <<<"$out" || fail "acme without a domain was not refused: $out"
+ok "acme without a domain is refused by name"
+out=$(docker run --rm -e CONTROLLER_TLS_MODE=bogus "$IMAGE" 2>&1 || true)
+grep -q 'not off, cert or acme' <<<"$out" || fail "an unknown mode was not refused: $out"
+ok "an unknown mode is refused by name"
+out=$(docker run --rm -e CONTROLLER_TLS_MODE=acme -e CONTROLLER_TLS_DOMAIN=panel.example.com \
+	-e CONTROLLER_INSECURE_HTTP=true "$IMAGE" 2>&1 || true)
+grep -q 'CONTROLLER_INSECURE_HTTP' <<<"$out" || fail "a TLS mode beside the insecure switch was not refused: $out"
+ok "a TLS mode beside CONTROLLER_INSECURE_HTTP is refused"
 
 printf '\nPASS: the image answers the wire in CONTRACT.md, and a first start finishes only on its page\n'

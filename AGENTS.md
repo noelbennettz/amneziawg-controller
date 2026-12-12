@@ -163,8 +163,10 @@ panel that has been attacked.
 ## Module layout
 
 ```
-cmd/awg-controller/     main.go (environment, TLS, startup line, shutdown)
+cmd/awg-controller/     main.go (startup line, graceful shutdown, the commands)
                         config.go (the variables, the password bootstrap)
+                        tls.go, certloader.go (the three TLS modes, reload)
+                        healthcheck.go (the image's own /status check)
 internal/contract/      the copied wire types and APIVersion
 internal/store/         store.go (file, lock, debounce), model.go, installations.go
                         (the beat pipeline), join.go, queue.go, history.go,
@@ -206,10 +208,14 @@ import upwards is a package that is doing two things.
 | `CONTROLLER_USER` | chosen on the first run, else `admin` | operator login name; set, the setup page leaves the field out |
 | `CONTROLLER_PASSWORD` | unset | at least 12 characters, `changeme` refused; hashed on start and replaced when the environment differs. A value beginning `$argon2id$` is a hash (`hash-password` prints one) and is stored as given, after `ValidHash` checks the format and the parameter ceilings and refuses a hash of `changeme`. Never generated: a first start with no password prints a one-time `/setup?token=` link instead, and the panel serves only `/status`, `/api/register` and that page until one is chosen |
 | `CONTROLLER_SESSION_HOURS` | `12` | session lifetime |
-| `CONTROLLER_TLS_CERT`, `CONTROLLER_TLS_KEY` | — | terminate TLS in-process |
+| `CONTROLLER_TLS_MODE` | `off` | `off`, `cert` or `acme`. The pair alone still means `cert` |
+| `CONTROLLER_TLS_CERT`, `CONTROLLER_TLS_KEY` | — | the PEM pair for `cert` mode; both or neither |
+| `CONTROLLER_TLS_DOMAIN` | — | the name the ACME certificate is issued for; `acme` only |
+| `CONTROLLER_TLS_CACHE` | `<data dir>/acme` | the ACME certificate and account key, created `0700` at startup |
+| `CONTROLLER_TLS_MIN_VERSION` | `1.2` | `1.2` or `1.3` |
 | `CONTROLLER_TRUST_PROXY` | `false` | read the client address from `X-Forwarded-For` |
 | `CONTROLLER_SECURE_COOKIE` | `false` | mark the session cookie `Secure` behind a proxy that terminates TLS |
-| `CONTROLLER_INSECURE_HTTP` | `false` | development only; refuse to start without TLS or this |
+| `CONTROLLER_INSECURE_HTTP` | `false` | development only; refuse to start without TLS or this, and refuse this beside a TLS mode |
 | `CONTROLLER_ENROL_DEFAULT_USES` | `1` | default use count for a new join key |
 | `CONTROLLER_ENROL_HOURS` | `24` | default join-key lifetime |
 
@@ -217,6 +223,31 @@ Two rules on these: a value that changes what the service trusts (TLS, proxy)
 is refused if malformed rather than ignored, and no credential is ever invented
 and written to a log - the first run prints a link, and `reset-password` prints
 a password once, on the machine that asked for it.
+
+## Serving TLS
+
+The three modes are the installation's (`WEB_UI_TLS_MODE` there,
+`CONTROLLER_TLS_MODE` here), and `cmd/awg-controller/tls.go` is where they turn
+into a `fiber.ListenConfig`. Four things are load-bearing:
+
+- **ACME is TLS-ALPN-01 through `autocert`**, not HTTP-01: no port 80, and the
+  cache is `autocert.DirCache` under the data directory because a cache on the
+  scratch layer re-issues on every restart. Let's Encrypt validates on **443**,
+  so the deployment publishes `443:8443`; the domain is checked against
+  `autocert.HostWhitelist`, never a wildcard.
+- **cert mode reloads through `certLoader`**, which stats both files per
+  handshake and keeps the certificate in hand when a renewal is half-written. A
+  failed reload must not take a working panel down.
+- **the listener is `fiber.NetworkTCP`** (dual-stack). Fiber's `tcp4` default
+  silently fails every IPv6 client of a name with an AAAA record.
+- **the health check is the binary's `healthcheck` subcommand**, because a
+  `wget http://…` marks every TLS container unhealthy. It asks loopback with the
+  certificate unverified, and under ACME it sends the domain as SNI: autocert
+  answers nothing for an empty server name.
+
+A TLS mode beside `CONTROLLER_INSECURE_HTTP=true` is refused rather than
+ignored: the switch would only suppress a warning the deployment no longer
+earns.
 
 ## CI to add with the first code
 

@@ -29,8 +29,6 @@ func fromEnv() (settings, error) {
 		User:       strings.TrimSpace(os.Getenv("CONTROLLER_USER")),
 		Password:   os.Getenv("CONTROLLER_PASSWORD"),
 		SessionTTL: 12 * time.Hour,
-		TLSCert:    strings.TrimSpace(os.Getenv("CONTROLLER_TLS_CERT")),
-		TLSKey:     strings.TrimSpace(os.Getenv("CONTROLLER_TLS_KEY")),
 		EnrolUses:  1,
 		EnrolHours: 24,
 	}
@@ -69,8 +67,17 @@ func fromEnv() (settings, error) {
 		return cfg, err
 	}
 
-	if (cfg.TLSCert == "") != (cfg.TLSKey == "") {
-		return cfg, errors.New("CONTROLLER_TLS_CERT and CONTROLLER_TLS_KEY go together")
+	// The TLS settings are read after the data directory, because an ACME
+	// deployment caches its certificate under it. Validation creates that
+	// directory; it is the one side effect of reading the environment.
+	if cfg.TLS, err = tlsFromEnv(cfg.DataDir); err != nil {
+		return cfg, err
+	}
+	if err := cfg.TLS.validate(); err != nil {
+		return cfg, err
+	}
+	if cfg.Insecure && cfg.TLS.Mode != tlsOff {
+		return cfg, errors.New("CONTROLLER_INSECURE_HTTP is for a deployment with no TLS in-process: remove it, or set CONTROLLER_TLS_MODE=off")
 	}
 	return cfg, nil
 }

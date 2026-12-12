@@ -122,9 +122,11 @@ sending the join key. **The URL must be this panel's `/api/register`, spelled ou
 in full** — the installation posts to exactly the URL it is given.
 
 The default compose file binds the port to loopback and terminates no TLS: put a
-reverse proxy in front of it, or give the process a certificate
-(`CONTROLLER_TLS_CERT`/`CONTROLLER_TLS_KEY`). Neither is optional for a panel on
-the internet; `DOCS.md` has both.
+reverse proxy in front of it, give the process a certificate pair
+(`CONTROLLER_TLS_MODE=cert`), or let it obtain one from Let's Encrypt
+(`CONTROLLER_TLS_MODE=acme` with `CONTROLLER_TLS_DOMAIN`, and the port published
+as 443 because the challenge arrives there). None is optional for a panel on the
+internet; `DOCS.md` has all three.
 
 Removing it is `docker compose down`; `docker compose down -v` also deletes the
 volume, and with it every installation row, join key and credential.

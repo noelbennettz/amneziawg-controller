@@ -68,10 +68,11 @@ response they are given.
    bearer header. Prefixes in the operator's UI only.
 2. **Never print an issued credential twice.** The enrolment reply is the only
    place it appears; a page reload must not be able to show it again.
-3. **Refuse without TLS.** Starting without `CONTROLLER_TLS_CERT`/`KEY`, or
-   behind a proxy, requires `CONTROLLER_INSECURE_HTTP=true` and logs a warning
-   on every start. A password shorter than twelve characters, or `changeme`, is
-   refused: this one login reaches the whole fleet.
+3. **Refuse without TLS.** Starting with no certificate pair, no ACME name and
+   no proxy requires `CONTROLLER_INSECURE_HTTP=true` and logs a warning on every
+   start; the switch is refused beside a TLS mode. A password shorter than
+   twelve characters, or `changeme`, is refused: this one login reaches the whole
+   fleet.
 4. **Trust `X-Forwarded-For` only when `CONTROLLER_TRUST_PROXY=true`**, or the
    throttle becomes a way to evade itself.
 5. **Hash before comparing, and compare in constant time.**

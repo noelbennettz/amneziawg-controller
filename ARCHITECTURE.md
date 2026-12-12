@@ -300,11 +300,12 @@ would then idle for a minute instead of five seconds.
 
 ## Deployment
 
-One container, one volume, one port. TLS is terminated by the process
-(`CONTROLLER_TLS_CERT`/`KEY`) or by a reverse proxy in front of it, with
-`CONTROLLER_TRUST_PROXY` set so the client address comes from the forwarded
-header, and `CONTROLLER_SECURE_COOKIE` when the proxy terminates TLS and this
-build cannot see it.
+One container, one volume, one port. TLS is terminated by the process — a PEM
+pair on disk (`CONTROLLER_TLS_MODE=cert`), or a Let's Encrypt certificate it
+obtains and renews itself over TLS-ALPN-01 (`CONTROLLER_TLS_MODE=acme`) — or by a
+reverse proxy in front of it, with `CONTROLLER_TRUST_PROXY` set so the client
+address comes from the forwarded header, and `CONTROLLER_SECURE_COOKIE` when the
+proxy terminates TLS and this build cannot see it.
 
 ```
         operator ──► :443 Caddy/nginx ──► controller :8443 ──► volume

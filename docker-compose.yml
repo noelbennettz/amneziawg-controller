@@ -11,9 +11,10 @@
 # Why CONTROLLER_INSECURE_HTTP: the process is not terminating TLS here, and
 # without either a certificate or this switch it refuses to start. It only
 # decides whether the session cookie is marked Secure, and the published port is
-# bound to 127.0.0.1, so the beats reach it through the proxy. Set it to false
-# and give the process CONTROLLER_TLS_CERT/CONTROLLER_TLS_KEY instead if nothing
-# sits in front (docker-compose.example.yml shows both).
+# bound to 127.0.0.1, so the beats reach it through the proxy. Drop it and set
+# CONTROLLER_TLS_MODE=cert (with CONTROLLER_TLS_CERT/CONTROLLER_TLS_KEY) or
+# CONTROLLER_TLS_MODE=acme (with CONTROLLER_TLS_DOMAIN, publishing 443:8443)
+# instead if nothing sits in front - docker-compose.example.yml shows all three.
 services:
   app:
     # Pin a dated build and nothing moves until you edit this line:

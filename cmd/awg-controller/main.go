@@ -19,8 +19,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gofiber/fiber/v3"
-
 	"amneziawg-controller/internal/registry"
 	"amneziawg-controller/internal/server"
 	"amneziawg-controller/internal/store"
@@ -42,8 +40,7 @@ type settings struct {
 	User         string
 	Password     string
 	SessionTTL   time.Duration
-	TLSCert      string
-	TLSKey       string
+	TLS          tlsSettings
 	TrustProxy   bool
 	SecureCookie bool
 	Insecure     bool
@@ -72,6 +69,8 @@ func main() {
 		err = hashPassword(os.Stdin, os.Stdout)
 	case "reset-password":
 		err = resetPassword(cfg, os.Stdout)
+	case "healthcheck":
+		err = healthcheck(os.Stdout, cfg)
 	case "help", "-h", "--help":
 		usage(os.Stdout)
 		return
@@ -97,6 +96,9 @@ func usage(w io.Writer) {
 	fmt.Fprintln(w, "  reset-password   replace the operator password with a generated one, print it,")
 	fmt.Fprintln(w, "                   and end every session. Stop the panel first: a running one")
 	fmt.Fprintln(w, "                   holds its copy of state.json and would write over this.")
+	fmt.Fprintln(w, "  healthcheck      ask this panel's /status over loopback, https when it serves")
+	fmt.Fprintln(w, "                   TLS; exit 1 when it does not answer. The image's health")
+	fmt.Fprintln(w, "                   check is this command")
 	fmt.Fprintln(w, "  help             print this")
 	fmt.Fprintln(w, "")
 	fmt.Fprintln(w, "The first start writes no password: it prints a one-time /setup?token= link")
@@ -170,8 +172,8 @@ func rotateSessionKey(path string) error {
 
 // run is main without the exit codes, so a test could drive it.
 func run(cfg settings) error {
-	if cfg.TLSCert == "" && cfg.TLSKey == "" && !cfg.Insecure {
-		return errors.New("no TLS: set CONTROLLER_TLS_CERT and CONTROLLER_TLS_KEY, or CONTROLLER_INSECURE_HTTP=true for a deployment behind a proxy that terminates TLS")
+	if cfg.TLS.Mode == tlsOff && !cfg.Insecure {
+		return errors.New("no TLS: set CONTROLLER_TLS_MODE=acme with CONTROLLER_TLS_DOMAIN, give it CONTROLLER_TLS_CERT and CONTROLLER_TLS_KEY, or set CONTROLLER_INSECURE_HTTP=true for a deployment behind a proxy that terminates TLS")
 	}
 
 	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
@@ -201,7 +203,7 @@ func run(cfg settings) error {
 		User:          cfg.User,
 		SessionKey:    key,
 		SessionTTL:    cfg.SessionTTL,
-		SecureCookies: cfg.SecureCookie || (cfg.TLSCert != "" && cfg.TLSKey != ""),
+		SecureCookies: cfg.SecureCookie || cfg.TLS.Mode != tlsOff,
 		TrustProxy:    cfg.TrustProxy,
 		EnrolUses:     cfg.EnrolUses,
 		EnrolHours:    cfg.EnrolHours,
@@ -230,8 +232,8 @@ func run(cfg settings) error {
 	defer close(sweep)
 
 	tls := "off (TLS is terminated in front of this process)"
-	if cfg.TLSCert != "" && cfg.TLSKey != "" {
-		tls = "on (" + cfg.TLSCert + ")"
+	if described := cfg.TLS.describe(); described != "" {
+		tls = described
 	}
 	log.Printf("version %s commit %s built %s", Version, Commit, BuildTime)
 	log.Printf("listening on :%d, data in %s, TLS %s", cfg.Port, cfg.DataDir, tls)
@@ -245,12 +247,9 @@ func run(cfg settings) error {
 	defer stop()
 
 	addr := ":" + strconv.Itoa(cfg.Port)
-	return srv.App().Listen(addr, fiber.ListenConfig{
-		GracefulContext:       ctx,
-		CertFile:              cfg.TLSCert,
-		CertKeyFile:           cfg.TLSKey,
-		DisableStartupMessage: true,
-	})
+	listen := tlsListenConfig(cfg.TLS)
+	listen.GracefulContext = ctx
+	return srv.App().Listen(addr, listen)
 }
 
 // sessionKey reads or creates the cookie signing key. It is 0600 and it is the

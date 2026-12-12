@@ -23,6 +23,9 @@ services:
       - "127.0.0.1:8443:8443/tcp"
       # With TLS terminated in this process and nothing in front, publish it:
       # - "8443:8443/tcp"
+      # With CONTROLLER_TLS_MODE=acme, publish it as 443: the challenge arrives
+      # there, whatever the container's own port is.
+      # - "443:8443/tcp"
 
     environment:
       # Port inside the container. The image's health check asks 127.0.0.1 on
@@ -43,10 +46,20 @@ services:
       # CONTROLLER_USER: "admin"
       # How long a login lasts.
       # CONTROLLER_SESSION_HOURS: "12"
-      # TLS terminated in this process: both, or neither. The certificate is
-      # re-read on the next start, not on renewal.
+      # TLS terminated in this process. CONTROLLER_TLS_MODE is off (the default,
+      # a proxy in front), cert, or acme. cert mode is a PEM pair, reloaded on
+      # renewal:
+      # CONTROLLER_TLS_MODE: "cert"
       # CONTROLLER_TLS_CERT: "/var/lib/awg-controller/tls/fullchain.pem"
       # CONTROLLER_TLS_KEY: "/var/lib/awg-controller/tls/privkey.pem"
+      # acme mode obtains and renews a Let's Encrypt certificate over TLS-ALPN-01.
+      # The name must resolve here and the challenge arrives on port 443, so
+      # publish "443:8443/tcp" above; no port 80 is involved. The cache below is
+      # on the volume, and a start without it requests a new certificate.
+      # CONTROLLER_TLS_MODE: "acme"
+      # CONTROLLER_TLS_DOMAIN: "panel.example.com"
+      # CONTROLLER_TLS_CACHE: "/var/lib/awg-controller/acme"
+      # CONTROLLER_TLS_MIN_VERSION: "1.3"
       # Behind a proxy that terminates TLS and sends X-Forwarded-Proto: mark the
       # cookie Secure without owning the certificate.
       # CONTROLLER_SECURE_COOKIE: "true"
@@ -55,7 +68,7 @@ services:
       # refusal throttle counts one address.
       # CONTROLLER_TRUST_PROXY: "true"
       # Neither TLS here nor a proxy: development only. Refused unless it is on,
-      # and it logs a warning on every start.
+      # refused beside a TLS mode, and it logs a warning on every start.
       CONTROLLER_INSECURE_HTTP: "true"
       # What a new join key gets: one use, a day.
       # CONTROLLER_ENROL_DEFAULT_USES: "1"

@@ -58,9 +58,9 @@ LABEL org.opencontainers.image.title="AmneziaWG Controller" \
       org.opencontainers.image.source="https://github.com/noelbennettz/amneziawg-controller" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
 
-# busybox is already in the image and its wget is enough for the health check;
-# nothing else is installed, because this service shells out to nothing. No
-# NET_ADMIN, no /dev/net/tun, no shell tools to pivot with.
+# busybox comes with Alpine and nothing else is installed: this service shells
+# out to nothing, and the health check is the binary's own subcommand rather
+# than a wget line. No NET_ADMIN, no /dev/net/tun, no shell tools to pivot with.
 RUN mkdir -p /var/lib/awg-controller /usr/share/doc/amneziawg-controller \
     && chown 65532:65532 /var/lib/awg-controller
 
@@ -76,9 +76,12 @@ ENV CONTROLLER_PORT=8443 \
 VOLUME ["/var/lib/awg-controller"]
 EXPOSE 8443
 
-# /status answers without a session and names counts, never a credential.
+# /status answers without a session and names counts, never a credential. The
+# check is the binary's own subcommand rather than a wget line: the scheme
+# depends on whether the process terminates TLS, and busybox's wget cannot speak
+# https. It asks loopback with the certificate unverified.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-    CMD ["/bin/sh", "-c", "wget -q -O /dev/null http://127.0.0.1:${CONTROLLER_PORT}/status || exit 1"]
+    CMD ["/usr/bin/awg-controller", "healthcheck"]
 
 # No entrypoint script: the binary reads its environment, terminates TLS itself
 # when it is given a certificate, and drains its connections on SIGTERM.

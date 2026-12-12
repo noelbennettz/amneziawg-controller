@@ -19,6 +19,7 @@ update with nothing to catch it drifting.
 | Implements | `api_version` 4, copied from `noelbennettz/amneziawg-ui` at `f16f617` — see [CONTRACT.md](CONTRACT.md) |
 | Verified against | the published installation image, commit `f16f617a`: enrolment, a beat, a server created from the panel and started, a client added with a quota, a read answered, its `.conf` downloaded, and revocation |
 | Parity | all 30 routes of the installation's controller allow list, plus the inventory on every beat. Its own settings, audit log and backup are outside every scope by that repository's decision — see [CONTRACT.md](CONTRACT.md#the-allow-list-verbatim) |
+| TLS | `CONTROLLER_TLS_MODE=off` by default; `cert` serves a PEM pair and reloads it on renewal, `acme` obtains and renews a Let's Encrypt certificate over TLS-ALPN-01, cached under the data directory |
 | Dependencies | vendored in `vendor/`; the image builds offline with `-mod=vendor` |
 
 The front end is `internal/server/views/` plus one `app.css`: `amneziawg-ui`'s own
@@ -87,6 +88,41 @@ proves the pull, the two platforms, the signature and the attestation. The obser
 pair and its volumes, network and tags were removed.
 
 
+
+### Eleventh pass, 2026-12-12 — TLS in three modes, ACME like the installation's
+
+A real user asked for ACME support aligned with `amneziawg-ui`. The controller
+now has the installation's three modes: `CONTROLLER_TLS_MODE=off|cert|acme`,
+`CONTROLLER_TLS_DOMAIN`, `CONTROLLER_TLS_CACHE` (default `<data dir>/acme`) and
+`CONTROLLER_TLS_MIN_VERSION`. `CONTROLLER_TLS_CERT`/`_KEY` without a mode still
+mean `cert`, so no existing deployment changes behaviour.
+
+`acme` is `autocert` over TLS-ALPN-01 on the panel's own listener — no port 80
+and no proxy — with the certificate and account key cached on the volume,
+created `0700` before the listener opens. Let's Encrypt validates on 443, so an
+ACME deployment publishes `443:8443`; DOCS, both compose files and AGENTS say so.
+The listener is now `fiber.NetworkTCP`: fiber's `tcp4` default was failing every
+IPv6 client of a name with an AAAA record. `cert` mode reloads through the
+installation's loader — two stats per handshake, keep the working certificate
+when a renewal is half-written.
+
+The health check is the binary's `healthcheck` subcommand instead of a `wget`
+line, which would mark every TLS container unhealthy; it asks loopback `/status`
+with the scheme it serves and, under ACME, the domain as SNI. A TLS mode beside
+`CONTROLLER_INSECURE_HTTP=true` is refused rather than ignored.
+
+Verified: `go test ./...` and `-race` on `cmd`, vet, gofmt/gofumpt,
+staticcheck, deadcode (only the known test-only symbols), `go mod tidy -diff`
+silent, the licence gate (exit 0), actionlint, shellcheck/shfmt, and
+`scripts/e2e.sh` — 66 checks grew to 74: a cert-mode container answering https
+with HSTS, plaintext refused on that port, `docker exec … healthcheck` green and
+the startup line naming the certificate; an ACME container printing its
+TLS-ALPN-01 line with the cache directory on the volume; three configuration
+refusals. **Not verified:** a real issuance against Let's Encrypt, which needs a
+public name and port 443; the e2e starts the ACME container with
+`--no-healthcheck` so a failed order cannot count against the rate limit.
+
+Committed on 2026-12-12; not pushed yet.
 
 The pass that assumes nothing. What it found, in the order it found it:
 
