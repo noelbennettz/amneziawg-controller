@@ -122,7 +122,19 @@ refusals. **Not verified:** a real issuance against Let's Encrypt, which needs a
 public name and port 443; the e2e starts the ACME container with
 `--no-healthcheck` so a failed order cannot count against the rate limit.
 
-Committed on 2026-12-12; not pushed yet.
+Committed on 2026-12-12 as `f60df9c8`, with the document reconciliation as
+`bc9f888a`. The pair went out in one push event, and the four workflows it
+triggers are green on the head: Quality `48992969581`, Licences `48992969709`,
+End to end `48992969538`, and Build and Push Docker Image `48992969567` — whose
+test job repeats vet, gofmt and `go test ./...` before anything is published.
+
+The published image is the index `sha256:66aaef99bc0c…`, tagged `2026.12.12`
+and `latest`, built from `bc9f888a`. The registry was pruned from two builds
+(18 versions) to one: the 9 versions left are the index, its amd64 and arm64
+manifests, the cosign bundle and the attestation, all created 15:43–15:44Z.
+`docker pull` reaches both platforms, cosign v3 verifies the signature and the
+SPDX attestation, and a container started from the published image answers
+`/status` with commit `bc9f888a`.
 
 The pass that assumes nothing. What it found, in the order it found it:
 
