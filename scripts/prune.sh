@@ -58,4 +58,16 @@ echo
 echo "== the kept build still works"
 docker pull "ghcr.io/${REPO}:latest" >/dev/null
 docker buildx imagetools inspect "ghcr.io/${REPO}:latest" | grep -E 'Platform:|Name:' | head -6
-cosign verify "ghcr.io/${REPO}:latest" >/dev/null && echo "cosign verify: ok"
+# cosign v3 refuses a keyless verification that names no identity: the workflow
+# that signs is the only one that may have done it, and both the signature and
+# the SPDX attestation have to come from there.
+identity=${COSIGN_IDENTITY:-https://github.com/${REPO}/.github/workflows/docker.yml@refs/heads/main}
+issuer=${COSIGN_ISSUER:-https://token.actions.githubusercontent.com}
+cosign verify \
+	--certificate-identity-regexp "$identity" \
+	--certificate-oidc-issuer "$issuer" \
+	"ghcr.io/${REPO}:latest" >/dev/null && echo "cosign verify: ok"
+cosign verify-attestation --type spdxjson \
+	--certificate-identity-regexp "$identity" \
+	--certificate-oidc-issuer "$issuer" \
+	"ghcr.io/${REPO}:latest" >/dev/null && echo "cosign attestation: ok"

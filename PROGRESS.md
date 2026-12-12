@@ -65,14 +65,26 @@ label into four narrow ones; and the store's clock truncated to whole seconds, s
 commands created in one second had no defined "newest" — `LatestByLabel` returned
 whichever the map handed over last. The clock keeps the fraction now.
 
-Verified: `go test ./...` and `-race`, gofmt/vet, `go mod tidy -diff` silent, 266 keys
-× six languages; a puppeteer pass over the running container logging in, measuring the
-card offset and every reveal (DNS, obfuscation, both I-settings forms), the QR image's
-box and the folded Activity, with no console error, page error or 4xx; and the same
-container enrolled by the real installation image, which created a server, started it,
-added a client and answered a `client.config` read — the QR is that answer.
-`DOCS.md` follows, `docs/new-server.png` is retaken, `AGENTS.md` carries the hidden
-input and the radio-width traps. Not pushed.
+Verified: `go test ./...` and `-race`, gofmt/vet/staticcheck/gofumpt, `go mod tidy -diff`
+silent, the licence gate, `shellcheck`/`shfmt`, actionlint, 266 keys × six languages;
+a puppeteer pass over the running container logging in, measuring the card offset and
+every reveal (DNS, obfuscation, both I-settings forms), the QR image's box and the
+folded Activity, with no console error, page error or 4xx; and the same container
+enrolled by the real installation image, which created a server, started it, added a
+client and answered a `client.config` read — the QR is that answer.
+Staticcheck found one helper the new tests left behind (`normaliseAction`, unused);
+`deadcode` reports only the test-only symbols it always has (the harness, `SetClock`,
+`Catalog.Keys`). `DOCS.md`, `DESIGN.md` (Cut 3 loses its QR exception) and `AGENTS.md`
+follow, and `docs/new-server.png` and `docs/client-more.png` are retaken at 1200×760.
+
+Pushed as `60770c4`: Quality, Licences, End to end and the image build are green on
+it. The registry was pruned to one build — nine versions left, one tagged
+`2026.12.12,latest` at `sha256:9ea60ebe…`, its two platform manifests, the cosign
+bundle and the attestation. `scripts/prune.sh` called a bare `cosign verify`, which
+cosign v3 refuses without an identity; it now names the workflow identity and the
+issuer for both the signature and the SPDX attestation, and a second `--delete` run
+proves the pull, the two platforms, the signature and the attestation. The observe
+pair and its volumes, network and tags were removed.
 
 
 
