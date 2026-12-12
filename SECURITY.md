@@ -54,7 +54,7 @@ response they are given.
 | Credential stuffing against the beat | uniform `401`, constant-time hash comparison, per-source throttle, one event per refusal |
 | A leaked join key | single use, expires, counted per newly bound `instance_id`; a used key is worthless |
 | Cross-site request forgery | double-submit cookie on every session route that changes state; the beat carries no cookie and needs none |
-| Clickjacking, injected script | `X-Frame-Options: DENY`, CSP with a per-response nonce, no `unsafe-inline` fallback |
+| Clickjacking, injected script | `X-Frame-Options: DENY`, CSP `default-src 'none'` with no script source at all and `style-src 'self'`, no `unsafe-inline` |
 | Session theft | `HttpOnly`, `SameSite=Lax`, `Secure` over TLS, signed with `secret.key`, 12-hour lifetime |
 | Body-flood on the beat | 1 MiB limit, `413`, one event |
 | A stolen volume | hashes only, plus inventory (names and addresses, no keys) |

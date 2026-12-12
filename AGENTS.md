@@ -33,7 +33,7 @@ operator running both should not have to learn two sets of behaviours.
 | Sessions | `HttpOnly`, `SameSite=Lax`, `Secure` when TLS, signed with `secret.key` |
 | CSRF | double-submit cookie on every state-changing route that is not the beat |
 | Languages | six: English, Russian, French, Spanish, Simplified and Traditional Chinese. Dictionaries in `internal/i18n/translation/*.json`, keyed by the English sentence; the browser's `Accept-Language` picks one and there is no switch |
-| Headers | CSP with a nonce, `X-Frame-Options: DENY`, `nosniff`, `no-referrer`, HSTS only over TLS |
+| Headers | CSP `default-src 'none'` with `style-src 'self'` and no script source, `X-Frame-Options: DENY`, `nosniff`, `no-referrer`, HSTS only over TLS |
 | Audit | JSON lines per event, never a request body, never a credential |
 | Version | `-X` injected `Version`, `Commit`, `BuildTime`, defaults `dev` / `unknown` |
 

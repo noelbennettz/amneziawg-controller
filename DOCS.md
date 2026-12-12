@@ -421,7 +421,8 @@ and no proxy: the answer is given during the TLS handshake on this listener. The
 certificate and the account key are cached in `<data dir>/acme` on the volume,
 created `0700` at startup — a cache on the container's scratch layer would
 request a new certificate on every restart, which is how a deployment reaches
-Let's Encrypt's rate limits.
+Let's Encrypt's rate limits. The cache is part of the volume, so a copy of the
+volume is a copy of the account key.
 
 `CONTROLLER_TLS_MIN_VERSION` is `1.2` (default) or `1.3`. HSTS goes out on any
 TLS answer, and the session cookie is marked `Secure` whenever the process

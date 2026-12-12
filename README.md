@@ -40,7 +40,8 @@ Chinese. The browser's `Accept-Language` picks one; there is no switch to forget
 ## Requirements
 
 - A Linux host with Docker Engine and Compose.
-- One volume for `state.json` and `secret.key`.
+- One volume for `state.json`, `secret.key` and, in `acme` mode, the certificate
+  cache.
 - One reachable port, HTTPS: the beats carry credentials.
 - No inbound reachability to the installations it manages.
 

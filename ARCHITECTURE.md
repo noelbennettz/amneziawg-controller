@@ -26,6 +26,7 @@ installations other than a single HTTP route.
          ▼
    state.json     debounced atomic write, 1 s
    secret.key     session signing key, generated on first start
+   acme/          certificate and account key, acme mode only, 0700
 ```
 
 The installations point at `POST /api/register` and hold it open:
@@ -58,8 +59,11 @@ depends on `registry` and `store`; `registry` depends on `store`; nothing under
 `store` imports anything above it.
 
 ```
-cmd/awg-controller/main.go     environment, TLS, startup line, graceful shutdown
+cmd/awg-controller/main.go     the commands, startup line, graceful shutdown
 cmd/awg-controller/config.go   the variables and the password bootstrap
+cmd/awg-controller/tls.go      off/cert/acme, validation, the listener
+cmd/awg-controller/certloader.go  reload a certificate pair on renewal
+cmd/awg-controller/healthcheck.go  loopback /status with the served scheme
 internal/server/app.go         the fiber app, routes, middleware, error mapping
 internal/server/beat.go        POST /api/register: verify, upsert, long poll
 internal/server/pages.go       login, logout, /status, the stylesheet
