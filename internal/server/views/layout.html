@@ -75,7 +75,7 @@
       <div class="right">
         <form method="post" action="/theme" id="theme">
           <input type="hidden" name="csrf" value="{{.CSRF}}">
-          <input type="hidden" name="back" value="{{.Path}}">
+          <input type="hidden" name="back" value="{{.ThemeBack}}">
           <button type="submit" class="btn icon ghost" aria-label="{{t "Switch the light and dark theme"}}" title="{{t "Switch the theme"}}">
             <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12.3 3a9 9 0 108.7 11.3A7.5 7.5 0 0112.3 3z"/></svg>
             <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg>

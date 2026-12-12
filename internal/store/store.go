@@ -202,7 +202,10 @@ func writeFile(path string, raw []byte) error {
 	return nil
 }
 
-func (s *Store) clock() float64 { return float64(s.now().Unix()) }
+// clock is the store's time in seconds. It keeps the fraction: commands and
+// events created in the same second are ordered by it, and a whole-second value
+// made "the newest" depend on map iteration order.
+func (s *Store) clock() float64 { return float64(s.now().UnixNano()) / 1e9 }
 
 // touch marks the document dirty; the caller holds the lock.
 func (s *Store) touch() { s.dirty = true }

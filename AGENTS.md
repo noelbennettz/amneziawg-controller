@@ -128,6 +128,15 @@ states up. Things that only a screenshot shows:
 - a **full-page** screenshot resolves `position: sticky` at the scroll offset, so
   the top bar appears in the middle of a picture of a scrolled page. That is the
   capture, not the layout: take a viewport shot when the picture is the point.
+- the panel has no script, so a control that only applies under one choice is
+  shown by CSS `:has()` (`form:has(input[name="dns_via_server"][value="false"]:checked)
+  .dns-list`) and **hidden** otherwise. A hidden input is still submitted: the
+  handler gates on the switch and drops the field, or a value the operator could
+  not see ends up in the request.
+- the global `input, select, textarea { width: 100% }` reaches every input. The
+  exception named only `checkbox`, so a radio took the whole line and squeezed
+  its own label into four narrow ones; every non-text input belongs there, and so
+  does the phone's `min-height` rule.
 
 **Performance.** A page is rendered per request, so its cost is the store read
 plus the template. Two rules keep the first part small:

@@ -34,8 +34,10 @@ func TestTheCreateFormCarriesTheDnsAndObfuscationChoices(t *testing.T) {
 		// DNS: the list, not the server's own forwarder.
 		"dns_via_server": {"false"},
 		"dns":            {"1.1.1.1, 9.9.9.9"},
-		// A complete custom obfuscation set.
-		"jc": {"3"}, "jmin": {"10"}, "jmax": {"50"},
+		// A complete custom obfuscation set, beside the switch that makes it
+		// mean anything.
+		"obfuscation": {"true"},
+		"jc":          {"3"}, "jmin": {"10"}, "jmax": {"50"},
 		"s1": {"45"}, "s2": {"58"}, "s3": {"47"}, "s4": {"48"},
 		"h1": {"1001"}, "h2": {"1002"}, "h3": {"1003"}, "h4": {"1004"},
 		"random_trailers":          {"1"},
@@ -100,28 +102,53 @@ func TestAnIncompleteObfuscationSetIsRefusedHere(t *testing.T) {
 	csrf := cookieValue(jar, csrfCookie)
 
 	status, _ := postedTo(t, client, "/installations/"+rowID+"/servers", url.Values{
-		"csrf": {csrf}, "name": {"half"}, "s1": {"45"},
+		"csrf": {csrf}, "name": {"half"}, "obfuscation": {"true"}, "s1": {"45"},
 	})
 	if status != http.StatusBadRequest {
-		t.Errorf("a half-filled obfuscation block = %d, want 400", status)
+		t.Errorf("a half-filled obfuscation block beside an explicit \"on\" = %d, want 400", status)
 	}
 	if queue := st.Commands(rowID); len(queue) != 0 {
 		t.Errorf("%d commands were queued from a refused form; nothing should have been", len(queue))
 	}
 
+	// With the switch off (or left at the installation's default) the block is
+	// not shown, so a leftover value is not a half-filled set and not an error:
+	// it is dropped, and the box keeps its own default.
+	before := commandIDs(st, rowID)
+	status, _ = postedTo(t, client, "/installations/"+rowID+"/servers", url.Values{
+		"csrf": {csrf}, "name": {"off"}, "obfuscation": {"false"}, "s1": {"45"},
+	})
+	if status != http.StatusSeeOther {
+		t.Fatalf("a left-over obfuscation number beside \"off\" = %d, want 303", status)
+	}
+	cmd := wantQueued(t, st, rowID, before, "POST", "/api/servers")
+	body, err := base64Decode(cmd.Body)
+	if err != nil {
+		t.Fatalf("the queued body is not base64: %v", err)
+	}
+	payload := createPayload(t, body)
+	if _, ok := payload["obfuscation_params"]; ok {
+		t.Errorf("a set the form never showed travelled anyway: %v", payload)
+	}
+	if got, want := payload["obfuscation"], false; got != want {
+		t.Errorf("obfuscation = %v, want %v", got, want)
+	}
+
 	// And an empty block is not a half-filled one: it means "the box generates
 	// the set", which is what an ordinary create does.
+	before = commandIDs(st, rowID)
 	status, _ = postedTo(t, client, "/installations/"+rowID+"/servers", url.Values{
 		"csrf": {csrf}, "name": {"generated"}, "dns_via_server": {"true"},
 	})
 	if status != http.StatusSeeOther {
 		t.Fatalf("a create with no custom set = %d, want 303", status)
 	}
-	body, err := base64Decode(st.Commands(rowID)[0].Body)
+	cmd = wantQueued(t, st, rowID, before, "POST", "/api/servers")
+	body, err = base64Decode(cmd.Body)
 	if err != nil {
 		t.Fatalf("the queued body is not base64: %v", err)
 	}
-	payload := createPayload(t, body)
+	payload = createPayload(t, body)
 	if _, ok := payload["obfuscation_params"]; ok {
 		t.Errorf("a create that filled nothing invented obfuscation_params: %v", payload)
 	}

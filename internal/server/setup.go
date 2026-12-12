@@ -42,13 +42,14 @@ func (s *Server) setupTokenValid(token string) bool {
 }
 
 // setupAllowed is what a panel with no password still answers: its health, the
-// stylesheet and icon the page needs, the page itself - and the one route an
+// stylesheet and icon the page needs, the page itself - the switch in the top
+// bar, which writes a cookie and nothing else - and the one route an
 // installation uses. A box enrols into a panel whose operator has not finished
 // the first run; that route carries a credential of its own and nothing that
 // belongs to the operator.
 func setupAllowed(path string) bool {
 	switch path {
-	case "/status", setupPath, "/static/app.css", "/static/icon.svg", "/favicon.ico", "/api/register":
+	case "/status", setupPath, "/static/app.css", "/static/icon.svg", "/favicon.ico", "/theme", "/api/register":
 		return true
 	}
 	return false
@@ -68,6 +69,7 @@ func (s *Server) showSetup(c fiber.Ctx) error {
 		return c.Status(fiber.StatusForbidden).Type("html").SendString(s.render(data))
 	}
 	data.SetupToken = token
+	data.ThemeBack = setupPath + "?token=" + token
 	return c.Type("html").SendString(s.render(data))
 }
 
@@ -103,6 +105,7 @@ func (s *Server) submitSetup(c fiber.Ctx) error {
 		return c.Status(fiber.StatusForbidden).Type("html").SendString(s.render(data))
 	}
 	data.SetupToken = token
+	data.ThemeBack = setupPath + "?token=" + token
 
 	name := s.cfg.User
 	if data.ChooseUser {

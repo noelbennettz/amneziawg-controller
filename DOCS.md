@@ -107,29 +107,32 @@ that decide what a client's config says about DNS and obfuscation.
 - **DNS for the clients.** *The server answers it* is the default: the box becomes
   the clients' resolver, their configs carry its tunnel address, and it forwards
   their queries to the resolver the container already has. *This list* writes the
-  addresses beside it into the configs instead.
-- **Use your own obfuscation parameters.** An empty block means the box generates
-  the whole set — Jc/Jmin/Jmax, four separate paddings, four headers, random
-  trailers, no cookies — with a header protection key of its own. Filling the
-  block means all eleven numbers are required: a half-filled one is refused here,
-  before anything is queued, because the installation's answer would name a number
-  nobody typed. The key stays generated with the server either way. The
-  client-side timings take a number or an `a-b` range and do not have to match the
-  other end.
+  addresses beside it into the configs instead — the list is shown only under that
+  choice, and is not sent while the server answers, so the operator's list
+  survives under the switch.
+- **Obfuscation.** *Installation default* leaves the box's own setting in charge.
+  *On* shows **Use your own obfuscation parameters**: an empty block means the box
+  generates the whole set — Jc/Jmin/Jmax, four separate paddings, four headers,
+  random trailers, no cookies — with a header protection key of its own. Filling
+  the block means all eleven numbers are required: a half-filled one is refused
+  here, before anything is queued, because the installation's answer would name a
+  number nobody typed. *Off* hides the block again and the set is not sent. The key
+  stays generated with the server either way. The client-side timings take a
+  number or an `a-b` range and do not have to match the other end.
 
 The obfuscation set is written into the server's config and every client's, so it
 is fixed once the server exists; changing it means creating the server again. The
 rest of a server's settings change in place.
 
-![The create panel: the DNS switch, the list it falls back to, and the custom obfuscation set behind its disclosure](docs/new-server.png)
+![The create panel: the DNS choice with its list, and the obfuscation choice that shows the custom set](docs/new-server.png)
 
 **Server** is five pages under `/installations/{id}/servers/{sid}`:
 
 | Page | What is there |
 |---|---|
 | `/` | status, port, subnet, public address, the endpoint clients dial, how many clients — from the last beat, with start and stop |
-| `/clients` | every client with its address, allowed IPs, counter, quota and expiry; **Config**, which becomes **Download** when the box answers; suspend and activate; behind *More*: both configs, the `vpn://` link, the editor, the counter reset and delete |
-| `/settings` | endpoint (with a *clear* switch), MTU, the DNS list with the DNS-via-server switch, auto-start; the obfuscation set is fixed at creation and the page says so |
+| `/clients` | every client with its address, allowed IPs, counter, quota and expiry; **Config**, which becomes **Download** when the box answers, and the client's QR code under the answer; suspend and activate; behind *More*: both configs, the `vpn://` link, the editor with its *Apply I-settings* switch (the I1-I5 fields appear only when it is ticked), the counter reset and delete |
+| `/settings` | endpoint (with a *clear* switch), MTU, the DNS list (shown beside *This list*), the DNS-via-server choice, auto-start; the obfuscation set is fixed at creation and the page says so |
 | `/advanced` | the two readers about this server |
 | `/danger` | delete the server, behind typing its name |
 

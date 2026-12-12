@@ -31,12 +31,15 @@ type view struct {
 	Lang string
 
 	// Theme is the scheme this page is drawn in and ThemeColor what the browser
-	// paints its own chrome with; Path is the page's URL, so the switch in the
-	// top bar can come back to it. All three come from a cookie, which is what
-	// keeps the first paint right without a script.
+	// paints its own chrome with; Path is the page's URL and ThemeBack where the
+	// switch returns to. All of them come from the request, which is what keeps
+	// the first paint right without a script. ThemeBack exists because the
+	// first-run page's URL carries the token: a switch that dropped it would
+	// answer with the expired-link page.
 	Theme      string
 	ThemeColor string
 	Path       string
+	ThemeBack  string
 
 	// The numbers the sidebar and the fleet page carry. They are filled from the
 	// store in baseView, so a page cannot forget one.
@@ -266,6 +269,7 @@ func (s *Server) baseView(c fiber.Ctx) view {
 		Theme:      theme,
 		ThemeColor: themeColor(theme),
 		Path:       c.Path(),
+		ThemeBack:  c.Path(),
 		Lang:       lang,
 	}
 	// Counted here rather than in each page: a nav with a number missing is a

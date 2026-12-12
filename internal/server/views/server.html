@@ -65,6 +65,19 @@
           <label class="field"><span class="label">{{t "Unit"}}</span><select name="traffic_limit_unit">
             <option value="GB">GB</option><option value="MB">MB</option><option value="TB">TB</option><option value="B">{{t "bytes"}}</option>
           </select></label>
+          <div class="wide">
+            <label class="check"><input type="checkbox" name="apply_i_settings" value="1"> {{t "Apply I-settings (custom signature packets I1-I5)"}}</label>
+            <div class="i-settings">
+              <div class="form-grid three">
+                <label class="field"><span class="label">I1</span><input type="text" name="i1" class="mono"></label>
+                <label class="field"><span class="label">I2</span><input type="text" name="i2" class="mono"></label>
+                <label class="field"><span class="label">I3</span><input type="text" name="i3" class="mono"></label>
+                <label class="field"><span class="label">I4</span><input type="text" name="i4" class="mono"></label>
+                <label class="field"><span class="label">I5</span><input type="text" name="i5" class="mono"></label>
+              </div>
+              <p class="hint">{{t "Each value is one packet sent before the handshake, written as tags: <b 0x...> static bytes, <t> a timestamp, <r N> random bytes, <rc N> random letters, <rd N> random digits. Empty values are skipped, and an empty I1 turns the whole set off."}}</p>
+            </div>
+          </div>
         </div>
         <div class="form-actions"><button type="submit" class="filled">{{t "Add the client"}}</button>
           <span class="hint">{{t "Quota and expiry are optional."}}</span></div>
@@ -145,11 +158,19 @@
                     <option value="GB">GB</option><option value="MB">MB</option><option value="TB">TB</option><option value="B">{{t "bytes"}}</option>
                   </select></label>
                   <label class="field"><span class="label">{{t "Expires (UTC)"}}</span><input type="datetime-local" name="suspend_at"></label>
-                  <label class="field"><span class="label">I1</span><input type="text" name="i1" class="mono"></label>
-                  <label class="field"><span class="label">I2</span><input type="text" name="i2" class="mono"></label>
-                  <label class="field"><span class="label">I3</span><input type="text" name="i3" class="mono"></label>
-                  <label class="field"><span class="label">I4</span><input type="text" name="i4" class="mono"></label>
-                  <label class="field"><span class="label">I5</span><input type="text" name="i5" class="mono"></label>
+                  <div class="wide">
+                    <label class="check"><input type="checkbox" name="apply_i_settings" value="1"> {{t "Apply I-settings (custom signature packets I1-I5)"}}</label>
+                    <div class="i-settings">
+                      <div class="form-grid three">
+                        <label class="field"><span class="label">I1</span><input type="text" name="i1" class="mono"></label>
+                        <label class="field"><span class="label">I2</span><input type="text" name="i2" class="mono"></label>
+                        <label class="field"><span class="label">I3</span><input type="text" name="i3" class="mono"></label>
+                        <label class="field"><span class="label">I4</span><input type="text" name="i4" class="mono"></label>
+                        <label class="field"><span class="label">I5</span><input type="text" name="i5" class="mono"></label>
+                      </div>
+                      <p class="hint">{{t "Each value is one packet sent before the handshake, written as tags: <b 0x...> static bytes, <t> a timestamp, <r N> random bytes, <rc N> random letters, <rd N> random digits. Empty values are skipped, and an empty I1 turns the whole set off."}}</p>
+                    </div>
+                  </div>
                 </div>
                 <div class="row">
                   <label class="check"><input type="checkbox" name="suspend_clear" value="1"> {{t "no expiry"}}</label>
@@ -195,10 +216,16 @@
       <div class="form-grid three">
         <label class="field"><span class="label">{{t "Endpoint"}}</span><input type="text" name="endpoint" class="mono" placeholder="{{t "blank keeps it"}}"></label>
         <label class="field"><span class="label">{{t "MTU"}}</span><input type="number" name="mtu" min="576" max="1500" placeholder="{{t "blank keeps it"}}"></label>
-        <label class="field"><span class="label">{{t "DNS"}}</span><input type="text" name="dns" class="mono" placeholder="1.1.1.1, 9.9.9.9"></label>
-        <label class="field"><span class="label">{{t "DNS for new clients"}}</span><select name="dns_via_server">
-          <option value="">{{t "leave it"}}</option><option value="true">{{t "the server answers it"}}</option><option value="false">{{t "this list"}}</option>
-        </select></label>
+        <div class="dns-list">
+          <label class="field"><span class="label">{{t "DNS"}}</span><input type="text" name="dns" class="mono" placeholder="1.1.1.1, 9.9.9.9"></label>
+        </div>
+        <div class="field radios"><span class="label">{{t "DNS for new clients"}}</span>
+          <div class="choices">
+            <label class="check"><input type="radio" name="dns_via_server" value="" checked> {{t "leave it"}}</label>
+            <label class="check"><input type="radio" name="dns_via_server" value="true"> {{t "the server answers it"}}</label>
+            <label class="check"><input type="radio" name="dns_via_server" value="false"> {{t "this list"}}</label>
+          </div>
+        </div>
         <label class="field"><span class="label">{{t "Start with the box"}}</span><select name="auto_start">
           <option value="">{{t "leave it"}}</option><option value="true">{{t "yes"}}</option><option value="false">{{t "no"}}</option>
         </select></label>

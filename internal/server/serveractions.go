@@ -43,10 +43,6 @@ func (s *Server) createServer(c fiber.Ctx) error {
 	if name == "" {
 		return fail(fiber.StatusBadRequest, "a server needs a name")
 	}
-	params, err := formObfuscation(c)
-	if err != nil {
-		return err
-	}
 	b := body{}
 	b.put("name", name)
 	if value, ok, err := formInt(c, "port"); err != nil {
@@ -62,27 +58,46 @@ func (s *Server) createServer(c fiber.Ctx) error {
 	b.put("subnet", formString(c, "subnet"))
 	b.put("subnet_v6", formString(c, "subnet_v6"))
 	b.put("endpoint", formString(c, "endpoint"))
-	if dns := formList(c, "dns"); len(dns) > 0 {
+
+	// The DNS list is what clients receive only while the box does not answer
+	// DNS itself. The form hides the field in that case, but a hidden input is
+	// still submitted, so the list is dropped here as well - the same rule the
+	// installation's own panel applies.
+	viaServer, err := formBool(c, "dns_via_server")
+	if err != nil {
+		return err
+	}
+	if viaServer != nil {
+		b.set("dns_via_server", *viaServer)
+	}
+	if dns := formList(c, "dns"); len(dns) > 0 && (viaServer == nil || !*viaServer) {
 		b.set("dns", dns)
 	}
-	for _, key := range []string{"dns_via_server", "obfuscation", "auto_start"} {
-		value, err := formBool(c, key)
+	obfuscation, err := formBool(c, "obfuscation")
+	if err != nil {
+		return err
+	}
+	if obfuscation != nil {
+		b.set("obfuscation", *obfuscation)
+	}
+	// A custom set is honoured only beside an explicit "on": the create form
+	// shows the block in that state alone, and a set the box would drop in
+	// silence is not something an operator can see.
+	if obfuscation != nil && *obfuscation {
+		params, err := formObfuscation(c)
 		if err != nil {
 			return err
 		}
-		if value != nil {
-			b.set(key, *value)
+		if params != nil {
+			b.set("obfuscation_params", params)
 		}
 	}
-	if params != nil {
-		// A set only takes effect while obfuscation is on. Sending it beside
-		// "off" would be a form the installation drops in silence, which is
-		// the kind of thing an operator discovers a week later.
-		if off, ok := b["obfuscation"].(bool); ok && !off {
-			return fail(fiber.StatusBadRequest, "a custom obfuscation set needs obfuscation on")
-		}
-		b.set("obfuscation_params", params)
-		b.set("obfuscation", true)
+	autoStart, err := formBool(c, "auto_start")
+	if err != nil {
+		return err
+	}
+	if autoStart != nil {
+		b.set("auto_start", *autoStart)
 	}
 	raw, err := b.json()
 	if err != nil {
@@ -167,17 +182,25 @@ func (s *Server) serverAction(c fiber.Ctx) error {
 		} else if ok {
 			b.set("mtu", value)
 		}
-		if dns := formList(c, "dns"); len(dns) > 0 {
+		viaServer, err := formBool(c, "dns_via_server")
+		if err != nil {
+			return err
+		}
+		if viaServer != nil {
+			b.set("dns_via_server", *viaServer)
+		}
+		// The list is only the clients' resolver while the box does not answer
+		// DNS itself; with the switch on it is not sent, so the operator's
+		// list survives under the switch the way the installation keeps it.
+		if dns := formList(c, "dns"); len(dns) > 0 && (viaServer == nil || !*viaServer) {
 			b.set("dns", dns)
 		}
-		for _, key := range []string{"dns_via_server", "auto_start"} {
-			value, err := formBool(c, key)
-			if err != nil {
-				return err
-			}
-			if value != nil {
-				b.set(key, *value)
-			}
+		autoStart, err := formBool(c, "auto_start")
+		if err != nil {
+			return err
+		}
+		if autoStart != nil {
+			b.set("auto_start", *autoStart)
 		}
 		if len(b) == 0 {
 			return fail(fiber.StatusBadRequest, "nothing to change: fill one field of the server's settings")

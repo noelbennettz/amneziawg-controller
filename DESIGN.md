@@ -217,17 +217,18 @@ resent command does not run twice; an expired command never runs; a failed comma
 is shown as failed and not retried. Verified against the real installation image
 (`f16f617a`) as well as in the suite.
 
-### Cut 3 - legible (built, except two items)
+### Cut 3 - legible (built, except one item)
 
 Detail page with servers and clients, `.conf` retrieval through command results,
-conflict detection, rotation guidance on the row.
+conflict detection, rotation guidance on the row, and a client's `.conf` drawn as
+a QR code: `github.com/skip2/go-qrcode` encodes it into a PNG the page embeds,
+capped at the format's 2953 bytes so a config past the limit says to download it
+instead.
 
-Not built: **QR codes** (a `.conf` and a `vpn://` link are what any QR encoder
-consumes, and a QR library is a dependency this image has not needed yet) and the
-**contract-version matrix in a cross-repository e2e** (the conformance suite runs
-against this image and the wire; pinning the installation's digest is the next
-step, and it is the one place where the other repository's release can break this
-one).
+Not built: the **contract-version matrix in a cross-repository e2e** (the
+conformance suite runs against this image and the wire; pinning the installation's
+digest is the next step, and it is the one place where the other repository's
+release can break this one).
 
 ## Risks
 

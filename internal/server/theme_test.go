@@ -141,3 +141,28 @@ func TestEveryPageIsDrawnInTheShellAndWithoutAScript(t *testing.T) {
 		t.Error("the sign-in page has no theme switch")
 	}
 }
+
+// TestTheThemeSwitchWorksOnTheFirstRunPage: the bar's switch is on that page
+// too, and the page's URL carries the setup token. Without the route being
+// open and the return path keeping the token, pressing it answered with "this
+// link is no longer valid" - a form that could not work.
+func TestTheThemeSwitchWorksOnTheFirstRunPage(t *testing.T) {
+	_, st, raw := barePanel(t)
+	token := beginSetup(t, st)
+	client, jar := browser(t, raw)
+	back := "/setup?token=" + token
+
+	if status, _, body := getBody(t, client, back); status != http.StatusOK || !strings.Contains(body, `data-theme="dark"`) {
+		t.Fatalf("GET %s = %d, want 200 in the dark scheme", back, status)
+	}
+	csrf := cookieValue(jar, csrfCookie)
+	if status, location := postedTo(t, client, "/theme", url.Values{"csrf": {csrf}, "back": {back}}); status != http.StatusSeeOther || location != back {
+		t.Fatalf("the switch = %d to %q, want 303 to %q", status, location, back)
+	}
+	if got := cookieValue(jar, themeCookie); got != themeLight {
+		t.Fatalf("the cookie is %q after one press, want %q", got, themeLight)
+	}
+	if status, _, body := getBody(t, client, back); status != http.StatusOK || !strings.Contains(body, `data-theme="light"`) {
+		t.Errorf("the first-run page after the switch = %d, and is not light", status)
+	}
+}

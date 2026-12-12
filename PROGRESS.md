@@ -34,7 +34,47 @@ Files: the Go module under `cmd/` and `internal/`, `Dockerfile`,
 (`e2e.sh`, `check-licences.sh`, `prune-runs.sh`), `.github/workflows/` (six),
 the eight documents plus this one, `LICENSE`, `THIRD_PARTY_NOTICES.md`.
 
-### Ninth pass, 2026-12-10 — the sweep: tests, translations, dead code, docs, pictures
+### Tenth pass, 2026-12-12 — the six findings from the live panel
+
+The operator ran the panel against a real installation and reported six things; all six were real.
+
+- **The sign-in card was off-centre.** `main` carries `max-width: 1160px` and had no
+  auto margins, so on a 1280-wide window the card's centre sat at 580; and the
+  centring counted the strip under the 52px bar, which reads as low. `margin-inline:
+  auto` plus a bottom padding equal to the bar fixed both: the browser measures a
+  0/0 offset at 1280 and 0/4 at 390.
+- **The DNS list is shown only beside *This list*.** A radio pair replaced the select,
+  CSS `:has()` reveals the list, and the handler does not send it while the server
+  answers — the installation's own panel applies the same rule, so the operator's
+  list survives under the switch.
+- **The custom obfuscation block is shown only under an explicit *On*.** *Installation
+  default* and *Off* hide it; a leftover number beside either is dropped rather than
+  refused, because the operator could not see the field.
+- **A client's `.conf` is drawn as a QR code.** `github.com/skip2/go-qrcode` — the
+  library the installation already uses — encodes the config into a PNG carried as a
+  data URI; past the format's 2953 bytes the card says to download it instead.
+- **The I1-I5 fields sit behind an *Apply I-settings* switch**, on both client forms,
+  matching the installation's editor; the hidden fields are ignored unless the switch
+  is ticked, and a ticked but empty set clears it.
+- **Activity folds from its own header**, a `details.fold` whose summary is the card
+  head.
+
+Two more defects only the browser showed: the global `input { width: 100% }` rule's
+exception named `checkbox` alone, so a radio took the whole line and squeezed its
+label into four narrow ones; and the store's clock truncated to whole seconds, so two
+commands created in one second had no defined "newest" — `LatestByLabel` returned
+whichever the map handed over last. The clock keeps the fraction now.
+
+Verified: `go test ./...` and `-race`, gofmt/vet, `go mod tidy -diff` silent, 266 keys
+× six languages; a puppeteer pass over the running container logging in, measuring the
+card offset and every reveal (DNS, obfuscation, both I-settings forms), the QR image's
+box and the folded Activity, with no console error, page error or 4xx; and the same
+container enrolled by the real installation image, which created a server, started it,
+added a client and answered a `client.config` read — the QR is that answer.
+`DOCS.md` follows, `docs/new-server.png` is retaken, `AGENTS.md` carries the hidden
+input and the radio-width traps. Not pushed.
+
+
 
 The pass that assumes nothing. What it found, in the order it found it:
 

@@ -34,7 +34,14 @@ func (s *Server) addClient(c fiber.Ctx) error {
 	} else if ok {
 		b.set("suspend_at", at)
 	}
-	if settings, ok := formISettings(c); ok {
+	// The I-settings block is shown only beside its switch, and a hidden input
+	// is still submitted: the switch decides, and an empty set is how the
+	// installation is told to turn the whole set off.
+	if formString(c, "apply_i_settings") != "" {
+		settings, _ := formISettings(c)
+		if settings == nil {
+			settings = map[string]string{}
+		}
 		b.set("apply_i_settings", true)
 		b.set("i_settings", settings)
 	}
@@ -99,7 +106,11 @@ func (s *Server) clientAction(c fiber.Ctx) error {
 		if formString(c, "traffic_reset") != "" {
 			b.set("traffic_used", 0)
 		}
-		if settings, ok := formISettings(c); ok {
+		if formString(c, "apply_i_settings") != "" {
+			settings, _ := formISettings(c)
+			if settings == nil {
+				settings = map[string]string{}
+			}
 			b.set("apply_i_settings", true)
 			b.set("i_settings", settings)
 		}

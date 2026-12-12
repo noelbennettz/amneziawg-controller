@@ -37,6 +37,8 @@
           <summary>{{t "Show the answer"}}</summary>
           <div class="body"><pre>{{.HTML}}</pre></div>
         </details>
+        {{if .QR}}<div class="qr"><img src="{{.QR}}" alt="{{t "Scan with the AmneziaVPN app"}}" width="240" height="240"></div>{{end}}
+        {{if .QRTooBig}}<p class="hint">{{t "This config is too large for a QR code; download it instead."}}</p>{{end}}
       {{end}}
     {{end}}
   </div>

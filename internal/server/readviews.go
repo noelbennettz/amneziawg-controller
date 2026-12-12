@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
+	qrcode "github.com/skip2/go-qrcode"
 
 	"amneziawg-controller/internal/contract"
 	"amneziawg-controller/internal/store"
@@ -99,6 +100,10 @@ type readResult struct {
 	Binary    bool
 	CommandID string
 	Truncated bool
+	// QR is the client's .conf as an image the page embeds, and QRTooBig says
+	// the config will not fit one. Only the client's own config gets either.
+	QR       template.URL
+	QRTooBig bool
 	// Sid and Cid are the target the Refresh form must send back, empty for a
 	// read that has none.
 	Sid, Cid string
@@ -141,7 +146,30 @@ func (s *Server) readResultOf(row store.Installation, view readView, sid, cid st
 	text := prettyBody(raw)
 	out.HTML = template.HTML(escapeBody(text)) // escaped first, then marked safe
 	out.Fresh = true
+	if view.Name == "client-config" {
+		out.QR, out.QRTooBig = configQR(text)
+	}
 	return out
+}
+
+// qrMaxPayload is the most a byte-mode QR code carries (version 40, error
+// correction L): the installation's own panel uses the same ceiling, and past
+// it a scanner gets nothing. A config that does not fit is not drawn at all -
+// a half code is worse than a sentence.
+const qrMaxPayload = 2953
+
+// configQR renders a client's .conf as a PNG the page embeds as a data URI.
+// The image is what a phone scans; the .conf stays downloadable for the sizes
+// the format cannot hold.
+func configQR(config string) (template.URL, bool) {
+	if len(config) > qrMaxPayload {
+		return "", true
+	}
+	image, err := qrcode.Encode(config, qrcode.Medium, 240)
+	if err != nil {
+		return "", true
+	}
+	return template.URL("data:image/png;base64," + base64.StdEncoding.EncodeToString(image)), false
 }
 
 // prettyBody indents JSON so a page shows something a person can read, and

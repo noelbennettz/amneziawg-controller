@@ -164,7 +164,10 @@ code { font-family: var(--mono); font-size: var(--size-sm); color: var(--fg-mute
    card is centred in the window rather than pinned under the bar: a page with
    nothing else on it that puts its only card at the top reads as unfinished. */
 .shell.signed-out { grid-template-columns: minmax(0, 1fr); }
-.shell.signed-out main { justify-content: center; }
+/* Centred in the window, not in the strip under the bar: the bar takes its
+   share off the top, and a card centred in what is left reads as low. Extra
+   bottom padding lifts the centre by half the bar. */
+.shell.signed-out main { justify-content: center; padding-bottom: calc(var(--space-5) + var(--topbar)); }
 
 /* An anchor scrolled into view lands under the sticky bar otherwise, which puts
    the panel's own heading - and its Cancel - out of sight. */
@@ -282,6 +285,10 @@ main {
   flex: 1;
   width: 100%;
   max-width: 1160px;
+  /* A flex column does not centre a max-width child by itself: without this
+     the content column sits flush left on a wide window, and the sign-in card
+     with it. */
+  margin-inline: auto;
   padding: var(--space-5);
   display: flex;
   flex-direction: column;
@@ -345,10 +352,16 @@ main {
   flex-wrap: wrap;
 }
 .card-head h3 { font-size: var(--size-body); font-weight: 600; }
+.card-head .title { font-size: var(--size-body); font-weight: 600; }
 .card-head .right { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
 .card-body { padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
 .card.callout-danger { border-color: color-mix(in srgb, var(--bad) 35%, transparent); }
 .card.notice-ok { border-color: var(--accent-line); }
+
+/* A card that folds from its own header: the summary is the head, so the count
+   and the disclosure glyph sit where the heading already is. */
+details.fold > summary.card-head { padding: var(--space-3) var(--space-4); min-height: 44px; }
+details.fold:not([open]) > summary.card-head { border-bottom: 0; }
 
 /* ── Figures ─────────────────────────────────────────────────────────────── */
 
@@ -500,7 +513,7 @@ input, select, textarea {
   width: 100%;
   min-height: 30px;
 }
-input[type="checkbox"] { width: auto; min-height: 0; accent-color: var(--accent); }
+input[type="checkbox"], input[type="radio"] { width: auto; min-height: 0; accent-color: var(--accent); }
 textarea { min-height: 132px; font-family: var(--mono); font-size: var(--size-sm); resize: vertical; }
 input:hover, select:hover, textarea:hover { border-color: var(--border-strong); }
 input:focus, select:focus, textarea:focus {
@@ -516,6 +529,21 @@ input::placeholder, textarea::placeholder { color: var(--fg-dim); }
 
 .check { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--size-body); color: var(--fg-muted); cursor: pointer; }
 .check input { flex: none; }
+
+/* A group of radios reads as one field: its label above, the choices on one
+   line when they fit. Each choice keeps its own width and wraps whole - a
+   shrinking label broke "the server answers it" into three narrow lines. */
+.field.radios { gap: 6px; }
+.field.radios .choices { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2) var(--space-4); }
+.field.radios .check { flex: 0 0 auto; }
+
+/* No script, so a control that would have no effect is not shown: the pages
+   reveal the one block a choice makes meaningful, and the handler drops what
+   the browser still submits from a hidden field. */
+.dns-list, .obfuscation-set, .i-settings { display: none; }
+form:has(input[name="dns_via_server"][value="false"]:checked) .dns-list { display: block; }
+form:has(input[name="obfuscation"][value="true"]:checked) .obfuscation-set { display: block; }
+form:has(input[name="apply_i_settings"]:checked) .i-settings { display: block; }
 
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-3); }
 .form-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -667,6 +695,19 @@ pre {
 .read .card-head h3 { font-size: var(--size-body); }
 .read pre { max-height: 280px; }
 
+/* The client's config as a QR code: the way it reaches a phone. White behind
+   the code, because a scanner needs the quiet zone whatever the scheme. */
+.qr { display: flex; justify-content: center; padding: var(--space-2) 0; }
+.qr img {
+  width: 240px;
+  height: 240px;
+  max-width: 100%;
+  background: #fff;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  image-rendering: pixelated;
+}
+
 /* ── The panel a page action opens ────────────────────────────────────────
  * "Add a client" and "Issue a batch" are links to an anchor; the browser marks
  * it :target and the panel appears in place, full width, where the form's own
@@ -744,12 +785,15 @@ pre {
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
   .activity li { padding-left: var(--space-3); padding-right: var(--space-3); }
   .signin { margin-top: var(--space-4); }
+  /* The same lift applies with the phone's padding: the bar is still on top. */
+  .shell.signed-out main { padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom) + var(--topbar)); }
   /* A thumb is not a cursor: every target grows to a size a finger can hit. */
   .btn, button { height: 36px; padding: 0 12px; }
   .btn.icon, button.icon { width: 36px; }
   .btn.sm, button.sm { height: 32px; padding: 0 10px; }
   .btn.sm.icon, button.sm.icon { width: 32px; padding: 0; }
   input, select, textarea { min-height: 38px; }
+  input[type="checkbox"], input[type="radio"] { min-height: 0; }
   .nav-item { padding: 10px var(--space-2); }
   .section-nav a { height: 40px; padding: 0 var(--space-3); }
   details > summary { padding: 11px 0; }

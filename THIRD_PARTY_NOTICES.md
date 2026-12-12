@@ -25,6 +25,7 @@ directory, which is part of the source release.
 | github.com/mattn/go-isatty | v0.0.24 | MIT | as above |
 | github.com/molecule-man/go-brrr | v1.3.1 | MIT | fiber's byte-buffer pool |
 | github.com/philhofer/fwd | v1.2.1 | MIT | msgp's reader |
+| github.com/skip2/go-qrcode | v0.0.0-20200617195104-da1b6568686e | ISC | a client's `.conf` drawn as the QR code the panel shows and a phone scans |
 | github.com/tinylib/msgp | v1.6.5 | MIT | fiber's msgpack support |
 | github.com/valyala/bytebufferpool | v1.0.0 | MIT | fasthttp's buffer pool |
 | github.com/valyala/fasthttp | v1.78.0 | MIT | the HTTP engine under fiber |
