@@ -1,0 +1,113 @@
+{{define "account-form"}}
+<div class="card">
+  <div class="card-head">
+    <h3>{{t .Title}}{{if .Account}} · {{.Account.Username}}{{end}}</h3>
+    <div class="right"><a class="btn ghost sm" href="#">{{t "Cancel"}}</a></div>
+  </div>
+  <div class="card-body">
+    <form method="post" action="{{.Action}}" class="stack">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <div class="form-grid three">
+        <label class="field"><span class="label">{{t "User name"}}</span>
+          <input type="text" name="username" value="{{if .Account}}{{.Account.Username}}{{end}}" required autocomplete="off"></label>
+        <label class="field"><span class="label">{{t "Password"}}</span>
+          <input type="password" name="password" autocomplete="new-password"{{if not .Account}} required{{end}} placeholder="{{if .Account}}{{t "leave empty to keep the current password"}}{{end}}"></label>
+        <label class="field"><span class="label">{{t "Role"}}</span>
+          <select name="role">
+            {{range .Roles}}<option value="{{.Value}}"{{if $.Account}}{{if eq $.Account.Role .Value}} selected{{end}}{{else if eq .Value "viewer"}} selected{{end}}>{{t .Label}}</option>{{end}}
+          </select>
+        </label>
+      </div>
+
+      <p class="hint">{{t "The role chooses what the account may do. Selected functions uses the permissions ticked below; all other roles ignore them."}}</p>
+      {{range $group := .Groups}}
+      <div class="field radios">
+        <span class="label">{{t $group.Label}}</span>
+        <div class="choices">
+          {{range $group.Items}}
+          <label class="check"><input type="checkbox" name="permission_{{.Key}}" value="1"{{if $.Account}}{{if index $.Account.Permissions .Key}} checked{{end}}{{end}}> {{t .Label}}</label>
+          {{end}}
+        </div>
+      </div>
+      {{end}}
+
+      <div class="field radios">
+        <span class="label">{{t "Installation scope"}}</span>
+        <p class="hint">{{t "Tick none to let the account reach every installation, including future ones. Selected server configurations must tick at least one."}}</p>
+        <div class="choices">
+          {{range .Installations}}
+          <label class="check"><input type="checkbox" name="scope_{{.ID}}" value="1"{{if $.Account}}{{if index $.Account.Installations .ID}} checked{{end}}{{end}}> {{.Name}}</label>
+          {{else}}
+          <span class="hint">{{t "No installation is enrolled yet, so only an unrestricted account can be saved."}}</span>
+          {{end}}
+        </div>
+      </div>
+
+      <label class="check"><input type="checkbox" name="disabled" value="1"{{if .Account}}{{if .Account.Disabled}} checked{{end}}{{end}}> {{t "Disable this account"}}</label>
+      <div class="form-actions"><button type="submit" class="filled">{{t .Submit}}</button>
+        <span class="hint">{{t "A password is at least 12 characters."}}</span></div>
+    </form>
+  </div>
+</div>
+{{end}}
+
+{{define "users"}}
+<div class="page-head">
+  <div class="text">
+    <h2>{{t "Users"}}</h2>
+    <p>{{t "Accounts that can sign in beside the built-in operator."}}</p>
+  </div>
+  <div class="actions">
+    <a class="btn filled" href="#new-user">{{t "New user"}}</a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h3>{{t "Accounts"}}</h3>
+    <span class="badge">{{len .Accounts}}</span>
+  </div>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>{{t "User name"}}</th><th>{{t "Role"}}</th><th>{{t "Installation scope"}}</th><th>{{t "Status"}}</th><th class="actions"></th></tr></thead>
+      <tbody>
+        {{range .Accounts}}
+        <tr>
+          <td>
+            <div class="primary">
+              <span class="name">{{.Username}}</span>
+              {{if .Builtin}}<span class="badge accent">{{t "built-in"}}</span>{{end}}
+              {{if .Self}}<span class="badge">{{t "you"}}</span>{{end}}
+            </div>
+          </td>
+          <td>{{t .RoleLabel}}</td>
+          <td>{{if .AllInstallations}}{{t "All installations"}}{{else}}{{.ScopeCount}} {{t "selected"}}{{end}}</td>
+          <td>{{if .Disabled}}<span class="badge bad">{{t "disabled"}}</span>{{else}}<span class="badge ok">{{t "active"}}</span>{{end}}</td>
+          <td class="actions">
+            {{if and (not .Builtin) (not .Self)}}
+            <div class="btn-row">
+              <a class="btn sm" href="#edit-user-{{.ID}}">{{t "Edit"}}</a>
+              <form method="post" action="/users/{{.ID}}/delete">
+                <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                <button type="submit" class="ghost sm">{{t "Delete…"}}</button>
+              </form>
+            </div>
+            {{end}}
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{{range .EditAccountForms}}
+<div class="target-panel" id="edit-user-{{.Account.ID}}">
+  {{template "account-form" .}}
+</div>
+{{end}}
+
+<div class="target-panel" id="new-user">
+  {{template "account-form" .NewAccountForm}}
+</div>
+{{end}}

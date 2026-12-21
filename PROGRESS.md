@@ -419,7 +419,7 @@ them; it needs to read the cost next to each one before proposing a change.
   is vendored and the image builds with `-mod=vendor`. The same Dockerfile works
   on a GitHub runner either way, and the vendor directory is what makes a build
   here and a build there produce the same binary.
-- `amneziawg-ui` at `/home/bro/cline/repo/amneziawg-ui` is the authoritative
+- `amneziawg-ui` at `/home/bro/opencode/repo/amneziawg-ui` is the authoritative
   source for the contract. If its `ControllerAPIVersion` moves past 4, re-copy
   `CONTRACT.md` and record the new commit in its header and in the table above.
 - `scripts/e2e.sh` opens `127.0.0.1:18443` and removes its container and volume

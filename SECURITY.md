@@ -19,7 +19,8 @@ alongside a full-time job. The advisory is where the timetable lives.
 ## What this service is trusted with
 
 The controller is the operations entry point for every installation enrolled
-with it. Concretely, an attacker who has the operator password can:
+with it. Concretely, an attacker who has a super administrator's password (the
+built-in operator or a managed account with that role) can:
 
 - see every installation's servers and clients by name and address;
 - start and stop servers, add and remove clients, read a client's `.conf` and
@@ -28,7 +29,12 @@ with it. Concretely, an attacker who has the operator password can:
 
 That is the same authority the installation's own panel gives, multiplied by the
 number of boxes. It is the reason for the rules below, not a reason to soften
-them.
+them. A managed account with a narrower role reaches only its permissions and,
+when scoped, only its installations: `users.manage` is reserved to super
+administrators, join keys are fleet-wide and closed to scoped accounts, and a
+`commands.read` account can queue the named reads (including client `.conf`
+bodies) for its own installations, so that permission is the one to leave off a
+custom account that should not see configs.
 
 What the service is **not** trusted with, by construction:
 
@@ -50,14 +56,14 @@ response they are given.
 
 | Attack | Answer |
 |--------|--------|
-| Password guessing | argon2id at 19 MiB / t=2 / p=1, so each attempt costs the attacker time and the service memory; five failures from one address inside fifteen minutes block it, a password `reset-password` generates is 24 characters of base64url, and a setup token is 256 bits; only its digest is stored |
+| Password guessing | argon2id at 19 MiB / t=2 / p=1 for the built-in operator and every managed account, so each attempt costs the attacker time and the service memory; five failures from one address inside fifteen minutes block it, a password `reset-password` or an operator chooses is at least twelve characters, and a setup token is 256 bits; only digests and argon2id hashes are stored |
 | Credential stuffing against the beat | uniform `401`, constant-time hash comparison, per-source throttle, one event per refusal |
 | A leaked join key | single use, expires, counted per newly bound `instance_id`; a used key is worthless |
 | Cross-site request forgery | double-submit cookie on every session route that changes state; the beat carries no cookie and needs none |
 | Clickjacking, injected script | `X-Frame-Options: DENY`, CSP `default-src 'none'` with no script source at all and `style-src 'self'`, no `unsafe-inline` |
-| Session theft | `HttpOnly`, `SameSite=Lax`, `Secure` over TLS, signed with `secret.key`, 12-hour lifetime |
+| Session theft | `HttpOnly`, `SameSite=Lax`, `Secure` over TLS, signed with `secret.key`, 12-hour lifetime; a managed cookie also carries the account id and session version, so editing, disabling or deleting the account ends its cookies from the next request, and recreating a username cannot revive an old one |
 | Body-flood on the beat | 1 MiB limit, `413`, one event |
-| A stolen volume | hashes only, plus inventory (names and addresses, no keys) |
+| A stolen volume | join-key/credential hashes, account argon2id hashes, account roles/scopes and inventory (names and addresses, no tunnel keys) |
 | Replaying a command | the installation runs an id once; the controller's re-offer is deliberate and harmless |
 | One installation impersonating another | the credential maps to one row and one `instance_id`; a mismatch is `409`, not an update |
 | Summoning an unknown box | there is nothing to summon: the controller never dials |
@@ -71,8 +77,8 @@ response they are given.
 3. **Refuse without TLS.** Starting with no certificate pair, no ACME name and
    no proxy requires `CONTROLLER_INSECURE_HTTP=true` and logs a warning on every
    start; the switch is refused beside a TLS mode. A password shorter than
-   twelve characters, or `changeme`, is refused: this one login reaches the whole
-   fleet.
+   twelve characters, or `changeme`, is refused: the built-in account reaches
+   the whole fleet, and managed accounts use the same floor.
 4. **Trust `X-Forwarded-For` only when `CONTROLLER_TRUST_PROXY=true`**, or the
    throttle becomes a way to evade itself.
 5. **Hash before comparing, and compare in constant time.**
@@ -86,6 +92,14 @@ response they are given.
    fasthttp hand out strings that alias the connection's buffer; a queued
    command whose path was not copied was rewritten by the next request on that
    connection, which is a bug this project shipped once and then fixed.
+10. **Authorization is an allow list, checked before the handler.** Every
+    non-public route has an entry naming its permission, and installation routes
+    also check the account's scope; list, JSON, event and count answers are
+    trimmed to that scope. The free-form console maps each queued contract
+    operation to the same permission a dedicated form needs, so `commands.run`
+    cannot bypass a missing write permission. `users.manage` and key management
+    stay with super administrators; managed usernames and passwords follow the
+    same validation as the built-in operator's name and floor.
 
 ## Deletion, revocation and backups
 

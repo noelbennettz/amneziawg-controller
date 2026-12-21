@@ -345,6 +345,50 @@ func TestEveryFormSubmitsAndQueuesItsOperation(t *testing.T) {
 	}
 	hit("/theme")
 
+	// The account page's password form, exercised as the built-in operator:
+	// the route refuses (the built-in password belongs to reset-password) but
+	// the form action, CSRF check and handler are reached.
+	if status, _, _ := submitBody(t, client, csrf, "/account/password", url.Values{
+		"current_password": {"correct-horse-battery"},
+		"new_password":     {"another-long-password"},
+		"confirm":          {"another-long-password"},
+	}); status != http.StatusBadRequest {
+		t.Fatalf("built-in account password form = %d, want 400", status)
+	}
+	hit("/account/password")
+
+	// The Users page: create a scoped account, edit it to a server-config
+	// account, then delete it. This exercises every account form the
+	// templates carry, including the repeated checkbox prefixes.
+	if status, location := submit(t, client, csrf, "/users", url.Values{
+		"username": {"new-operator"}, "password": {"another-long-password"}, "role": {"viewer"},
+	}); status != http.StatusSeeOther || location != "/users" {
+		t.Fatalf("create user = %d to %q, want 303 to /users", status, location)
+	}
+	hit("/users")
+	var createdID string
+	for _, account := range st.Accounts() {
+		if account.Username == "new-operator" {
+			createdID = account.ID
+		}
+	}
+	if createdID == "" {
+		t.Fatal("the user form created no managed account")
+	}
+	if status, location := submit(t, client, csrf, "/users/"+createdID, url.Values{
+		"username":                  {"new-operator"},
+		"role":                      {"server_config"},
+		"scope_" + rowID:            {"1"},
+		"permission_servers.create": {"1"},
+	}); status != http.StatusSeeOther || location != "/users" {
+		t.Fatalf("edit user = %d to %q, want 303 to /users", status, location)
+	}
+	hit("/users/:id")
+	if status, location := submit(t, client, csrf, "/users/"+createdID+"/delete", url.Values{}); status != http.StatusSeeOther || location != "/users" {
+		t.Fatalf("delete user = %d to %q, want 303 to /users", status, location)
+	}
+	hit("/users/:id/delete")
+
 	// Revocation of the installation itself.
 	if status, location := submit(t, client, csrf, base+"/delete", url.Values{}); status != http.StatusSeeOther || location != "/" {
 		t.Fatalf("delete installation = %d to %q, want 303 to /", status, location)

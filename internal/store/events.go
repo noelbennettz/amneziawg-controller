@@ -30,4 +30,7 @@ const (
 	EventRotated        = "rotated"
 	EventRenamed        = "renamed"
 	EventStoreError     = "store-error"
+	EventAccountCreated = "account-created"
+	EventAccountUpdated = "account-updated"
+	EventAccountDeleted = "account-deleted"
 )

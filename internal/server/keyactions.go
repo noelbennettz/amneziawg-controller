@@ -13,7 +13,8 @@ import (
 // is replaced when that key is used, because the controller cannot speak to an
 // installation to hand it one (DESIGN.md D4).
 func (s *Server) rotateInstallation(c fiber.Ctx) error {
-	if _, ok := s.sessionUser(c); !ok {
+	principal, ok := s.principal(c)
+	if !ok {
 		return c.Redirect().Status(fiber.StatusSeeOther).To("/login")
 	}
 	if err := s.checkCSRF(c); err != nil {
@@ -23,7 +24,7 @@ func (s *Server) rotateInstallation(c fiber.Ctx) error {
 	if !ok {
 		return fail(fiber.StatusNotFound, "no such installation")
 	}
-	issued, err := s.store.IssueJoinKeys(1, row.Name, 1, float64(s.cfg.EnrolHours)*3600, s.userName())
+	issued, err := s.store.IssueJoinKeys(1, row.Name, 1, float64(s.cfg.EnrolHours)*3600, principal.Username)
 	if err != nil {
 		return fail(fiber.StatusBadRequest, "%s", err.Error())
 	}
@@ -33,7 +34,8 @@ func (s *Server) rotateInstallation(c fiber.Ctx) error {
 // issueKeys creates a batch in one action, which is the whole point: a batch is
 // enrolled from one table rather than from N visits to one page.
 func (s *Server) issueKeys(c fiber.Ctx) error {
-	if _, ok := s.sessionUser(c); !ok {
+	principal, ok := s.principal(c)
+	if !ok {
 		return c.Redirect().Status(fiber.StatusSeeOther).To("/login")
 	}
 	if err := s.checkCSRF(c); err != nil {
@@ -54,7 +56,7 @@ func (s *Server) issueKeys(c fiber.Ctx) error {
 	// The label outlives the request: clone it away from the connection's
 	// buffer before it becomes an installation's name.
 	label := strings.Clone(strings.TrimSpace(c.FormValue("label")))
-	issued, err := s.store.IssueJoinKeys(count, label, uses, float64(hours)*3600, s.userName())
+	issued, err := s.store.IssueJoinKeys(count, label, uses, float64(hours)*3600, principal.Username)
 	if err != nil {
 		return fail(fiber.StatusBadRequest, "%s", err.Error())
 	}
@@ -64,13 +66,14 @@ func (s *Server) issueKeys(c fiber.Ctx) error {
 // revokeKey stops a key from enrolling anything further. The row stays in the
 // list, marked: the audit trail is why it is not deleted.
 func (s *Server) revokeKey(c fiber.Ctx) error {
-	if _, ok := s.sessionUser(c); !ok {
+	principal, ok := s.principal(c)
+	if !ok {
 		return c.Redirect().Status(fiber.StatusSeeOther).To("/login")
 	}
 	if err := s.checkCSRF(c); err != nil {
 		return err
 	}
-	if !s.store.RevokeJoinKey(c.Params("id"), s.userName()) {
+	if !s.store.RevokeJoinKey(c.Params("id"), principal.Username) {
 		return fail(fiber.StatusNotFound, "no such key")
 	}
 	return c.Redirect().Status(fiber.StatusSeeOther).To("/keys")

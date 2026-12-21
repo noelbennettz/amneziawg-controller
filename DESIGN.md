@@ -34,7 +34,7 @@ to a receiver, register with a join key, and execute the work that comes back
 |----------|---------|
 | A dial-out monitor | The beat already carries the state, and the reply already carries the work. Dialling would mean storing usable credentials per box and solving TLS trust per box for no capability gained. |
 | A metrics store | There is no history table and no graph over time. The fleet view answers "now"; if history is ever wanted it is a different feature with a different storage engine. |
-| Multi-tenant, with roles | One operator team, one password. Roles are a product decision nobody has made. |
+| Multi-tenant | One fleet per panel. Accounts carry roles and optional installation scopes (super administrator, selected functions, server administrator, selected server configurations, viewer), but there is no tenant boundary, per-tenant branding, quota or separate administrator realm. |
 | An auto-discovery service | An installation that nobody enrolled stays unknown. Enrolment is the one moment where someone proves a box is theirs. |
 | A command approval workflow | Commands are issued by the logged-in operator and executed immediately, like the installation's own panel. |
 | A tunnel | It never holds a private key, a preshared key or a `.conf` at rest. A `.conf` moves through a command result and is never written down. |

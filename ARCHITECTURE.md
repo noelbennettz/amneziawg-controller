@@ -14,7 +14,8 @@ installations other than a single HTTP route.
  │ controller process                                                    │
  │                                                                       │
  │  internal/server (fiber v3)                                           │
- │   ├─ pages:   /, /installations/{id}, /keys, /events, /login          │
+ │   ├─ pages:   /, /installations/{id}, /keys, /events, /users,          │
+ │   │           /account, /login                                          │
  │   ├─ reads:   /api/installations, /api/events, /status                │
  │   └─ beat:    POST /api/register  ◄── the only route without a session │
  │        │                                                              │
@@ -55,8 +56,9 @@ The installations point at `POST /api/register` and hold it open:
 ## Module tree
 
 One responsibility per package, dependency direction downwards only: `server`
-depends on `registry` and `store`; `registry` depends on `store`; nothing under
-`store` imports anything above it.
+depends on `registry`, `store` and `accounts`; `registry` has no upward import;
+`store` depends on `accounts` for the account record and validation; `accounts`
+is a leaf with no disk, HTTP or store dependency.
 
 ```
 cmd/awg-controller/main.go     the commands, startup line, graceful shutdown
@@ -65,6 +67,8 @@ cmd/awg-controller/tls.go      off/cert/acme, validation, the listener
 cmd/awg-controller/certloader.go  reload a certificate pair on renewal
 cmd/awg-controller/healthcheck.go  loopback /status with the served scheme
 internal/server/app.go         the fiber app, routes, middleware, error mapping
+internal/server/authz.go       the route allow list, permissions, scope filtering, template flags
+internal/server/users.go       /users, /account, login verification against managed accounts
 internal/server/beat.go        POST /api/register: verify, upsert, long poll
 internal/server/pages.go       login, logout, /status, the stylesheet
 internal/server/fleetpages.go  fleet, detail, keys, events, downloads, JSON reads
@@ -82,9 +86,12 @@ internal/server/keyactions.go  issue keys, rotate, revoke a key
 internal/server/password.go    argon2id, with ceilings on a stored hash
 internal/server/session.go     the signed session cookie, CSRF, login budget
 internal/server/views*.go      the view structs and the template functions
-internal/server/views/         html/template: layout, fleet, detail, keys, events, login
+internal/server/views/         html/template: layout, fleet, detail, keys, events, users,
+                               account, login, setup
 internal/registry/             waiter table, long poll, queue hand-off
+internal/accounts/             roles and permissions, principal, account validation, no I/O
 internal/store/                state.json, atomic write, debounce, collections
+internal/store/accounts.go    managed accounts: create/update/delete, session versions, events
 internal/store/installations.go  the beat pipeline and identity
 internal/store/join.go         join keys: issue, redeem, revoke
 internal/store/queue.go        command queue, states, expiry
@@ -99,6 +106,7 @@ internal/harness/              a scripted installation, for tests only
 | `registry` | "which request is waiting for this installation" | storage, HTML |
 | `store` | the file, the lock, the schema, the debounce | HTTP, human-readable time |
 | `contract` | the copied structs and `api_version` | I/O |
+| `accounts` | role/permission catalogue, principal, account validation | disk, HTTP, the store |
 | `harness` | a scripted installation: beat in, work out | being imported by non-test code |
 
 `internal/` throughout: there is no exported API here, because nothing imports
@@ -158,6 +166,26 @@ measured gap, falling back to what this service asked for, then to a minute.
 | `attempts` | int | how many times offered |
 | `result` | object | `{status, body, truncated, error, at}` |
 
+### accounts
+
+Managed accounts beside the built-in operator; the built-in record stays in
+`operator` and is always a super administrator.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `id` | string | random row id; the session cookie binds to it |
+| `username` | string | 1-64 chars, no space/colon/`|`; unique case-insensitively |
+| `password_hash` | string | argon2id PHC; never a plaintext |
+| `role` | string | `super_admin`, `feature`, `server_admin`, `server_config`, `viewer` |
+| `permissions` | []string | custom list for `feature` only, normalised with prerequisites |
+| `installation_ids` | []string | empty = all; `server_config` requires at least one |
+| `disabled` | bool | a disabled account verifies the password, then refuses |
+| `session_version` | uint64 | monotonic; any edit bumps it and invalidates old cookies |
+| `created_at`, `updated_at` | float64 | epoch seconds |
+
+`account_generation` at the top level is the persisted floor for
+`session_version`, so deleting and recreating a username cannot reuse a version.
+
 ### join_keys
 
 | Field | Type | Notes |
@@ -175,7 +203,8 @@ A ring of 5000, newest first: `{at, kind, installation, actor, detail, ip}`.
 Kinds: `enrolled`, `rotated`, `beat-refused`, `contract-too-new`, `conflict`,
 `command-queued`, `command-acked`, `command-failed`, `command-expired`,
 `join-key-issued`, `join-key-revoked`, `login`, `login-failed`, `renamed`,
-`revoked`, `store-error`.
+`revoked`, `setup`, `account-created`, `account-updated`, `account-deleted`,
+`store-error`.
 
 ## HTTP surface
 
@@ -190,22 +219,25 @@ Kinds: `enrolled`, `rotated`, `beat-refused`, `contract-too-new`, `conflict`,
 | `GET /installations/{id}/{section}` | session | `instance`, `activity`, `advanced`, `danger` |
 | `GET /installations/{id}/servers/{sid}` | session | one server: its summary |
 | `GET /installations/{id}/servers/{sid}/{section}` | session | `clients`, `settings`, `advanced`, `danger` |
-| `GET /keys`, `GET /events` | session | join keys, the ring |
-| `GET /api/installations`, `GET /api/events` | session | the same data as JSON |
+| `GET /keys`, `GET /events` | session + permission (scope-filtered) | join keys, the ring |
+| `GET /users`, `POST /users`, `POST /users/{id}`, `POST /users/{id}/delete` | session + `users.manage` + CSRF on writes | the account table (super administrators) |
+| `GET /account`, `POST /account/password` | session (+ CSRF on write) | a managed account's own password |
+| `GET /api/installations`, `GET /api/events` | session + permission (scope-filtered) | the same data as JSON |
 | `GET /commands/{id}/body` | session | a result body as a download |
 | `GET /static/app.css` | none | the one stylesheet |
-| `POST /installations/{id}/command` | session + CSRF | queue any allow-listed request |
-| `POST /installations/{id}/fetch` | session + CSRF | queue one named read |
-| `POST /installations/{id}/servers` | session + CSRF | create a server |
-| `POST /installations/{id}/servers/import` | session + CSRF | import a .conf |
-| `POST /installations/{id}/servers/{sid}/{action}` | session + CSRF | start, stop, delete, update |
-| `POST /installations/{id}/servers/{sid}/clients` | session + CSRF | add a client |
-| `POST /installations/{id}/servers/{sid}/clients/{cid}/{action}` | session + CSRF | suspend, activate, resettraffic, delete, update, allowedips, isettings, suspendtime |
-| `POST /installations/{id}/rename` | session + CSRF | rename the row |
-| `POST /installations/{id}/rotate` | session + CSRF | issue a single-use key for it |
-| `POST /installations/{id}/delete` | session + CSRF | revoke |
-| `POST /keys/new` | session + CSRF | issue N keys with one label prefix |
-| `POST /keys/{id}/revoke` | session + CSRF | revoke a key |
+| `POST /installations/{id}/command` | session + `commands.run` + scope + CSRF | queue any allow-listed request (the op's permission is checked too) |
+| `POST /installations/{id}/fetch` | session + `commands.read` + scope + CSRF | queue one named read |
+| `POST /installations/{id}/servers` | session + `servers.create` + scope + CSRF | create a server |
+| `POST /installations/{id}/servers/import` | session + `servers.create` + scope + CSRF | import a .conf |
+| `POST /installations/{id}/servers/{sid}/start`, `…/stop`, `…/update` | session + `servers.update` + scope + CSRF | start, stop, edit |
+| `POST /installations/{id}/servers/{sid}/delete` | session + `servers.delete` + scope + CSRF | delete a server |
+| `POST /installations/{id}/servers/{sid}/clients` | session + `clients.manage` + scope + CSRF | add a client |
+| `POST /installations/{id}/servers/{sid}/clients/{cid}/{action}` | session + `clients.manage` + scope + CSRF | suspend, activate, resettraffic, delete, update, allowedips, isettings, suspendtime |
+| `POST /installations/{id}/rename` | session + `installations.rename` + scope + CSRF | rename the row |
+| `POST /installations/{id}/rotate` | session + `keys.issue` + scope + CSRF | issue a single-use key for it |
+| `POST /installations/{id}/delete` | session + `installations.delete` + scope + CSRF | revoke |
+| `POST /keys/new` | session + `keys.issue` + unrestricted scope + CSRF | issue N keys with one label prefix |
+| `POST /keys/{id}/revoke` | session + `keys.revoke` + unrestricted scope + CSRF | revoke a key |
 
 `POST /api/register` is the only route without a session and the only one that
 can hold a connection open. Everything it answers is either `200` with work or a
@@ -215,7 +247,17 @@ credential it cannot place, `409` for an identity mismatch, `413` for a body ove
 
 There is no JSON write API. Mutations travel through the pages' forms, which is
 where the CSRF token already is; a write API would be a second surface with the
-same guard and no user.
+same guard and its own account scope to keep in step.
+
+Every non-public route passes `Server.authorize` before its handler. The table
+in `internal/server/authz.go` names the method, path pattern, permission,
+whether the `:id` installation must be in the account's scope, and whether the
+route needs an unrestricted account (join keys). The handler then reads the
+account from the request locals; `scopeFlags` turns the same permissions into
+the template's button flags, so a page never offers a form the middleware would
+refuse. `commandBody` resolves the command's installation for its scope check;
+the fleet, JSON and events handlers filter by `visibleInstallations` and
+`filterEventViews`; `fillCountsFor` counts only the installations in scope.
 
 ## The beat pipeline
 

@@ -19,6 +19,14 @@ It is a single Go binary in an Alpine image with a volume and a port: no
 identity of each installation, a hash of its credential, and the commands still
 in flight.
 
+More people can sign in beside the first operator: **Users** creates accounts
+with a role — super administrator, selected functions, server administrator,
+selected server configurations, or view only — optionally limited to chosen
+installations. The built-in operator is a super administrator; every page and
+action checks the account's permissions and installation scope, and a managed
+account changes its own password on **Account**. The full role table is in
+[DOCS.md](DOCS.md#accounts-roles-and-installation-scope).
+
 The installations call in. The controller never dials out, which is why a batch
 behind NAT needs no forwarded port for it: each installation posts its document
 to the controller, enrols with a join key, and then keeps the request open. The
@@ -78,9 +86,10 @@ Check it came up:
 > The setup link works **once**, for an hour, and a restart of the container prints
 > a new one — the log is the only place it appears. Only the argon2id hash of the
 > password you choose is stored, in `state.json` on the volume, together with the
-> login name; the password itself is never written anywhere. Lose it and the fix is
+> login name; the password itself is never written anywhere. This first account is
+> the built-in super administrator. Lose its password and the fix is
 > `docker compose run --rm app reset-password` with the panel stopped, which prints
-> a new one.
+> a new one; further accounts are created on **Users** in the panel.
 
 ### Change it, or set your own
 
@@ -102,7 +111,9 @@ printf '%s' 'twelve characters or more' | docker run --rm -i \
 Write every `$` of the result as `$$`, because compose reads `$` as the start of a
 variable. [The first run](DOCS.md#the-first-run-and-the-four-ways-a-password-changes)
 covers the precedence between the two, what a change does to open sessions, and why
-`reset-password` wants the panel stopped.
+`reset-password` wants the panel stopped. These change the built-in first
+administrator's password; a managed account changes its own on **Account**, or a
+super administrator resets it on **Users**.
 
 ### Enrol the first box
 

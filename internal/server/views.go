@@ -3,10 +3,10 @@ package server
 import (
 	"bytes"
 	"html/template"
-	"time"
 
 	"github.com/gofiber/fiber/v3"
 
+	"amneziawg-controller/internal/accounts"
 	"amneziawg-controller/internal/contract"
 	"amneziawg-controller/internal/i18n"
 	"amneziawg-controller/internal/store"
@@ -76,9 +76,32 @@ type view struct {
 	Section    string
 	Sections   []sectionLink
 	CanCommand bool
-	CanServers bool
-	CanClients bool
 	Scopes     string
+
+	// Permission flags for the signed-in account. A template checks these
+	// instead of guessing from the role, and the middleware enforces the same
+	// permission on the route a button posts to.
+	CanKeysView           bool
+	CanKeysIssue          bool
+	CanKeysRevoke         bool
+	CanEventsView         bool
+	CanUsersManage        bool
+	CanChangePassword     bool
+	CanServersCreate      bool
+	CanServersUpdate      bool
+	CanServersDelete      bool
+	CanClientsManage      bool
+	CanCommandsRead       bool
+	CanCommandsRun        bool
+	CanRename             bool
+	CanDeleteInstallation bool
+	CanRotate             bool
+
+	// Accounts is the Users page table (the built-in operator first), with
+	// the target-panel forms for the managed rows.
+	Accounts         []accountView
+	NewAccountForm   accountForm
+	EditAccountForms []accountForm
 
 	// The first-run page: the token in the link, what is wrong with what was
 	// posted, and whether this start lets the operator name themselves.
@@ -259,11 +282,9 @@ type eventView struct {
 // need, the build it is looking at, the scheme it is drawn in, and the numbers
 // the sidebar carries.
 func (s *Server) baseView(c fiber.Ctx) view {
-	user, _ := s.sessionUser(c)
 	theme := s.themeOf(c)
 	lang := s.catalog.Resolve(c.Get(fiber.HeaderAcceptLanguage))
 	data := view{
-		User:       user,
 		CSRF:       s.csrfToken(c),
 		Version:    s.cfg.Version,
 		Theme:      theme,
@@ -272,10 +293,32 @@ func (s *Server) baseView(c fiber.Ctx) view {
 		ThemeBack:  c.Path(),
 		Lang:       lang,
 	}
-	// Counted here rather than in each page: a nav with a number missing is a
-	// page that lied, and there is exactly one place to keep honest.
-	s.fillCounts(&data)
+	principal, ok := s.principal(c)
+	if !ok {
+		principal, ok = s.sessionPrincipal(c)
+	}
+	if ok {
+		data.User = principal.Username
+		s.fillPermissionFlags(&data, principal)
+		s.fillCountsFor(&data, &principal)
+	} else {
+		// Public pages do not draw the sidebar, but tests and the shared
+		// layout still render from a zero view; keep the historical counts.
+		s.fillCountsFor(&data, nil)
+	}
 	return data
+}
+
+// fillPermissionFlags is the one place a permission becomes a template flag.
+func (s *Server) fillPermissionFlags(data *view, principal accounts.Principal) {
+	data.CanKeysView = principal.AllInstallations() && principal.Has(accounts.PermKeysView)
+	data.CanKeysIssue = principal.AllInstallations() && principal.Has(accounts.PermKeysIssue)
+	data.CanKeysRevoke = principal.AllInstallations() && principal.Has(accounts.PermKeysRevoke)
+	data.CanEventsView = principal.Has(accounts.PermEventsView)
+	data.CanUsersManage = principal.Has(accounts.PermUsersManage)
+	data.CanChangePassword = !principal.Builtin
+	data.CanCommandsRead = principal.Has(accounts.PermCommandsRead)
+	data.CanCommandsRun = principal.Has(accounts.PermCommandsRun)
 }
 
 // userName is the login name in force: what the environment configures, else the
@@ -296,18 +339,6 @@ func (s *Server) userName() string {
 // "Settings" must not be drawn as one.
 func (s *Server) text(lang, key string) string {
 	return s.catalog.T(lang, key)
-}
-
-// fillCounts fills the fleet's figures from the store in one locked pass: no
-// copies, and the same measurement the fleet table makes.
-func (s *Server) fillCounts(data *view) {
-	counts := s.store.Counts(float64(time.Now().Unix()))
-	data.FleetCount = counts.Installations
-	data.LiveCount = counts.Live
-	data.KeyCount = counts.UsableKeys
-	data.TotalServers = counts.Servers
-	data.ActiveServers = counts.ActiveServers
-	data.TotalClients = counts.Clients
 }
 
 // render runs the page named in Content and puts it inside the layout.

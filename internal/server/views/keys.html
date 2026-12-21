@@ -4,11 +4,14 @@
     <h2>{{t "Join keys"}}</h2>
     <p>{{t "A join key turns one installation into an enrolled one. Single use by default, and it expires."}}</p>
   </div>
+  {{if .CanKeysIssue}}
   <div class="actions">
     <a class="btn filled" href="#issue">{{t "Issue a batch"}}</a>
   </div>
+  {{end}}
 </div>
 
+{{if .CanKeysIssue}}
 <div class="target-panel" id="issue">
   <div class="card">
     <div class="card-head">
@@ -30,6 +33,7 @@
     </div>
   </div>
 </div>
+{{end}}
 
 {{if .Issued}}
 <div class="card notice-ok">
@@ -57,7 +61,7 @@
 <div class="empty">
   <h3>{{t "No key has been issued yet"}}</h3>
   <p>{{t "Issue one above, then put it in a box's WEB_UI_CONTROLLER_TOKEN."}}</p>
-  <a class="btn filled" href="#issue">{{t "Issue a join key"}}</a>
+  {{if .CanKeysIssue}}<a class="btn filled" href="#issue">{{t "Issue a join key"}}</a>{{end}}
 </div>
 {{else}}
 <div class="card">
@@ -79,7 +83,7 @@
           <td class="num col-hide">{{.Bound}}</td>
           <td class="actions">
             {{if .Revoked}}<span class="badge bad">{{t "revoked"}}</span>
-            {{else}}
+            {{else if $.CanKeysRevoke}}
             <form method="post" action="/keys/{{.ID}}/revoke">
               <input type="hidden" name="csrf" value="{{$.CSRF}}">
               <button type="submit" class="ghost sm">{{t "Revoke"}}</button>

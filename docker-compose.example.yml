@@ -33,10 +33,12 @@ services:
       CONTROLLER_PORT: "8443"
       # Where state.json and secret.key live. Keep it at the volume mount below.
       # CONTROLLER_DATA_DIR: "/var/lib/awg-controller"
-      # The one login. Twelve characters at least; "changeme" is refused.
-      # Leave it out on the first start and the log prints a one-time
-      # /setup?token= link instead: the panel answers nothing but /status and
-      # that page until a password is chosen there.
+      # The built-in first super administrator's login. Twelve characters at
+      # least; "changeme" is refused. Leave it out on the first start and the
+      # log prints a one-time /setup?token= link instead: the panel answers
+      # nothing but /status and that page until a password is chosen there.
+      # Further accounts with roles and installation scopes are created on
+      # Users in the panel and kept (hashed) in state.json.
       #
       # A value beginning $argon2id$ is taken as a hash, which is how the
       # plaintext stays out of this file:

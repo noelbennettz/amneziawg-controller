@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"amneziawg-controller/internal/accounts"
 )
 
 // Store is the whole of the service's state: one JSON document, held in memory,
@@ -62,6 +64,15 @@ func Open(path string) (*Store, error) {
 	}
 	if s.data.Schema > schemaVersion {
 		return nil, fmt.Errorf("%s was written by schema %d, this build speaks %d", path, s.data.Schema, schemaVersion)
+	}
+	// Accounts are validated rather than dropped: a bad role or scope in the
+	// volume is a document to fix, not a reason to silently lock people out.
+	generation, err := accounts.ValidateUsers(s.data.Accounts)
+	if err != nil {
+		return nil, fmt.Errorf("%s accounts: %w", path, err)
+	}
+	if generation > s.data.AccountGeneration {
+		s.data.AccountGeneration = generation
 	}
 	s.data.Schema = schemaVersion
 	if s.data.Installations == nil {

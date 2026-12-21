@@ -256,7 +256,7 @@ func TestEveryRenderedFormCarriesTheLiveToken(t *testing.T) {
 	rowID, sid, _ := enrolledBox(t, st, raw)
 	csrf := cookieValue(jar, csrfCookie)
 
-	pages := []string{"/", "/keys", "/events"}
+	pages := []string{"/", "/keys", "/events", "/users", "/account"}
 	for _, section := range installationSections {
 		page := "/installations/" + rowID
 		if section != "summary" {

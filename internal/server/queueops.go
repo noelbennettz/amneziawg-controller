@@ -35,7 +35,7 @@ func (s *Server) queueOp(c fiber.Ctx, row store.Installation, opName, sid, cid, 
 	if rawBody != "" {
 		rawBody = base64Encode(rawBody)
 	}
-	cmd, err := s.store.QueueCommand(row.ID, op.Method, path, rawBody, label, s.userName())
+	cmd, err := s.store.QueueCommand(row.ID, op.Method, path, rawBody, label, s.actor(c))
 	if err != nil {
 		return store.Command{}, fail(fiber.StatusBadRequest, "%s", err.Error())
 	}
@@ -46,7 +46,8 @@ func (s *Server) queueOp(c fiber.Ctx, row store.Installation, opName, sid, cid, 
 // guarded wraps the three checks every page action makes: a session, the CSRF
 // token, and an installation that takes work at all.
 func (s *Server) guarded(c fiber.Ctx) (store.Installation, error) {
-	if _, ok := s.sessionUser(c); !ok {
+	principal, ok := s.principal(c)
+	if !ok {
 		return store.Installation{}, fail(fiber.StatusUnauthorized, "sign in first")
 	}
 	if err := s.checkCSRF(c); err != nil {
@@ -55,6 +56,9 @@ func (s *Server) guarded(c fiber.Ctx) (store.Installation, error) {
 	row, ok := s.store.Installation(c.Params("id"))
 	if !ok {
 		return store.Installation{}, fail(fiber.StatusNotFound, "no such installation")
+	}
+	if !principal.CanAccessInstallation(row.ID) {
+		return store.Installation{}, fail(fiber.StatusForbidden, "this account may not access installation %s", row.ID)
 	}
 	if !canCommand(row) {
 		return store.Installation{}, fail(fiber.StatusConflict,

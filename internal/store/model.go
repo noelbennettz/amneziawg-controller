@@ -4,13 +4,19 @@
 package store
 
 import (
+	"amneziawg-controller/internal/accounts"
 	"amneziawg-controller/internal/contract"
 )
 
 // schemaVersion is the shape of state.json. A file written by a newer build is
 // refused rather than half-read: the volume is a credential store, and guessing
 // at a schema is how a fleet gets locked out of its own panel.
-const schemaVersion = 1
+//
+//	1 - the original document: the built-in operator, installations, join
+//	    keys, commands and events.
+//	2 - accounts carries the additional operators beside the built-in one,
+//	    and account_generation is the monotonic session-version counter.
+const schemaVersion = 2
 
 // eventRing is how many events are kept. It answers "who stopped that server
 // yesterday" and is far from history; when it stops being enough, that is the
@@ -20,13 +26,15 @@ const eventRing = 5000
 // state is the file. Everything is keyed by id, and the sizes are tens of
 // installations and a few hundred commands.
 type state struct {
-	Schema        int                      `json:"schema"`
-	Operator      Operator                 `json:"operator"`
-	Installations map[string]*Installation `json:"installations"`
-	InstanceIndex map[string]string        `json:"instance_index"`
-	JoinKeys      map[string]*JoinKey      `json:"join_keys"`
-	Commands      map[string]*Command      `json:"commands"`
-	Events        []Event                  `json:"events"`
+	Schema            int                      `json:"schema"`
+	Operator          Operator                 `json:"operator"`
+	Accounts          []accounts.User          `json:"accounts,omitempty"`
+	AccountGeneration uint64                   `json:"account_generation,omitempty"`
+	Installations     map[string]*Installation `json:"installations"`
+	InstanceIndex     map[string]string        `json:"instance_index"`
+	JoinKeys          map[string]*JoinKey      `json:"join_keys"`
+	Commands          map[string]*Command      `json:"commands"`
+	Events            []Event                  `json:"events"`
 }
 
 // Operator is the one login this service has. The password is a PHC string; the

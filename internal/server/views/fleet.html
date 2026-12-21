@@ -4,9 +4,15 @@
     <h2>{{t "Fleet"}}</h2>
     <p>{{t "Every installation enrolled here, as its last beat described it."}}</p>
   </div>
+  {{if .CanKeysIssue}}
   <div class="actions">
     <a class="btn filled" href="/keys">{{t "Issue a join key"}}</a>
   </div>
+  {{else if .CanKeysView}}
+  <div class="actions">
+    <a class="btn" href="/keys">{{t "Join keys"}}</a>
+  </div>
+  {{end}}
 </div>
 
 <div class="stats">
@@ -25,11 +31,13 @@
     <span class="value">{{.TotalClients}}</span>
     <span class="foot">{{t "on those servers"}}</span>
   </div>
+  {{if .CanKeysView}}
   <div class="stat">
     <span class="label">{{t "Join keys"}}</span>
     <span class="value">{{.KeyCount}}</span>
     <span class="foot">{{t "still usable"}}</span>
   </div>
+  {{end}}
 </div>
 
 {{if not .Rows}}
@@ -40,7 +48,7 @@
     <li>{{t "Put it in a box's WEB_UI_CONTROLLER_TOKEN, and this panel's /api/register in its WEB_UI_CONTROLLER_URL."}}</li>
     <li>{{t "Restart the box; it appears here on its first beat."}}</li>
   </ol>
-  <a class="btn filled" href="/keys">{{t "Issue a join key"}}</a>
+  {{if .CanKeysIssue}}<a class="btn filled" href="/keys">{{t "Issue a join key"}}</a>{{else if .CanKeysView}}<a class="btn" href="/keys">{{t "Join keys"}}</a>{{end}}
 </div>
 {{else}}
 <div class="card">

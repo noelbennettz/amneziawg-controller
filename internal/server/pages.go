@@ -68,12 +68,15 @@ func (s *Server) loginPage(c fiber.Ctx) error {
 		// only thing that can finish this installation.
 		return c.Redirect().Status(fiber.StatusSeeOther).To(setupPath)
 	}
-	if _, ok := s.sessionUser(c); ok {
+	if _, ok := s.sessionPrincipal(c); ok {
 		return c.Redirect().Status(fiber.StatusSeeOther).To("/")
 	}
 	data := s.baseView(c)
 	data.Title = s.text(data.Lang, "Sign in")
 	data.Content = "login"
+	if c.Query("changed") == "1" {
+		data.Flash = s.text(data.Lang, "Password changed. Sign in again with the new password.")
+	}
 	return c.Type("html").SendString(s.render(data))
 }
 
@@ -94,13 +97,7 @@ func (s *Server) loginSubmit(c fiber.Ctx) error {
 		return c.Status(fiber.StatusTooManyRequests).Type("html").SendString(s.render(data))
 	}
 
-	operator := s.store.Operator()
-	ok := false
-	if subtleEqual(c.FormValue("user"), s.userName()) && operator.PasswordHash != "" {
-		if verified, err := VerifyPassword(operator.PasswordHash, c.FormValue("password")); err == nil && verified {
-			ok = true
-		}
-	}
+	principal, ok := s.verifyLogin(c.FormValue("user"), c.FormValue("password"))
 	if !ok {
 		s.limiter.failed(source)
 		s.store.AddEvent(store.Event{Kind: store.EventLoginFailed, IP: source})
@@ -109,8 +106,8 @@ func (s *Server) loginSubmit(c fiber.Ctx) error {
 	}
 
 	s.limiter.succeeded(source)
-	s.issueSession(c, s.userName())
-	s.store.AddEvent(store.Event{Kind: store.EventLogin, Actor: s.userName(), IP: source})
+	s.issueSession(c, principal)
+	s.store.AddEvent(store.Event{Kind: store.EventLogin, Actor: principal.Username, IP: source})
 	return c.Redirect().Status(fiber.StatusSeeOther).To("/")
 }
 

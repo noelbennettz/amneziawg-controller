@@ -115,8 +115,10 @@ func toneOf(state string) string {
 	case "silent", "failed", "stopped", "conflict", "beat-refused", "revoked",
 		"store-error", "command-failed":
 		return "bad"
-	case "command-queued", "join-key-issued", "renamed", "rotated", "setup":
+	case "command-queued", "join-key-issued", "renamed", "rotated", "setup", "account-created", "account-updated":
 		return "accent"
+	case "account-deleted":
+		return "warn"
 	}
 	return "neutral"
 }

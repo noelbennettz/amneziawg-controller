@@ -12,14 +12,15 @@ import (
 // fleetPage is the fleet table: every installation, how it stands, and what it
 // holds, all from the last beat.
 func (s *Server) fleetPage(c fiber.Ctx) error {
-	if _, ok := s.sessionUser(c); !ok {
+	principal, ok := s.principal(c)
+	if !ok {
 		return c.Redirect().Status(fiber.StatusSeeOther).To("/login")
 	}
 	data := s.baseView(c)
 	data.Title = s.text(data.Lang, "Fleet")
 	data.Content = "fleet"
 	data.Nav = "fleet"
-	for _, row := range s.store.Installations() {
+	for _, row := range s.visibleInstallations(principal) {
 		data.Rows = append(data.Rows, s.rowOf(row))
 	}
 	return c.Type("html").SendString(s.render(data))
@@ -29,7 +30,7 @@ func (s *Server) fleetPage(c fiber.Ctx) error {
 // of a key appears once, in the answer to the issue request: a reload issues a
 // new batch rather than showing the old one again.
 func (s *Server) keysPage(c fiber.Ctx) error {
-	if _, ok := s.sessionUser(c); !ok {
+	if _, ok := s.principal(c); !ok {
 		return c.Redirect().Status(fiber.StatusSeeOther).To("/login")
 	}
 	data := s.baseView(c)
@@ -58,14 +59,15 @@ func (s *Server) keysPage(c fiber.Ctx) error {
 
 // eventsPage is the audit trail, newest first.
 func (s *Server) eventsPage(c fiber.Ctx) error {
-	if _, ok := s.sessionUser(c); !ok {
+	principal, ok := s.principal(c)
+	if !ok {
 		return c.Redirect().Status(fiber.StatusSeeOther).To("/login")
 	}
 	data := s.baseView(c)
 	data.Title = s.text(data.Lang, "Events")
 	data.Content = "events"
 	data.Nav = "events"
-	data.Events = s.eventViews("", 500)
+	data.Events = filterEventViews(s.eventViews("", 500), principal)
 	return c.Type("html").SendString(s.render(data))
 }
 
@@ -73,7 +75,7 @@ func (s *Server) eventsPage(c fiber.Ctx) error {
 // download. It is the one place a config leaves this service, and it is never
 // written to the volume.
 func (s *Server) commandBody(c fiber.Ctx) error {
-	if _, ok := s.sessionUser(c); !ok {
+	if _, ok := s.principal(c); !ok {
 		return c.Redirect().Status(fiber.StatusSeeOther).To("/login")
 	}
 	cmd, ok := s.store.Command(c.Params("id"))
@@ -94,10 +96,11 @@ func (s *Server) commandBody(c fiber.Ctx) error {
 
 // apiInstallations is the fleet as JSON, for anything that is not a browser.
 func (s *Server) apiInstallations(c fiber.Ctx) error {
-	if _, ok := s.sessionUser(c); !ok {
+	principal, ok := s.principal(c)
+	if !ok {
 		return fail(fiber.StatusUnauthorized, "sign in first")
 	}
-	rows := s.store.Installations()
+	rows := s.visibleInstallations(principal)
 	out := make([]fiber.Map, 0, len(rows))
 	now := float64(time.Now().Unix())
 	for _, row := range rows {
@@ -129,8 +132,19 @@ func (s *Server) apiInstallations(c fiber.Ctx) error {
 
 // apiEvents is the ring as JSON.
 func (s *Server) apiEvents(c fiber.Ctx) error {
-	if _, ok := s.sessionUser(c); !ok {
+	principal, ok := s.principal(c)
+	if !ok {
 		return fail(fiber.StatusUnauthorized, "sign in first")
 	}
-	return c.JSON(fiber.Map{"events": s.store.Events(500)})
+	events := s.store.Events(500)
+	if !principal.AllInstallations() {
+		visible := make([]store.Event, 0, len(events))
+		for _, event := range events {
+			if event.Installation != "" && principal.CanAccessInstallation(event.Installation) {
+				visible = append(visible, event)
+			}
+		}
+		events = visible
+	}
+	return c.JSON(fiber.Map{"events": events})
 }

@@ -28,14 +28,15 @@ When this document says "installation", it means an
 
 ## What the panel holds
 
-One JSON document, `/var/lib/awg-controller/state.json`, holding four things:
+One JSON document, `/var/lib/awg-controller/state.json`, holding five things:
 
 | Collection | What is in it |
 |---|---|
 | installations | one row per enrolled box: its name, its `instance_id`, a `sha256` of its credential and its first eight characters, the last beat's counts and inventory, and when that beat arrived |
+| accounts | the additional panel accounts beside the built-in operator: username, argon2id hash, role, permissions, installation scope, disabled flag and session version |
 | join keys | `sha256` of each key, its first eight characters, its label, its expiry and its use count |
 | commands | every request queued for a box, its state, and the result once it comes back |
-| events | a ring of 5000 lines: enrolments, refusals, commands, logins, revocations |
+| events | a ring of 5000 lines: enrolments, refusals, commands, logins, account changes, revocations |
 
 The volume is a credential store. It holds no credential in the clear and no
 config, but a copy of it is enough to impersonate this controller to an operator,
@@ -76,8 +77,8 @@ restored volume, a deliberate rotation — but no other box can.
 
 ## The pages
 
-The panel is fifteen pages drawn on the server — thirteen behind the login, plus
-`/login` and the first run's `/setup` — and it contains no script: every
+The panel is seventeen pages drawn on the server — fifteen behind the login,
+plus `/login` and the first run's `/setup` — and it contains no script: every
 control is a form, a link or a native element, so it works with scripting off and
 there is nothing to load before the first pixel. Its shell, its components and its
 colours are the ones `amneziawg-ui`'s own panel uses — a fixed sidebar carrying the
@@ -175,6 +176,69 @@ counter reset and delete:
 use count and the boxes it enrolled. A revoked key stays in the list, marked.
 
 **Events** (`/events`) is the newest 500 lines of the audit ring.
+
+**Users** (`/users`) is the super administrator's account table: the built-in
+operator (read-only here) and every managed account, with a target panel to
+create an account and one to edit every managed row except one's own. Each form
+carries the username, an optional password, the role, the permission checkboxes
+used by *Selected functions*, the installation checkboxes that scope the account,
+and a disabled switch. Unticking every installation means all installations,
+including future ones; *Selected server configurations* requires at least one.
+
+![The Users page: the built-in operator and a managed account with one installation in scope](docs/users.png)
+
+**Account** (`/account`) lets a managed account change its own password after
+giving the current one. Every session of that account then ends and the login
+page says why. The built-in operator's page explains that its password belongs to
+`CONTROLLER_PASSWORD` and `reset-password` instead.
+
+### Accounts, roles and installation scope
+
+The built-in first operator — `CONTROLLER_USER` or the name chosen on the first
+run — is always a super administrator with every permission and every
+installation. `/users` adds managed accounts beside it, stored as argon2id hashes
+in `state.json` (no plaintext, no separate file). Five roles cover the shapes the
+panel offers:
+
+| Role | Permissions | Default scope |
+|---|---|---|
+| Super administrator (`super_admin`) | everything, including `/users`, join keys, events and the request console | all installations |
+| Selected functions (`feature`) | exactly the permissions ticked in the form: fleet view, installation rename/remove, server create/update/delete, client manage, read commands, request console, key view/issue/revoke, events — never `users.manage`; `fleet.view` and the keys page are added when a function needs them | all, or the checked installations |
+| Server administrator (`server_admin`) | rename/revoke installations; create, import, start, stop, edit and delete servers; manage clients; named reads and the request console. No join keys, events or accounts | all, or the checked installations |
+| Selected server configurations (`server_config`) | edit/start/stop servers, manage clients, queue named reads and console requests that stay within those permissions — only on the selected installations. Cannot create/delete servers or installations, rotate credentials, touch join keys, events or accounts | at least one chosen installation |
+| View only (`viewer`) | read the fleet, installation/server pages, configs via named reads, join keys and events; no write, no key issue/revoke, no account management | all, or the checked installations |
+
+Three rules make the split hold:
+
+- **Authorization is an allow list.** Every non-public route is checked before
+  its handler runs, against the account's current role, permissions and
+  installation scope (`internal/server/authz.go`). A refusal is `403` and never
+  reaches the handler. A scoped account's fleet, `/api/installations`, events
+  ring, `/api/events` and sidebar counts only cover its installations; the keys
+  page and key issue/revoke are fleet-wide and therefore closed to scoped
+  accounts. A scoped *Selected functions* account that carries `keys.issue` may
+  still rotate its own installations.
+- **The free-form console is not a loophole.** The console needs
+  `commands.run`, and each request it queues is mapped through the contract's
+  operation table to the specific permission it needs: GETs need
+  `commands.read`; creating/importing servers needs `servers.create`; start,
+  stop and update need `servers.update`; delete needs `servers.delete`; client
+  writes need `clients.manage`. A custom account with `commands.run` but without
+  `servers.delete` cannot delete a server by typing the request.
+- **Account edits end that account's sessions.** A managed account's cookie
+  carries its account id and session version; every edit, disable, delete or
+  password change advances the version (a persisted monotonic counter, so a
+  deleted name recreated later cannot revive an old cookie). A disable or delete
+  refuses the next request immediately. `reset-password` still rotates
+  `secret.key`, which ends every session, managed accounts included, and the
+  built-in password or first-run rules are unchanged.
+
+The second factor is not per account: there is no per-account TOTP secret on
+this panel (the installation has the optional `WEB_UI_TOTP_SECRET`). A viewer or
+custom account carrying `commands.read` can queue named reads that return server
+and client configurations, including a client's `.conf`; scope it to the
+installations that should be visible, or leave `commands.read` off a custom
+account, when that matters.
 
 ### Reads are one beat old, and the page says so
 
@@ -298,8 +362,8 @@ join key. Restore the volume and the fleet together, or not at all.
 |---|---|---|
 | `CONTROLLER_PORT` | `8443` | listen port |
 | `CONTROLLER_DATA_DIR` | `/var/lib/awg-controller` | where `state.json` and `secret.key` live |
-| `CONTROLLER_USER` | the name chosen on the first run, else `admin` | the operator's login name; set, the setup page leaves the field out |
-| `CONTROLLER_PASSWORD` | unset | twelve characters at least, `changeme` refused; hashed on start and replaced when it differs. A value beginning `$argon2id$` is taken as a hash (`hash-password` prints one). Unset, the first run is finished on a one-time link. See [The first run](#the-first-run-and-the-four-ways-a-password-changes) |
+| `CONTROLLER_USER` | the name chosen on the first run, else `admin` | the built-in first super administrator's login name; set, the setup page leaves the field out. Additional accounts have their own usernames in `state.json` |
+| `CONTROLLER_PASSWORD` | unset | the built-in first super administrator's password: twelve characters at least, `changeme` refused; hashed on start and replaced when it differs. A value beginning `$argon2id$` is taken as a hash (`hash-password` prints one). Unset, the first run is finished on a one-time link. See [The first run](#the-first-run-and-the-four-ways-a-password-changes) |
 | `CONTROLLER_SESSION_HOURS` | `12` | how long a login lasts |
 | `CONTROLLER_TLS_MODE` | `off` | `off`, `cert` or `acme`: plain HTTP behind a proxy, a PEM pair on disk, or a Let's Encrypt certificate this process obtains and renews. `CONTROLLER_TLS_CERT` and `CONTROLLER_TLS_KEY` alone still mean `cert` |
 | `CONTROLLER_TLS_CERT`, `CONTROLLER_TLS_KEY` | — | the PEM pair for `cert` mode; both or neither, and the files must be readable by uid 65532 |
@@ -320,12 +384,15 @@ a working deployment whose refusal throttle counts the proxy's address.
 
 ### The first run, and the four ways a password changes
 
-The panel has one operator and no user management. The login name is
+The built-in first operator is a super administrator. Its login name is
 `CONTROLLER_USER` when the environment sets one, otherwise the name chosen on the
-first-run page, otherwise `admin`. The password is stored in the volume as an
+first-run page, otherwise `admin`. Its password is stored in the volume as an
 argon2id hash (19 MiB, t=2, p=1). Nothing is ever stored in the clear, and the
 panel never invents a password: a credential a server generated and wrote to a log
-is a credential in a log that outlives the container.
+is a credential in a log that outlives the container. Additional accounts created
+on `/users` live beside it in the same document (see [Accounts, roles and
+installation scope](#accounts-roles-and-installation-scope)); `CONTROLLER_USER`,
+`CONTROLLER_PASSWORD` and `reset-password` manage the built-in operator only.
 
 ![The first run: the one-time link's page, with the name field a deployment that set no CONTROLLER_USER is asked for](docs/setup.png)
 
@@ -458,6 +525,8 @@ appends `X-Forwarded-For`.
 | result body | 256 KiB | the installation's cap; longer arrives marked truncated |
 | events ring | 5000 lines | not history; if it is not enough, that is a different feature |
 | command history | 24 h, 200 per installation | settled commands only |
+| managed accounts | 256 | additional accounts in `state.json`; the built-in operator is separate |
+| account password | 12–4096 bytes | same floor as the built-in operator; `changeme` refused |
 
 ## Troubleshooting
 

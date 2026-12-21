@@ -38,6 +38,7 @@
   </div>
 </div>
 
+{{if .CanRename}}
 <div class="card">
   <div class="card-head">
     <h3>{{t "Rename"}}</h3>
@@ -51,6 +52,7 @@
     </form>
   </div>
 </div>
+{{end}}
 {{end}}
 
 {{if eq .Section "instance"}}
@@ -68,7 +70,7 @@
 <div class="empty">
   <h3>{{t "No servers on this box"}}</h3>
   <p>{{t "Create one, or import a .conf it already has."}}</p>
-  {{if .CanServers}}<div class="btn-row">
+  {{if .CanServersCreate}}<div class="btn-row">
     <a class="btn filled" href="#new-server">{{t "Create a server"}}</a>
     <a class="btn" href="#import-server">{{t "Import a .conf"}}</a>
   </div>{{end}}
@@ -78,7 +80,7 @@
   <div class="card-head">
     <h3>{{t "Servers"}}</h3>
     <span class="badge">{{len .Servers}}</span>
-    {{if .CanServers}}
+    {{if .CanServersCreate}}
     <div class="right">
       <a class="btn tonal" href="#new-server">{{t "Create a server"}}</a>
       <a class="btn" href="#import-server">{{t "Import a .conf"}}</a>
@@ -102,7 +104,7 @@
           <td class="mono col-hide">{{if $server.Endpoint}}{{$server.Endpoint}}{{else}}{{$server.PublicIP}}{{end}}:{{$server.Port}}</td>
           <td class="actions col-hide"><div class="btn-row">
             <a class="btn sm" href="/installations/{{$inst.Row.ID}}/servers/{{$server.ID}}">{{t "Open"}}</a>
-            {{if $inst.CanServers}}
+            {{if $inst.CanServersUpdate}}
             <form method="post" action="/installations/{{$inst.Row.ID}}/servers/{{$server.ID}}/{{if $server.Active}}stop{{else}}start{{end}}">
               <input type="hidden" name="csrf" value="{{$inst.CSRF}}">
               <button type="submit" class="sm">{{if $server.Active}}{{t "Stop"}}{{else}}{{t "Start"}}{{end}}</button>
@@ -142,7 +144,7 @@
 </div>
 {{end}}
 
-{{if .CanServers}}
+{{if .CanServersCreate}}
 <div class="target-panel" id="new-server">
   <div class="card">
     <div class="card-head">
@@ -261,13 +263,17 @@
 {{end}}
 
 {{if eq .Section "advanced"}}
+{{if .CanCommandsRead}}
 <div class="grid-2">
   {{range .Reads}}{{template "readcard" .}}{{end}}
 </div>
+{{else}}
+<div class="callout warn"><span class="grow">{{t "This account cannot ask this installation for new reads."}}</span></div>
+{{end}}
 
 <div class="card">
   <div class="card-head"><h3>{{t "Tools"}}</h3></div>
-  {{if .CanCommand}}
+  {{if .CanCommandsRun}}
   <div class="card-body">
     <details>
       <summary>{{t "Send a request by hand"}}</summary>
@@ -289,6 +295,7 @@
     </details>
   </div>
   {{end}}
+  {{if .CanRotate}}
   <div class="card-body">
     <details>
       <summary>{{t "Give this box a new credential"}}</summary>
@@ -301,10 +308,12 @@
       </div>
     </details>
   </div>
+  {{end}}
 </div>
 {{end}}
 
 {{if eq .Section "danger"}}
+{{if .CanDeleteInstallation}}
 <div class="card callout-danger">
   <div class="card-head"><h3 class="warn-text">{{t "Revoke this installation"}}</h3></div>
   <div class="card-body">
@@ -315,5 +324,8 @@
     </form>
   </div>
 </div>
+{{else}}
+<div class="callout warn"><span class="grow">{{t "This account may not revoke an installation."}}</span></div>
+{{end}}
 {{end}}
 {{end}}

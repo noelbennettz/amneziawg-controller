@@ -8,7 +8,7 @@
   </div>
   <div class="actions">
     <span class="badge {{.Server.Tone}}"><span class="dot"></span>{{t .Server.Status}}</span>
-    {{if .CanServers}}
+    {{if .CanServersUpdate}}
     <form method="post" action="/installations/{{.Row.ID}}/servers/{{.Server.ID}}/{{if .Server.Active}}stop{{else}}start{{end}}">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
       <button type="submit" class="{{if .Server.Active}}danger{{else}}filled{{end}}">{{if .Server.Active}}{{t "Stop"}}{{else}}{{t "Start"}}{{end}}</button>
@@ -43,11 +43,11 @@
 {{end}}
 
 {{if eq .Section "clients"}}
-{{if not .CanClients}}
-<div class="callout warn"><span class="grow">{{t "This credential does not reach clients: the page reads, it does not change."}}</span></div>
+{{if not .CanClientsManage}}
+<div class="callout warn"><span class="grow">{{t "This account may not change clients: the page reads, it does not change."}}</span></div>
 {{end}}
 
-{{if .CanClients}}
+{{if .CanClientsManage}}
 <div class="target-panel" id="add-client">
   <div class="card">
     <div class="card-head">
@@ -91,14 +91,14 @@
 <div class="empty">
   <h3>{{t "No clients on this server"}}</h3>
   <p>{{t "The last beat carried none for it."}}</p>
-  {{if .CanClients}}<a class="btn filled" href="#add-client">{{t "Add a client"}}</a>{{end}}
+  {{if .CanClientsManage}}<a class="btn filled" href="#add-client">{{t "Add a client"}}</a>{{end}}
 </div>
 {{else}}
 <div class="card">
   <div class="card-head">
     <h3>{{t "Clients"}}</h3>
     <span class="badge">{{len .Server.Clients}}</span>
-    {{if .CanClients}}<div class="right"><a class="btn tonal" href="#add-client">{{t "Add a client"}}</a></div>{{end}}
+    {{if .CanClientsManage}}<div class="right"><a class="btn tonal" href="#add-client">{{t "Add a client"}}</a></div>{{end}}
   </div>
   <div class="table-wrap">
     <table class="data">
@@ -117,7 +117,7 @@
           <td class="col-hide"><span class="badge {{$client.Tone}}">{{if $client.Suspended}}{{t "suspended"}}{{else}}{{t $client.Status}}{{end}}</span></td>
           <td class="col-hide">{{if $client.SuspendAt}}<span class="caption">{{when $client.SuspendAt}}</span>{{else}}<span class="dim">{{t "never"}}</span>{{end}}</td>
           <td class="actions"><div class="btn-row">
-            {{with $client.Config}}
+            {{if $inst.CanCommandsRead}}{{with $client.Config}}
               {{if .Fresh}}
               <a class="btn sm filled" href="/commands/{{.CommandID}}/body">{{t "Download"}}</a>
               {{else}}
@@ -130,8 +130,8 @@
                 <button type="submit" class="sm">{{if .State}}{{t "Preparing…"}}{{else}}{{t "Config"}}{{end}}</button>
               </form>
             {{end}}
-            {{end}}
-            {{if $inst.CanClients}}
+            {{end}}{{end}}
+            {{if $inst.CanClientsManage}}
             <form class="col-hide" method="post" action="/installations/{{$inst.Row.ID}}/servers/{{$srv.ID}}/clients/{{$client.ID}}/{{if $client.Suspended}}activate{{else}}suspend{{end}}">
               <input type="hidden" name="csrf" value="{{$inst.CSRF}}">
               <button type="submit" class="sm ghost">{{if $client.Suspended}}{{t "Activate"}}{{else}}{{t "Suspend"}}{{end}}</button>
@@ -143,12 +143,14 @@
           <details class="card-details">
             <summary>{{t "More for"}} {{$client.Name}}</summary>
             <div class="body">
+              {{if $inst.CanCommandsRead}}
               <div class="grid-2">
                 {{with $client.Config}}{{template "readcard" .}}{{end}}
                 {{with $client.Link}}{{template "readcard" .}}{{end}}
               </div>
+              {{end}}
 
-              {{if $inst.CanClients}}
+              {{if $inst.CanClientsManage}}
               <form method="post" action="/installations/{{$inst.Row.ID}}/servers/{{$srv.ID}}/clients/{{$client.ID}}/update" class="stack">
                 <input type="hidden" name="csrf" value="{{$inst.CSRF}}">
                 <div class="form-grid three">
@@ -204,7 +206,7 @@
 {{end}}
 
 {{if eq .Section "settings"}}
-{{if .CanServers}}
+{{if .CanServersUpdate}}
 <div class="card">
   <div class="card-head">
     <h3>{{t "Settings"}}</h3>
@@ -238,20 +240,24 @@
   </div>
 </div>
 {{else}}
-<div class="callout warn"><span class="grow">{{t "This credential does not reach servers: the page reads, it does not change."}}</span></div>
+<div class="callout warn"><span class="grow">{{t "This account may not edit this server: the page reads, it does not change."}}</span></div>
 {{end}}
 {{end}}
 
 {{if eq .Section "advanced"}}
+{{if .CanCommandsRead}}
 <div class="grid-2">
   {{range .ServerReads}}{{template "readcard" .}}{{end}}
 </div>
+{{else}}
+<div class="callout warn"><span class="grow">{{t "This account cannot ask this installation for new reads."}}</span></div>
+{{end}}
 <p class="caption">{{t "The raw console and the installation's other readers are on"}}
 <a href="/installations/{{.Row.ID}}/advanced">{{.Row.Name}} → {{t "Advanced"}}</a>.</p>
 {{end}}
 
 {{if eq .Section "danger"}}
-{{if .CanServers}}
+{{if .CanServersDelete}}
 <div class="card callout-danger">
   <div class="card-head"><h3 class="warn-text">{{t "Delete this server"}}</h3></div>
   <div class="card-body">

@@ -89,20 +89,19 @@ func (o Op) HasServer() bool { return strings.Contains(o.Pattern, ":id") }
 func (o Op) HasClient() bool { return strings.Contains(o.Pattern, ":clientId") }
 func (o Op) HasBody() bool   { return o.Method != "GET" }
 
-// ScopeOfPath answers with the area a concrete request belongs to, or "" when
-// the installation's allow list does not contain it at all. A command outside
-// that list would come back as a 403 from the installation, so it is refused
-// before it is queued - the same table, checked at the same boundary.
-func ScopeOfPath(method, path string) string {
+// OpForRoute finds the operation a concrete method and path names. It is how
+// the panel checks the action behind a free-form console request against the
+// signed-in account's permissions before queueing it.
+func OpForRoute(method, path string) (Op, bool) {
 	for _, op := range Ops {
 		if op.Method != method {
 			continue
 		}
 		if patternMatches(op.Pattern, path) {
-			return op.Scope
+			return op, true
 		}
 	}
-	return ""
+	return Op{}, false
 }
 
 // patternMatches compares a route with a path segment by segment, treating a

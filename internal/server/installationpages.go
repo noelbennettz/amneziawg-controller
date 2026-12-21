@@ -5,7 +5,6 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
-	"amneziawg-controller/internal/contract"
 	"amneziawg-controller/internal/store"
 )
 
@@ -24,7 +23,8 @@ var serverSections = []string{"summary", "clients", "settings", "advanced", "dan
 // installationPage builds the handler for one section of one installation.
 func (s *Server) installationPage(section string) fiber.Handler {
 	return func(c fiber.Ctx) error {
-		if _, ok := s.sessionUser(c); !ok {
+		principal, ok := s.principal(c)
+		if !ok {
 			return c.Redirect().Status(fiber.StatusSeeOther).To("/login")
 		}
 		row, ok := s.store.Installation(c.Params("id"))
@@ -43,7 +43,7 @@ func (s *Server) installationPage(section string) fiber.Handler {
 		projected.Interval = fmt.Sprintf("%.0fs", store.EffectiveInterval(row))
 		data.Row = &projected
 		ctx := cardCtx{RowID: row.ID, CSRF: data.CSRF, Back: "/installations/" + row.ID + "/advanced"}
-		s.fillScopeFlags(&data, row)
+		s.scopeFlags(&data, principal, row)
 
 		// The document itself is cheap and two pages show a fact from it, so it is
 		// always projected rather than only where the whole card is drawn.
@@ -68,7 +68,8 @@ func (s *Server) installationPage(section string) fiber.Handler {
 // serverPage builds the handler for one section of one server.
 func (s *Server) serverPage(section string) fiber.Handler {
 	return func(c fiber.Ctx) error {
-		if _, ok := s.sessionUser(c); !ok {
+		principal, ok := s.principal(c)
+		if !ok {
 			return c.Redirect().Status(fiber.StatusSeeOther).To("/login")
 		}
 		row, ok := s.store.Installation(c.Params("id"))
@@ -89,7 +90,7 @@ func (s *Server) serverPage(section string) fiber.Handler {
 		projected := s.rowOf(row)
 		data.Row = &projected
 		data.Server = detail
-		s.fillScopeFlags(&data, row)
+		s.scopeFlags(&data, principal, row)
 
 		if section == "advanced" {
 			data.ServerReads = ctx.wrap(reads)
@@ -138,13 +139,4 @@ func title(name string) string {
 		return "Settings"
 	}
 	return name
-}
-
-// fillScopeFlags answers, once, what this credential reaches: every form and
-// every card asks these instead of repeating the lookup.
-func (s *Server) fillScopeFlags(data *view, row store.Installation) {
-	data.CanCommand = canCommand(row)
-	data.CanServers = data.CanCommand && hasScope(row.Scopes, contract.ScopeServers)
-	data.CanClients = data.CanCommand && hasScope(row.Scopes, contract.ScopeClients)
-	data.Scopes = joinStrings(row.Scopes)
 }

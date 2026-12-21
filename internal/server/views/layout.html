@@ -33,14 +33,28 @@
         <span>{{t "Fleet"}}</span>
         {{if .FleetCount}}<span class="nav-count">{{.FleetCount}}</span>{{end}}
       </a>
+      {{if .CanKeysView}}
       <a class="nav-item" href="/keys"{{if eq .Nav "keys"}} aria-current="page"{{end}}>
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12.65 10A5.99 5.99 0 007 6a6 6 0 100 12 5.99 5.99 0 005.65-4H17v4h4v-4h2v-4H12.65zM7 16a2 2 0 110-4 2 2 0 010 4z"/></svg>
         <span>{{t "Join keys"}}</span>
         {{if .KeyCount}}<span class="nav-count">{{.KeyCount}}</span>{{end}}
       </a>
+      {{end}}
+      {{if .CanEventsView}}
       <a class="nav-item" href="/events"{{if eq .Nav "events"}} aria-current="page"{{end}}>
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13 3a9 9 0 00-9 9H1l3.9 3.9L9 12H6a7 7 0 111.7 4.6l-1.4 1.4A9 9 0 1013 3zm-1 5v5l4.3 2.5.7-1.2-3.5-2.1V8H12z"/></svg>
         <span>{{t "Events"}}</span>
+      </a>
+      {{end}}
+      {{if .CanUsersManage}}
+      <a class="nav-item" href="/users"{{if eq .Nav "users"}} aria-current="page"{{end}}>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm7 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20c0-3.3 3.1-6 7-6s7 2.7 7 6H2zm15.5 0c-.2-2-1.2-3.7-2.7-4.8.9-.2 1.8-.2 2.7 0 3.4.6 6 2.6 6 4.8h-6z"/></svg>
+        <span>{{t "Users"}}</span>
+      </a>
+      {{end}}
+      <a class="nav-item" href="/account"{{if eq .Nav "account"}} aria-current="page"{{end}}>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2a5 5 0 00-5 5v3H5v12h14V10h-2V7a5 5 0 00-5-5zm3 8H9V7a3 3 0 016 0v3z"/></svg>
+        <span>{{t "Account"}}</span>
       </a>
     </nav>
 

@@ -52,6 +52,11 @@ func (s *Server) App() *fiber.App {
 		}
 		return c.Next()
 	})
+	// Every route past the first-run gate is authenticated and authorized here
+	// before its handler runs. Public routes (health, static files, sign-in,
+	// sign-out, theme, first run, enrolment) are skipped inside; a handler
+	// never repeats the permission decision.
+	app.Use(s.authorize)
 
 	app.Get("/status", s.status)
 	app.Get("/static/app.css", s.stylesheet)
@@ -90,6 +95,15 @@ func (s *Server) App() *fiber.App {
 	app.Get("/keys", s.keysPage)
 	app.Get("/events", s.eventsPage)
 	app.Get("/commands/:id/body", s.commandBody)
+
+	// Accounts: super administrators manage the table; every managed account
+	// can change its own password.
+	app.Get("/users", s.usersPage)
+	app.Post("/users", s.createUser)
+	app.Post("/users/:id", s.updateUser)
+	app.Post("/users/:id/delete", s.deleteUser)
+	app.Get("/account", s.accountPage)
+	app.Post("/account/password", s.changeOwnPassword)
 
 	app.Get("/api/installations", s.apiInstallations)
 	app.Get("/api/events", s.apiEvents)

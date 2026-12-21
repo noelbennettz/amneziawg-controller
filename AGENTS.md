@@ -168,22 +168,59 @@ cmd/awg-controller/     main.go (startup line, graceful shutdown, the commands)
                         tls.go, certloader.go (the three TLS modes, reload)
                         healthcheck.go (the image's own /status check)
 internal/contract/      the copied wire types and APIVersion
+internal/accounts/      roles, permissions, principal, account validation (no I/O)
 internal/store/         store.go (file, lock, debounce), model.go, installations.go
                         (the beat pipeline), join.go, queue.go, history.go,
-                        fleet.go (staleness), ring.go, credentials.go
+                        fleet.go (staleness), ring.go, credentials.go,
+                        accounts.go (managed accounts, session versions, events)
 internal/registry/      one waiter per installation, long poll, queue hand-off
-internal/server/        app.go (routes, middleware), beat.go, pages.go,
-                        fleetpages.go, actions.go, keyactions.go, password.go,
-                        session.go, views.go, viewfuncs.go
+internal/server/        app.go (routes, middleware), authz.go (route allow list, scope,
+                        template flags), users.go (/users, /account, login check),
+                        beat.go, pages.go, fleetpages.go, actions.go, keyactions.go,
+                        password.go, session.go, views.go, viewfuncs.go
 internal/server/views/  layout.html, fleet.html, installation.html, server.html,
                         activity.html, readcard.html, keys.html, events.html,
-                        login.html, app.css
+                        users.html, account.html, login.html, setup.html, app.css
 internal/harness/       a scripted installation, for tests only
 ```
 
-Dependencies point one way: `server → registry → store`, and `server → store`.
-`contract` and `harness` depend on nothing above them. A package that needs to
-import upwards is a package that is doing two things.
+Dependencies point one way: `server → registry`, `server → store`,
+`server → accounts`, `store → accounts`, and `registry` imports no server code.
+`contract`, `accounts` and `harness` depend on nothing above them. A package
+that needs to import upwards is a package that is doing two things.
+
+## Accounts and permissions
+
+The built-in first operator (`state.Operator`, `CONTROLLER_USER` /
+`CONTROLLER_PASSWORD` / `reset-password`) is always a super administrator.
+Additional accounts live in `state.json` (`accounts`, `account_generation`,
+schema 2) and are created/edited/deleted on `/users` by `users.manage`; each
+managed account can change its own password on `/account`.
+
+- Roles and permission ids live in `internal/accounts`: `super_admin`, `feature`,
+  `server_admin`, `server_config`, `viewer`; `users.manage` is never grantable to
+  `feature`, and `fleet.view` plus the keys page are added as prerequisites.
+  Installation scope is a list of row ids; empty means every installation,
+  `server_config` requires at least one.
+- Every non-public request passes `Server.authorize` before its handler. The
+  table in `internal/server/authz.go` is an allow list of method, path pattern,
+  permission, scoped flag and fleet-wide flag; `TestEveryProtectedRouteHasAnAccessRule`
+  fails when a route is added without an entry. Scope is enforced for
+  `/installations/:id/...` and resolved for `/commands/:id/body`; fleet, API,
+  events and sidebar counts are filtered in their handlers.
+- The free-form console (`POST /installations/:id/command`) needs
+  `commands.run`, and `queueCommand` maps each `contract.Op` to its specific
+  permission (`permissionForOp`): GET → `commands.read`, server.create/import →
+  `servers.create`, server.start/stop/update → `servers.update`, server.delete →
+  `servers.delete`, client writes → `clients.manage`. Never let the console be a
+  route around a missing permission.
+- Session cookies: built-in legacy `user|expiry`; managed `v2|base64url(user)|expiry|version|id`.
+  Any store `UpdateAccount` deletes/edits/password-change bumps the persisted
+  `account_generation`/`session_version`, so old cookies fail on the next
+  request; `reset-password` rotating `secret.key` ends every session. Usernames
+  for managed accounts forbid whitespace, colon and `|`.
+- Templates receive only flags (`scopeFlags`, `fillPermissionFlags`), never a
+  role check; a control the middleware would refuse is not rendered.
 
 ## Writing rules
 
@@ -205,8 +242,8 @@ import upwards is a package that is doing two things.
 |----------|---------|---------|
 | `CONTROLLER_PORT` | `8443` | listen port |
 | `CONTROLLER_DATA_DIR` | `/var/lib/awg-controller` | `state.json`, `secret.key` |
-| `CONTROLLER_USER` | chosen on the first run, else `admin` | operator login name; set, the setup page leaves the field out |
-| `CONTROLLER_PASSWORD` | unset | at least 12 characters, `changeme` refused; hashed on start and replaced when the environment differs. A value beginning `$argon2id$` is a hash (`hash-password` prints one) and is stored as given, after `ValidHash` checks the format and the parameter ceilings and refuses a hash of `changeme`. Never generated: a first start with no password prints a one-time `/setup?token=` link instead, and the panel serves only `/status`, `/api/register` and that page until one is chosen |
+| `CONTROLLER_USER` | chosen on the first run, else `admin` | the built-in first super administrator's login name; set, the setup page leaves the field out. Managed accounts have their own usernames in `state.json` |
+| `CONTROLLER_PASSWORD` | unset | the built-in first super administrator's password: at least 12 characters, `changeme` refused; hashed on start and replaced when the environment differs. A value beginning `$argon2id$` is a hash (`hash-password` prints one) and is stored as given, after `ValidHash` checks the format and the parameter ceilings and refuses a hash of `changeme`. Never generated: a first start with no password prints a one-time `/setup?token=` link instead, and the panel serves only `/status`, `/api/register` and that page until one is chosen |
 | `CONTROLLER_SESSION_HOURS` | `12` | session lifetime |
 | `CONTROLLER_TLS_MODE` | `off` | `off`, `cert` or `acme`. The pair alone still means `cert` |
 | `CONTROLLER_TLS_CERT`, `CONTROLLER_TLS_KEY` | — | the PEM pair for `cert` mode; both or neither |

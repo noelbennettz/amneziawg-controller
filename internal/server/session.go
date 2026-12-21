@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+
+	"amneziawg-controller/internal/accounts"
 )
 
 // Cookie names. The session payload is the user and an expiry; there is no
@@ -22,10 +24,28 @@ const (
 	csrfCookie    = "awgc_csrf"
 )
 
-// issueSession writes the signed session cookie.
-func (s *Server) issueSession(c fiber.Ctx, user string) {
-	expiry := time.Now().Add(s.cfg.SessionTTL).Unix()
-	payload := user + "|" + strconv.FormatInt(expiry, 10)
+// principalLocalKey is where the authorization middleware leaves the signed-in
+// account for handlers and templates to read.
+const principalLocalKey = "auth.principal"
+
+// sessionV2 prefixes a managed account's session payload. The built-in
+// operator keeps the historical user|expiry shape so cookies issued before
+// accounts existed still verify.
+const sessionV2 = "v2|"
+
+// issueSession writes the signed session cookie for the authenticated
+// principal. The built-in operator keeps the legacy payload; a managed
+// account's payload carries its encoded username, expiry, session version and
+// account id, so an edit, disable, delete or recreated username cannot inherit
+// an old cookie.
+func (s *Server) issueSession(c fiber.Ctx, principal accounts.Principal) {
+	expiry := strconv.FormatInt(time.Now().Add(s.cfg.SessionTTL).Unix(), 10)
+	payload := principal.Username + "|" + expiry
+	if !principal.Builtin {
+		payload = sessionV2 +
+			base64.RawURLEncoding.EncodeToString([]byte(principal.Username)) + "|" +
+			expiry + "|" + strconv.FormatUint(principal.SessionVersion, 10) + "|" + principal.UserID
+	}
 	c.Cookie(&fiber.Cookie{
 		Name:     sessionCookie,
 		Value:    s.sign(payload),
@@ -37,28 +57,67 @@ func (s *Server) issueSession(c fiber.Ctx, user string) {
 	})
 }
 
-// sessionUser returns the logged-in operator, if the cookie is ours and current.
-func (s *Server) sessionUser(c fiber.Ctx) (string, bool) {
+// sessionPrincipal reads the session cookie without requiring the
+// authorization middleware. Public pages (login, setup, logout) use it to ask
+// whether a browser is already signed in; everything else reads the principal
+// the middleware attached.
+func (s *Server) sessionPrincipal(c fiber.Ctx) (accounts.Principal, bool) {
 	value := c.Cookies(sessionCookie)
 	if value == "" {
-		return "", false
+		return accounts.Principal{}, false
 	}
 	payload, ok := s.unsign(value)
 	if !ok {
-		return "", false
+		return accounts.Principal{}, false
 	}
+	if strings.HasPrefix(payload, sessionV2) {
+		parts := strings.Split(payload, "|")
+		if len(parts) == 5 {
+			nameBytes, nameErr := base64.RawURLEncoding.DecodeString(parts[1])
+			expiry, expiryErr := strconv.ParseInt(parts[2], 10, 64)
+			version, versionErr := strconv.ParseUint(parts[3], 10, 64)
+			if nameErr == nil && expiryErr == nil && versionErr == nil {
+				if time.Now().Unix() > expiry {
+					return accounts.Principal{}, false
+				}
+				account, ok := s.store.AccountByName(string(nameBytes))
+				if !ok || account.ID != parts[4] || account.Disabled || account.SessionVersion != version {
+					return accounts.Principal{}, false
+				}
+				return account.Principal(), true
+			}
+		}
+		// A built-in operator whose own name starts with "v2|" keeps the
+		// legacy payload and falls through below.
+	}
+
 	user, expiryText, ok := strings.Cut(payload, "|")
 	if !ok {
-		return "", false
+		return accounts.Principal{}, false
 	}
 	expiry, err := strconv.ParseInt(expiryText, 10, 64)
 	if err != nil || time.Now().Unix() > expiry {
-		return "", false
+		return accounts.Principal{}, false
 	}
 	if subtle.ConstantTimeCompare([]byte(user), []byte(s.userName())) != 1 {
-		return "", false
+		return accounts.Principal{}, false
 	}
-	return user, true
+	return accounts.BuiltinPrincipal(user), true
+}
+
+// principal returns the account the authorization middleware attached. Every
+// guarded handler runs after it; public pages call sessionPrincipal instead.
+func (s *Server) principal(c fiber.Ctx) (accounts.Principal, bool) {
+	p, ok := c.Locals(principalLocalKey).(accounts.Principal)
+	return p, ok
+}
+
+// actor is who an audit event or a queued command should name.
+func (s *Server) actor(c fiber.Ctx) string {
+	if p, ok := s.principal(c); ok {
+		return p.Username
+	}
+	return s.userName()
 }
 
 func (s *Server) clearSession(c fiber.Ctx) {
