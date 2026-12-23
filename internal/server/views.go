@@ -71,6 +71,9 @@ type view struct {
 	Refresh template.HTMLAttr
 	// Activity is what this installation was asked to do, in words.
 	Activity []commandView
+	// Work is the small status strip at the top of an installation or server
+	// page: the newest commands that are still in flight or just settled.
+	Work []commandView
 	// Section is the page of the object being shown, and Sections is the row of
 	// links that reaches the others.
 	Section    string
@@ -92,7 +95,6 @@ type view struct {
 	CanServersDelete      bool
 	CanClientsManage      bool
 	CanCommandsRead       bool
-	CanCommandsRun        bool
 	CanRename             bool
 	CanDeleteInstallation bool
 	CanRotate             bool
@@ -197,6 +199,10 @@ type readCard struct {
 	RowID string
 	CSRF  string
 	Back  string
+	// Fetch says whether the card draws the form that asks for the read. A
+	// client's Config is asked for by the row's own button, so the card in its
+	// disclosure only shows the answer.
+	Fetch bool
 }
 
 // cardCtx is what every read on a page is wrapped with.
@@ -232,6 +238,7 @@ type clientView struct {
 	// one an ordinary operator wants, and it should be a button, not a search
 	// through a set of cards.
 	Config readCard
+	Both   readCard
 	Link   readCard
 }
 
@@ -318,7 +325,6 @@ func (s *Server) fillPermissionFlags(data *view, principal accounts.Principal) {
 	data.CanUsersManage = principal.Has(accounts.PermUsersManage)
 	data.CanChangePassword = !principal.Builtin
 	data.CanCommandsRead = principal.Has(accounts.PermCommandsRead)
-	data.CanCommandsRun = principal.Has(accounts.PermCommandsRun)
 }
 
 // userName is the login name in force: what the environment configures, else the

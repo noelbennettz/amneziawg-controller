@@ -20,6 +20,7 @@
 <nav class="section-nav" aria-label="{{t "Pages"}}">
   {{range .Sections}}<a href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}>{{t .Name}}</a>{{end}}
 </nav>
+{{template "work" .}}
 
 {{if not .Server.Known}}
 <div class="callout warn"><span class="grow">{{t "The last beat did not carry this server: it was deleted, or the beat is older than the change."}}</span></div>
@@ -145,8 +146,9 @@
             <div class="body">
               {{if $inst.CanCommandsRead}}
               <div class="grid-2">
-                {{with $client.Config}}{{template "readcard" .}}{{end}}
-                {{with $client.Link}}{{template "readcard" .}}{{end}}
+                {{with $client.Config}}{{if or .Fresh .State}}{{template "readcard" .}}{{end}}{{end}}
+                {{template "readcard" $client.Both}}
+                {{template "readcard" $client.Link}}
               </div>
               {{end}}
 
@@ -161,7 +163,10 @@
                   </select></label>
                   <label class="field"><span class="label">{{t "Expires (UTC)"}}</span><input type="datetime-local" name="suspend_at"></label>
                   <div class="wide">
-                    <label class="check"><input type="checkbox" name="apply_i_settings" value="1"> {{t "Apply I-settings (custom signature packets I1-I5)"}}</label>
+                    <div class="row">
+                      <label class="check"><input type="checkbox" name="apply_i_settings" value="1"> {{t "Apply I-settings (custom signature packets I1-I5)"}}</label>
+                      <label class="check"><input type="checkbox" name="clear_i_settings" value="1"> {{t "Clear the I-settings"}}</label>
+                    </div>
                     <div class="i-settings">
                       <div class="form-grid three">
                         <label class="field"><span class="label">I1</span><input type="text" name="i1" class="mono"></label>
@@ -217,10 +222,8 @@
       <input type="hidden" name="csrf" value="{{.CSRF}}">
       <div class="form-grid three">
         <label class="field"><span class="label">{{t "Endpoint"}}</span><input type="text" name="endpoint" class="mono" placeholder="{{t "blank keeps it"}}"></label>
-        <label class="field"><span class="label">{{t "MTU"}}</span><input type="number" name="mtu" min="576" max="1500" placeholder="{{t "blank keeps it"}}"></label>
-        <div class="dns-list">
-          <label class="field"><span class="label">{{t "DNS"}}</span><input type="text" name="dns" class="mono" placeholder="1.1.1.1, 9.9.9.9"></label>
-        </div>
+        <label class="field"><span class="label">{{t "MTU"}}</span><input type="number" name="mtu" min="576" max="1500" placeholder="{{t "blank keeps it"}}"{{if .Server.Active}} disabled{{end}}></label>
+        <label class="field"><span class="label">{{t "DNS list"}}</span><input type="text" name="dns" class="mono" placeholder="1.1.1.1, 9.9.9.9"></label>
         <div class="field radios"><span class="label">{{t "DNS for new clients"}}</span>
           <div class="choices">
             <label class="check"><input type="radio" name="dns_via_server" value="" checked> {{t "leave it"}}</label>
@@ -232,10 +235,15 @@
           <option value="">{{t "leave it"}}</option><option value="true">{{t "yes"}}</option><option value="false">{{t "no"}}</option>
         </select></label>
       </div>
-      <label class="check"><input type="checkbox" name="endpoint_clear" value="1">
-        {{t "clear the endpoint, so the box follows the address it detects"}}</label>
+      <p class="hint">{{t "The DNS list is stored even while the server answers DNS itself; clearing it removes the stored list."}}</p>
+      <div class="row">
+        <label class="check"><input type="checkbox" name="endpoint_clear" value="1">
+          {{t "clear the endpoint, so the box follows the address it detects"}}</label>
+        <label class="check"><input type="checkbox" name="dns_clear" value="1">
+          {{t "clear the stored DNS list"}}</label>
+      </div>
       <div class="form-actions"><button type="submit" class="filled">{{t "Save"}}</button>
-        <span class="hint">{{t "MTU changes only while the interface is down."}}</span></div>
+        <span class="hint">{{if .Server.Active}}{{t "MTU changes only while the interface is down: stop the server to edit it."}}{{else}}{{t "MTU changes only while the interface is down."}}{{end}}</span></div>
     </form>
   </div>
 </div>
@@ -244,7 +252,7 @@
 {{end}}
 {{end}}
 
-{{if eq .Section "advanced"}}
+{{if eq .Section "diagnostics"}}
 {{if .CanCommandsRead}}
 <div class="grid-2">
   {{range .ServerReads}}{{template "readcard" .}}{{end}}
@@ -252,8 +260,8 @@
 {{else}}
 <div class="callout warn"><span class="grow">{{t "This account cannot ask this installation for new reads."}}</span></div>
 {{end}}
-<p class="caption">{{t "The raw console and the installation's other readers are on"}}
-<a href="/installations/{{.Row.ID}}/advanced">{{.Row.Name}} → {{t "Advanced"}}</a>.</p>
+<p class="caption">{{t "The installation's other readers are under"}}
+<a href="/installations/{{.Row.ID}}/diagnostics">{{.Row.Name}} → {{t "Diagnostics"}}</a>.</p>
 {{end}}
 
 {{if eq .Section "danger"}}

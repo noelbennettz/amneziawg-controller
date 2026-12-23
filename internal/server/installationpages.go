@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 
@@ -15,10 +16,10 @@ import (
 // the back button works, and the screen shows one thing at a time.
 
 // installationSections are the pages under one installation.
-var installationSections = []string{"summary", "instance", "activity", "advanced", "danger"}
+var installationSections = []string{"summary", "instance", "activity", "diagnostics", "danger"}
 
 // serverSections are the pages under one server.
-var serverSections = []string{"summary", "clients", "settings", "advanced", "danger"}
+var serverSections = []string{"summary", "clients", "settings", "diagnostics", "danger"}
 
 // installationPage builds the handler for one section of one installation.
 func (s *Server) installationPage(section string) fiber.Handler {
@@ -42,12 +43,14 @@ func (s *Server) installationPage(section string) fiber.Handler {
 		projected.Scopes = joinStrings(row.Scopes)
 		projected.Interval = fmt.Sprintf("%.0fs", store.EffectiveInterval(row))
 		data.Row = &projected
-		ctx := cardCtx{RowID: row.ID, CSRF: data.CSRF, Back: "/installations/" + row.ID + "/advanced"}
+		ctx := cardCtx{RowID: row.ID, CSRF: data.CSRF, Back: "/installations/" + row.ID + "/diagnostics"}
 		s.scopeFlags(&data, principal, row)
 
 		// The document itself is cheap and two pages show a fact from it, so it is
 		// always projected rather than only where the whole card is drawn.
 		data.Instance = s.instanceOf(row)
+		now := float64(time.Now().Unix())
+		data.Work = s.recentWork(row.ID, data.Lang, "", now)
 
 		switch section {
 		case "instance":
@@ -55,7 +58,7 @@ func (s *Server) installationPage(section string) fiber.Handler {
 		case "activity":
 			data.Activity = s.activityViews(row.ID, data.Lang)
 			data.Events = s.eventViews(row.ID, 50)
-		case "advanced":
+		case "diagnostics":
 			data.Reads = ctx.wrap(s.installationReads(row))
 		case "danger":
 			// nothing beyond the row itself
@@ -78,8 +81,8 @@ func (s *Server) serverPage(section string) fiber.Handler {
 		}
 		sid := c.Params("sid")
 		base := serverBack(row.ID, sid)
-		ctx := cardCtx{RowID: row.ID, CSRF: s.csrfToken(c), Back: base + "/advanced"}
-		detail, reads := s.serverDetail(row, sid, ctx)
+		ctx := cardCtx{RowID: row.ID, CSRF: s.csrfToken(c), Back: base + "/diagnostics"}
+		detail, reads := s.serverDetail(row, sid, section, ctx)
 
 		data := s.baseView(c)
 		data.Title = detail.Name
@@ -91,8 +94,9 @@ func (s *Server) serverPage(section string) fiber.Handler {
 		data.Row = &projected
 		data.Server = detail
 		s.scopeFlags(&data, principal, row)
+		data.Work = s.recentWork(row.ID, data.Lang, sid, float64(time.Now().Unix()))
 
-		if section == "advanced" {
+		if section == "diagnostics" {
 			data.ServerReads = ctx.wrap(reads)
 		}
 		s.refreshFor(c, &data, row)
@@ -129,8 +133,8 @@ func title(name string) string {
 		return "Instance"
 	case "activity":
 		return "Activity"
-	case "advanced":
-		return "Advanced"
+	case "diagnostics":
+		return "Diagnostics"
 	case "danger":
 		return "Danger"
 	case "clients":
@@ -139,4 +143,18 @@ func title(name string) string {
 		return "Settings"
 	}
 	return name
+}
+
+// legacyAdvanced keeps bookmarks and links to the former Advanced section
+// working: it sends them to the Diagnostics page of the same object.
+func (s *Server) legacyAdvanced(c fiber.Ctx) error {
+	row, ok := s.store.Installation(c.Params("id"))
+	if !ok {
+		return fail(fiber.StatusNotFound, "no such installation")
+	}
+	target := "/installations/" + row.ID + "/diagnostics"
+	if sid := c.Params("sid"); sid != "" {
+		target = serverPagePath(row.ID, sid, "diagnostics")
+	}
+	return c.Redirect().Status(fiber.StatusSeeOther).To(target)
 }

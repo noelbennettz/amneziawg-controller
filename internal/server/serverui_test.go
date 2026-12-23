@@ -72,7 +72,7 @@ func TestTheServerPagesEachShowOneSection(t *testing.T) {
 		{"/", []string{"hk-01", "10.0.0.0/24", "Clients"}, []string{"laptop", "Delete this server"}},
 		{"/clients", []string{"laptop", "10.0.0.2", cid}, []string{"Delete this server"}},
 		{"/settings", []string{"Endpoint", "MTU", "Start with the box"}, nil},
-		{"/advanced", []string{"Server config"}, []string{"Delete this server"}},
+		{"/diagnostics", []string{"Server details", "Server config"}, []string{"Delete this server"}},
 		{"/danger", []string{"Delete this server", "Type the server's name"}, []string{"laptop"}},
 	}
 

@@ -14,6 +14,7 @@
 <nav class="section-nav" aria-label="{{t "Pages"}}">
   {{range .Sections}}<a href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}>{{t .Name}}</a>{{end}}
 </nav>
+{{template "work" .}}
 
 {{if eq .Section "summary"}}
 {{if .Row.Conflict}}
@@ -262,7 +263,7 @@
 {{template "activity" .}}
 {{end}}
 
-{{if eq .Section "advanced"}}
+{{if eq .Section "diagnostics"}}
 {{if .CanCommandsRead}}
 <div class="grid-2">
   {{range .Reads}}{{template "readcard" .}}{{end}}
@@ -270,49 +271,21 @@
 {{else}}
 <div class="callout warn"><span class="grow">{{t "This account cannot ask this installation for new reads."}}</span></div>
 {{end}}
-
-<div class="card">
-  <div class="card-head"><h3>{{t "Tools"}}</h3></div>
-  {{if .CanCommandsRun}}
-  <div class="card-body">
-    <details>
-      <summary>{{t "Send a request by hand"}}</summary>
-      <div class="body">
-        <form method="post" action="/installations/{{.Row.ID}}/command" class="stack">
-          <input type="hidden" name="csrf" value="{{.CSRF}}">
-          <div class="form-grid">
-            <label class="field"><span class="label">{{t "Method"}}</span><select name="method">
-              <option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option>
-            </select></label>
-            <label class="field"><span class="label">{{t "Path"}}</span><input type="text" name="path" class="mono" placeholder="/api/servers" required></label>
-            <label class="field"><span class="label">{{t "JSON body"}}</span><input type="text" name="body" class="mono" placeholder="{{t "optional"}}"></label>
-            <label class="field"><span class="label">{{t "Label"}}</span><input type="text" name="label" placeholder="{{t "optional"}}"></label>
-          </div>
-          <div class="form-actions"><button type="submit">{{t "Queue it"}}</button>
-            <span class="hint">{{t "Only the routes in CONTRACT.md are reachable."}}</span></div>
-        </form>
-      </div>
-    </details>
-  </div>
-  {{end}}
-  {{if .CanRotate}}
-  <div class="card-body">
-    <details>
-      <summary>{{t "Give this box a new credential"}}</summary>
-      <div class="body">
-        <p class="hint">{{t "Issues a single-use key. Put it in this box's WEB_UI_CONTROLLER_TOKEN and restart it; the old credential works until the new one is used."}}</p>
-        <form method="post" action="/installations/{{.Row.ID}}/rotate">
-          <input type="hidden" name="csrf" value="{{.CSRF}}">
-          <button type="submit">{{t "Issue a rotation key"}}</button>
-        </form>
-      </div>
-    </details>
-  </div>
-  {{end}}
-</div>
 {{end}}
 
 {{if eq .Section "danger"}}
+{{if .CanRotate}}
+<div class="card">
+  <div class="card-head"><h3>{{t "Give this box a new credential"}}</h3></div>
+  <div class="card-body">
+    <p class="hint">{{t "Issues a single-use key. Put it in this box's WEB_UI_CONTROLLER_TOKEN and restart it; the old credential works until the new one is used."}}</p>
+    <form method="post" action="/installations/{{.Row.ID}}/rotate">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <button type="submit">{{t "Issue a rotation key"}}</button>
+    </form>
+  </div>
+</div>
+{{end}}
 {{if .CanDeleteInstallation}}
 <div class="card callout-danger">
   <div class="card-head"><h3 class="warn-text">{{t "Revoke this installation"}}</h3></div>

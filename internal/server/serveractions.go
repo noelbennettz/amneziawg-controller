@@ -189,10 +189,19 @@ func (s *Server) serverAction(c fiber.Ctx) error {
 		if viaServer != nil {
 			b.set("dns_via_server", *viaServer)
 		}
-		// The list is only the clients' resolver while the box does not answer
-		// DNS itself; with the switch on it is not sent, so the operator's
-		// list survives under the switch the way the installation keeps it.
-		if dns := formList(c, "dns"); len(dns) > 0 && (viaServer == nil || !*viaServer) {
+		dns := formList(c, "dns")
+		clearDNS := formString(c, "dns_clear") != ""
+		if clearDNS && len(dns) > 0 {
+			return fail(fiber.StatusBadRequest, "give a DNS list or clear the stored one, not both")
+		}
+		if clearDNS {
+			if viaServer != nil && !*viaServer {
+				return fail(fiber.StatusBadRequest, "a server that does not answer DNS itself needs a DNS list: give one, or leave the clear switch off")
+			}
+			b.set("dns", []string{})
+		} else if len(dns) > 0 {
+			// The list is stored even while the server answers DNS itself; the
+			// installation keeps it for the moment the switch turns off.
 			b.set("dns", dns)
 		}
 		autoStart, err := formBool(c, "auto_start")

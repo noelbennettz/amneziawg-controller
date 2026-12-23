@@ -92,6 +92,9 @@ func (s *Server) App() *fiber.App {
 		}
 		app.Get(path, s.serverPage(section))
 	}
+	// Old links to the former Advanced section land on Diagnostics.
+	app.Get("/installations/:id/advanced", s.legacyAdvanced)
+	app.Get("/installations/:id/servers/:sid/advanced", s.legacyAdvanced)
 	app.Get("/keys", s.keysPage)
 	app.Get("/events", s.eventsPage)
 	app.Get("/commands/:id/body", s.commandBody)
@@ -118,7 +121,6 @@ func (s *Server) App() *fiber.App {
 	app.Post("/installations/:id/servers/:sid/clients/:cid/:action", s.clientAction)
 	app.Post("/installations/:id/servers/:sid/:action", s.serverAction)
 
-	app.Post("/installations/:id/command", s.queueCommand)
 	app.Post("/installations/:id/rename", s.renameInstallation)
 	app.Post("/installations/:id/rotate", s.rotateInstallation)
 	app.Post("/installations/:id/delete", s.deleteInstallation)
@@ -135,6 +137,10 @@ func (s *Server) errorHandler(c fiber.Ctx, err error) error {
 	var httpErr *httpError
 	if errors.As(err, &httpErr) {
 		status = httpErr.status
+	}
+	var fiberErr *fiber.Error
+	if status == fiber.StatusInternalServerError && errors.As(err, &fiberErr) {
+		status = fiberErr.Code
 	}
 	if status == fiber.StatusInternalServerError {
 		// An unexpected failure is logged in full and answered without its

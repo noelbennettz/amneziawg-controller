@@ -33,7 +33,6 @@ var permissionGroups = []permGroup{
 		{Key: accounts.PermServersDelete, Label: "Delete servers"},
 		{Key: accounts.PermClientsManage, Label: "Manage clients"},
 		{Key: accounts.PermCommandsRead, Label: "Read server and client data"},
-		{Key: accounts.PermCommandsRun, Label: "Use the request console"},
 	}},
 	{Label: "Join keys and events", Items: []permOption{
 		{Key: accounts.PermKeysView, Label: "View join keys"},

@@ -8,7 +8,7 @@ import (
 
 func TestRolePresetsAndPrerequisites(t *testing.T) {
 	all := AllPermissions()
-	if len(all) != 14 || !slices.Contains(all, PermUsersManage) || !slices.Contains(all, PermCommandsRun) || !slices.Contains(all, PermKeysIssue) {
+	if len(all) != 13 || !slices.Contains(all, PermUsersManage) || slices.Contains(all, PermCommandsRun) || !slices.Contains(all, PermKeysIssue) {
 		t.Fatalf("catalogue = %v", all)
 	}
 	if got := PermissionsFor(RoleSuperAdmin, nil); len(got) != len(all) {
@@ -20,7 +20,7 @@ func TestRolePresetsAndPrerequisites(t *testing.T) {
 	if slices.Contains(got, PermUsersManage) {
 		t.Errorf("feature account gained users.manage: %v", got)
 	}
-	for _, want := range []string{PermFleetView, PermKeysView, PermKeysIssue, PermClientsManage, PermCommandsRun} {
+	for _, want := range []string{PermFleetView, PermKeysView, PermKeysIssue, PermClientsManage, PermCommandsRead} {
 		if !slices.Contains(got, want) {
 			t.Errorf("normalised feature permissions %v lack %q", got, want)
 		}
@@ -35,6 +35,12 @@ func TestRolePresetsAndPrerequisites(t *testing.T) {
 	if got := PermissionsFor(RoleFeature, []string{PermUsersManage, "made.up"}); got != nil {
 		t.Errorf("forbidden-only custom list produced %v, want nil", got)
 	}
+	// A stored feature account that still carries the retired console
+	// permission keeps its reads instead of failing validation or losing access.
+	legacy := PermissionsFor(RoleFeature, []string{PermCommandsRun})
+	if !slices.Contains(legacy, PermCommandsRead) || slices.Contains(legacy, PermCommandsRun) || !slices.Contains(legacy, PermFleetView) {
+		t.Errorf("legacy commands.run normalised to %v, want fleet.view + commands.read", legacy)
+	}
 
 	for name, role := range map[string]string{"server_admin": RoleServerAdmin, "server_config": RoleServerConfig, "viewer": RoleViewer} {
 		perms := PermissionsFor(role, []string{PermUsersManage, PermServersCreate, PermKeysIssue})
@@ -43,7 +49,7 @@ func TestRolePresetsAndPrerequisites(t *testing.T) {
 		}
 	}
 	admin := PermissionsFor(RoleServerAdmin, nil)
-	for _, want := range []string{PermInstallationsRename, PermInstallationsDelete, PermServersCreate, PermServersDelete, PermClientsManage, PermCommandsRun} {
+	for _, want := range []string{PermInstallationsRename, PermInstallationsDelete, PermServersCreate, PermServersDelete, PermClientsManage, PermCommandsRead} {
 		if !slices.Contains(admin, want) {
 			t.Errorf("server_admin lacks %q: %v", want, admin)
 		}
@@ -59,7 +65,7 @@ func TestRolePresetsAndPrerequisites(t *testing.T) {
 			t.Errorf("server_config gained %q: %v", forbidden, config)
 		}
 	}
-	for _, want := range []string{PermServersUpdate, PermClientsManage, PermCommandsRead, PermCommandsRun} {
+	for _, want := range []string{PermServersUpdate, PermClientsManage, PermCommandsRead} {
 		if !slices.Contains(config, want) {
 			t.Errorf("server_config lacks %q: %v", want, config)
 		}

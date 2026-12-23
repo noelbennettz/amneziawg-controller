@@ -233,8 +233,8 @@ that took longer, even an empty `204`, sends the installation straight back.
 A controller credential is not an administrator of the installation: it reaches
 the tunnels and nothing else. The installation keeps that list by hand
 (`internal/httpapi/instance.go`, `controllerRoutes`) and the controller keeps a
-copy of it in `internal/contract/ops.go`. These are the thirty entries, which is
-also the exact ceiling of what a panel button can do:
+copy of it in `internal/contract/ops.go`. These are the twenty-eight entries, which is
+also the exact ceiling of what a panel button or named read can do:
 
 | Scope | Method | Route |
 |---|---|---|
@@ -271,6 +271,12 @@ also the exact ceiling of what a panel button can do:
 pull switch is on, so a push-mode box refuses it. The panel therefore never asks
 for it: a beat already carries that document, and the installation page renders it
 from the beat.
+
+The controller does not render a button or form for every entry above:
+`internal/server/surfaces.go` names each route as a form, a named read, or not
+offered with its reason. The client editor's single `PUT` carries allowed IPs,
+I-settings, expiry and the counter reset; instance info and the inventory-backed
+lists come from the beat. The free-form request console was removed.
 
 **Outside every scope, by the installation's decision:** `GET/PUT /api/settings`,
 `POST /api/settings/webhook/test`, `GET /api/system/audit-log`,

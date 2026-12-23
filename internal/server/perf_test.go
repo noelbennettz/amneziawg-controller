@@ -55,6 +55,44 @@ func BenchmarkPages(b *testing.B) {
 		b.Run(fmt.Sprintf("fleet/%d", n), func(b *testing.B) { benchPage(b, n, "") })
 		b.Run(fmt.Sprintf("keys/%d", n), func(b *testing.B) { benchPage(b, n, "/keys") })
 		b.Run(fmt.Sprintf("installation/%d", n), func(b *testing.B) { benchPage(b, n, "/installation") })
+		b.Run(fmt.Sprintf("server-clients/%d", n), func(b *testing.B) { benchServerClients(b, n) })
+	}
+}
+
+// benchServerClients measures the page with the most read cards and a row
+// holding a full queue: it is where repeated per-card command lookups used to
+// cost one whole-store scan each.
+func benchServerClients(b *testing.B, n int) {
+	_, st, _, raw := newPanel(b)
+	rows := seedFleet(b, st, n)
+	rowID := rows[0].ID
+	for i := 0; i < 200; i++ {
+		label := "view:client-config:s1:c1"
+		if i%3 == 1 {
+			label = "view:client-config-both:s1:c1"
+		} else if i%3 == 2 {
+			label = "view:client-link:s1:c1"
+		}
+		if _, err := st.QueueCommand(rowID, "GET", "/api/servers/s1/clients/c1/config", "", label, "bench"); err != nil {
+			b.Fatalf("queue %d: %v", i, err)
+		}
+	}
+	path := "/installations/" + rowID + "/servers/s1/clients"
+	client, jar := browser(b, raw)
+	signIn(b, client, jar)
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		resp, err := client.Get("http://panel" + path)
+		if err != nil {
+			b.Fatalf("GET %s: %v", path, err)
+		}
+		io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			b.Fatalf("GET %s = %d", path, resp.StatusCode)
+		}
 	}
 }
 

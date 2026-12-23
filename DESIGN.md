@@ -175,6 +175,13 @@ an API and a page.
 protocol directly, which is what `scripts/e2e.sh` does. A JSON write API is a
 small, additive change if something ever needs it.
 
+A free-form request console was built and then removed: it duplicated every
+form as raw method, path and JSON while leaving the forms incomplete, so the
+two surfaces drifted and the console was the only way to reach the rest. The
+panel now declares each operation as a form, a named read, or not offered
+(`internal/server/surfaces.go`), and the controls mirror the request semantics
+they expose.
+
 ## The operator's flows
 
 **Enrol a batch.** Generate N join keys in one action, each with a label. Copy

@@ -27,8 +27,9 @@ func templateFuncs() template.FuncMap {
 			}
 			return since(float64(time.Now().Unix()) - epoch)
 		},
-		"bytes": humanBytes,
-		"join":  joinStrings,
+		"bytes":    humanBytes,
+		"workTone": workTone,
+		"join":     joinStrings,
 		"pct": func(used, limit uint64) string {
 			if limit == 0 {
 				return ""
@@ -169,16 +170,19 @@ func (s *Server) serverViews(row store.Installation, ctx cardCtx) []serverView {
 			Active:   server.Status == "running" || server.Status == "active",
 		}
 		for _, client := range server.Clients {
-			sv.Clients = append(sv.Clients, s.clientViewOf(row, server.ID, client, ctx))
+			// The installation page lists the client's identity and counters,
+			// never its read cards, so it does not pay for command lookups.
+			sv.Clients = append(sv.Clients, s.clientViewOf(row, server.ID, client, ctx, nil, false))
 		}
 		out = append(out, sv)
 	}
 	return out
 }
 
-// clientViewOf is one client row. Its two reads are looked up, not queued: a
-// row shows an answer that exists, and offers the button that asks otherwise.
-func (s *Server) clientViewOf(row store.Installation, sid string, client contract.InventoryClient, ctx cardCtx) clientView {
+// clientViewOf is one client row. When withReads is true its three reads are
+// looked up in the page's one label map, not queued: a row shows an answer that
+// exists, and offers the button that asks otherwise.
+func (s *Server) clientViewOf(row store.Installation, sid string, client contract.InventoryClient, ctx cardCtx, latest map[string]store.Command, withReads bool) clientView {
 	now := float64(time.Now().Unix())
 	cv := clientView{
 		ID:           client.ID,
@@ -196,15 +200,19 @@ func (s *Server) clientViewOf(row store.Installation, sid string, client contrac
 		// A suspended client is not "active" whatever the box last called it.
 		cv.Tone = "warn"
 	}
-	read := func(name string) readCard {
-		view, ok := readViewByName(name)
-		if !ok {
-			return readCard{}
+	if withReads {
+		read := func(name string) readCard {
+			view, ok := readViewByName(name)
+			if !ok {
+				return readCard{}
+			}
+			return ctx.wrapOne(s.readResultOf(row, view, sid, client.ID, now, latest))
 		}
-		return ctx.wrapOne(s.readResultOf(row, view, sid, client.ID, now))
+		cv.Config = read("client-config")
+		cv.Config.Fetch = false
+		cv.Both = read("client-config-both")
+		cv.Link = read("client-link")
 	}
-	cv.Config = read("client-config")
-	cv.Link = read("client-link")
 	return cv
 }
 
@@ -224,20 +232,28 @@ func (s *Server) instanceOf(row store.Installation) instanceView {
 // installationReads is the cards on the installation page.
 func (s *Server) installationReads(row store.Installation) []readResult {
 	now := float64(time.Now().Unix())
+	latest := s.store.LatestCommandsByLabel(row.ID)
 	out := make([]readResult, 0, len(readViews))
 	for _, name := range installationReadsUsed {
 		if view, ok := readViewByName(name); ok {
-			out = append(out, s.readResultOf(row, view, "", "", now))
+			out = append(out, s.readResultOf(row, view, "", "", now, latest))
 		}
 	}
 	return out
 }
 
 // serverDetail is the page of one server: its inventory entry, its clients with
-// their answers, and the three reads that describe it.
-func (s *Server) serverDetail(row store.Installation, sid string, ctx cardCtx) (*serverDetailView, []readResult) {
+// their answers on the clients page, and the three reads on the diagnostics
+// page. Other sections do not pay for either lookup.
+func (s *Server) serverDetail(row store.Installation, sid, section string, ctx cardCtx) (*serverDetailView, []readResult) {
 	now := float64(time.Now().Unix())
 	detail := &serverDetailView{ID: sid, Name: sid}
+	withClients := section == "clients"
+	withReads := section == "diagnostics"
+	var latest map[string]store.Command
+	if withClients || withReads {
+		latest = s.store.LatestCommandsByLabel(row.ID)
+	}
 	if row.Inventory != nil {
 		for _, server := range row.Inventory.Servers {
 			if server.ID != sid {
@@ -257,44 +273,44 @@ func (s *Server) serverDetail(row store.Installation, sid string, ctx cardCtx) (
 				Known:        true,
 				Active:       server.Status == "running" || server.Status == "active",
 			}
-			for _, client := range server.Clients {
-				detail.Clients = append(detail.Clients, s.clientViewOf(row, sid, client, ctx))
+			if withClients {
+				for _, client := range server.Clients {
+					detail.Clients = append(detail.Clients, s.clientViewOf(row, sid, client, ctx, latest, true))
+				}
 			}
 			break
 		}
 	}
 	reads := make([]readResult, 0, 3)
-	for _, name := range serverReadsUsed {
-		if view, ok := readViewByName(name); ok {
-			reads = append(reads, s.readResultOf(row, view, sid, "", now))
+	if withReads {
+		for _, name := range serverReadsUsed {
+			if view, ok := readViewByName(name); ok {
+				reads = append(reads, s.readResultOf(row, view, sid, "", now, latest))
+			}
 		}
 	}
 	return detail, reads
 }
 
-func (s *Server) commandViews(rowID, lang string) []commandView {
-	commands := s.store.Commands(rowID)
-	out := make([]commandView, 0, len(commands))
-	for _, cmd := range commands {
-		cv := commandView{
-			ID:        cmd.ID,
-			Label:     cmd.Label,
-			Method:    cmd.Method,
-			Path:      cmd.Path,
-			State:     cmd.State,
-			StateWord: stateWord(cmd.State),
-			Tone:      toneOf(cmd.State),
-			Sentence:  sentenceOf(cmd, func(key string) string { return s.text(lang, key) }),
-			When:      cmd.CreatedAt,
-			Attempts:  cmd.Attempts,
-		}
-		if cmd.Result != nil {
-			cv.Status = cmd.Result.Status
-			cv.Error = cmd.Result.Error
-		}
-		out = append(out, cv)
+// commandViewOf turns one stored command into the words a page shows.
+func (s *Server) commandViewOf(cmd store.Command, lang string) commandView {
+	cv := commandView{
+		ID:        cmd.ID,
+		Label:     cmd.Label,
+		Method:    cmd.Method,
+		Path:      cmd.Path,
+		State:     cmd.State,
+		StateWord: stateWord(cmd.State),
+		Tone:      toneOf(cmd.State),
+		Sentence:  sentenceOf(cmd, func(key string) string { return s.text(lang, key) }),
+		When:      cmd.CreatedAt,
+		Attempts:  cmd.Attempts,
 	}
-	return out
+	if cmd.Result != nil {
+		cv.Status = cmd.Result.Status
+		cv.Error = cmd.Result.Error
+	}
+	return cv
 }
 
 // uptimeAge reads the installation's uptime field as an age. A box reports

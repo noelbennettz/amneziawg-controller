@@ -162,11 +162,10 @@ row=$(grep -o '/installations/[A-Za-z0-9_-]*' "$work/body" | head -1 | sed 's|/i
 check "GET the detail page" 200 -b "$jar" -c "$jar" "${BASE}/installations/${row}"
 csrf=$(csrf_of)
 check "queue a stop" 303 -b "$jar" -c "$jar" -X POST \
-	--data-urlencode "csrf=$csrf" --data-urlencode "method=POST" \
-	--data-urlencode "path=/api/servers/s1/stop" --data-urlencode "label=e2e-stop" \
-	"${BASE}/installations/${row}/command"
+	--data-urlencode "csrf=$csrf" \
+	"${BASE}/installations/${row}/servers/s1/stop"
 
-check "a route outside the scopes is not queued" 400 -b "$jar" -c "$jar" -X POST \
+check "the removed console is gone" 404 -b "$jar" -c "$jar" -X POST \
 	--data-urlencode "csrf=$csrf" --data-urlencode "method=POST" \
 	--data-urlencode "path=/api/settings" "${BASE}/installations/${row}/command"
 
@@ -271,7 +270,7 @@ grep -q 'e2e-01' "$work/body" || fail "the created server is not on the instance
 ok "the created server is on the instance page"
 
 check "the server page" 200 -b "$jar" -c "$jar" "${BASE}/installations/${row}/servers/s9"
-for page in summary clients settings advanced danger; do
+for page in summary clients settings diagnostics danger; do
 	path="${BASE}/installations/${row}/servers/s9"
 	[ "$page" = summary ] || path="${path}/${page}"
 	check "the server's ${page} page" 200 -b "$jar" -c "$jar" "$path"
@@ -288,7 +287,7 @@ check "add a client" 303 -b "$jar" -c "$jar" -X POST \
 
 check "ask for the server's config" 303 -b "$jar" -c "$jar" -X POST \
 	--data-urlencode "csrf=$csrf" --data-urlencode "view=server-config" \
-	--data-urlencode "sid=s9" --data-urlencode "back=/installations/${row}/servers/s9/advanced" \
+	--data-urlencode "sid=s9" --data-urlencode "back=/installations/${row}/servers/s9/diagnostics" \
 	"${BASE}/installations/${row}/fetch"
 
 printf '{"wait":5}' >"$work/spec.json"
@@ -322,9 +321,9 @@ grep -q 'vpn.example.com' "$work/body" || fail "the read did not settle on the p
 grep -q 'e2e-phone' "$work/body" || fail "the client is not on the server page"
 ok "the named read settled, and the client is listed"
 
-# A route outside the installation's allow list is refused before it is queued.
+# The removed free-form console answers 404 and queues nothing.
 csrf=$(csrf_of)
-check "a route outside the allow list" 400 -b "$jar" -c "$jar" -X POST \
+check "the removed console takes no request" 404 -b "$jar" -c "$jar" -X POST \
 	--data-urlencode "csrf=$csrf" --data-urlencode "method=POST" \
 	--data-urlencode "path=/api/settings" "${BASE}/installations/${row}/command"
 

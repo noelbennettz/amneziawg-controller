@@ -278,8 +278,8 @@ func TestEveryFormSubmitsAndQueuesItsOperation(t *testing.T) {
 	// Both read forms post the same route with a different view name.
 	before = commandIDs(st, rowID)
 	if status, location := submit(t, client, csrf, base+"/fetch", url.Values{
-		"view": {"server-config"}, "sid": {sid}, "cid": {""}, "back": {serverBase + "/advanced"},
-	}); status != http.StatusSeeOther || location != serverBase+"/advanced" {
+		"view": {"server-config"}, "sid": {sid}, "cid": {""}, "back": {serverBase + "/diagnostics"},
+	}); status != http.StatusSeeOther || location != serverBase+"/diagnostics" {
 		t.Fatalf("server read = %d to %q", status, location)
 	}
 	wantQueued(t, st, rowID, before, "GET", "/api/servers/"+sid+"/config")
@@ -291,16 +291,6 @@ func TestEveryFormSubmitsAndQueuesItsOperation(t *testing.T) {
 	}
 	wantQueued(t, st, rowID, before, "GET", "/api/servers/"+sid+"/clients/"+cid+"/config")
 	hit("/installations/:id/fetch")
-
-	// The hand-written console.
-	before = commandIDs(st, rowID)
-	if status, location := submit(t, client, csrf, base+"/command", url.Values{
-		"method": {"GET"}, "path": {"/api/servers"}, "body": {""}, "label": {"console"},
-	}); status != http.StatusSeeOther || location != base+"/advanced" {
-		t.Fatalf("console = %d to %q", status, location)
-	}
-	wantQueued(t, st, rowID, before, "GET", "/api/servers")
-	hit("/installations/:id/command")
 
 	// The join-key batch form answers with the plaintext once.
 	keysBefore := len(st.JoinKeys())

@@ -175,11 +175,11 @@ func TestManagedViewerIsReadOnly(t *testing.T) {
 	for _, path := range []string{
 		"/installations/" + rowA,
 		"/installations/" + rowA + "/instance",
-		"/installations/" + rowA + "/advanced",
+		"/installations/" + rowA + "/diagnostics",
 		"/installations/" + rowA + "/danger",
 		"/installations/" + rowA + "/servers/s1/clients",
 		"/installations/" + rowA + "/servers/s1/settings",
-		"/installations/" + rowA + "/servers/s1/advanced",
+		"/installations/" + rowA + "/servers/s1/diagnostics",
 		"/installations/" + rowA + "/servers/s1/danger",
 	} {
 		_, body := expect(t, client, http.MethodGet, path, "", nil, http.StatusOK)
@@ -199,16 +199,16 @@ func TestManagedViewerIsReadOnly(t *testing.T) {
 	}
 	// Advanced still shows the read cards, whose fetch forms are the viewer's
 	// one POST (a GET queued on the box, allowed by commands.read).
-	_, advanced := expect(t, client, http.MethodGet, "/installations/"+rowA+"/advanced", "", nil, http.StatusOK)
+	_, advanced := expect(t, client, http.MethodGet, "/installations/"+rowA+"/diagnostics", "", nil, http.StatusOK)
 	if !strings.Contains(advanced, `action="/installations/`+rowA+`/fetch"`) {
 		t.Error("viewer's advanced page offers no named read")
 	}
 
 	// Named reads are allowed and queue a GET; every changing route is 403.
 	location, _ := expect(t, client, http.MethodPost, "/installations/"+rowA+"/fetch", csrf, url.Values{
-		"view": {"traffic"}, "back": {"/installations/" + rowA + "/advanced"},
+		"view": {"traffic"}, "back": {"/installations/" + rowA + "/diagnostics"},
 	}, http.StatusSeeOther)
-	if location != "/installations/"+rowA+"/advanced" {
+	if location != "/installations/"+rowA+"/diagnostics" {
 		t.Errorf("viewer fetch redirected to %q", location)
 	}
 	commands := st.Commands(rowA)
@@ -226,7 +226,6 @@ func TestManagedViewerIsReadOnly(t *testing.T) {
 		"/installations/" + rowA + "/servers/s1/clients",
 		"/installations/" + rowA + "/servers/s1/clients/c1/suspend",
 		"/installations/" + rowA + "/servers/s1/clients/c1/delete",
-		"/installations/" + rowA + "/command",
 		"/installations/" + rowA + "/rename",
 		"/installations/" + rowA + "/rotate",
 		"/installations/" + rowA + "/delete",
@@ -290,8 +289,8 @@ func TestScopedServerConfigEditsOnlyItsInstallation(t *testing.T) {
 	if strings.Contains(summary, `/rename"`) {
 		t.Error("server_config was offered the rename form")
 	}
-	_, advanced := expect(t, client, http.MethodGet, "/installations/"+rowA+"/advanced", "", nil, http.StatusOK)
-	for _, want := range []string{`action="/installations/` + rowA + `/command"`, `action="/installations/` + rowA + `/fetch"`} {
+	_, advanced := expect(t, client, http.MethodGet, "/installations/"+rowA+"/diagnostics", "", nil, http.StatusOK)
+	for _, want := range []string{`action="/installations/` + rowA + `/fetch"`} {
 		if !strings.Contains(advanced, want) {
 			t.Errorf("editor advanced page lacks %q", want)
 		}
@@ -331,12 +330,11 @@ func TestScopedServerConfigEditsOnlyItsInstallation(t *testing.T) {
 		expect(t, client, http.MethodPost, path, csrf, form, want)
 	}
 	queue("/installations/"+rowA+"/servers/s1/update", url.Values{"endpoint": {"vpn.example.com"}}, http.StatusSeeOther)
+	queue("/installations/"+rowA+"/servers/s1/start", url.Values{}, http.StatusSeeOther)
 	queue("/installations/"+rowA+"/servers/s1/stop", url.Values{}, http.StatusSeeOther)
 	queue("/installations/"+rowA+"/servers/s1/clients", url.Values{"name": {"tablet"}}, http.StatusSeeOther)
 	queue("/installations/"+rowA+"/servers/s1/clients/c1/suspend", url.Values{}, http.StatusSeeOther)
-	queue("/installations/"+rowA+"/fetch", url.Values{"view": {"traffic"}, "back": {"/installations/" + rowA + "/advanced"}}, http.StatusSeeOther)
-	queue("/installations/"+rowA+"/command", url.Values{"method": {"POST"}, "path": {"/api/servers/s1/start"}, "label": {"start-s1"}}, http.StatusSeeOther)
-	queue("/installations/"+rowA+"/command", url.Values{"method": {"GET"}, "path": {"/api/servers"}, "label": {"list"}}, http.StatusSeeOther)
+	queue("/installations/"+rowA+"/fetch", url.Values{"view": {"traffic"}, "back": {"/installations/" + rowA + "/diagnostics"}}, http.StatusSeeOther)
 	var sawStart, sawUpdate, sawClient, sawRead bool
 	for _, cmd := range st.Commands(rowA) {
 		if cmd.Actor != editor.Username {
@@ -349,7 +347,7 @@ func TestScopedServerConfigEditsOnlyItsInstallation(t *testing.T) {
 			sawUpdate = true
 		case cmd.Method == "POST" && cmd.Path == "/api/servers/s1/clients":
 			sawClient = true
-		case cmd.Method == "GET" && cmd.Path == "/api/servers":
+		case cmd.Method == "GET" && cmd.Path == "/api/traffic":
 			sawRead = true
 		}
 	}
@@ -373,9 +371,6 @@ func TestScopedServerConfigEditsOnlyItsInstallation(t *testing.T) {
 	} {
 		expect(t, client, http.MethodPost, path, csrf, url.Values{"name": {"x"}, "confirm": {"hk-01"}, "view": {"traffic"}}, http.StatusForbidden)
 	}
-	// The console is not a way around the missing create/delete permissions.
-	queue("/installations/"+rowA+"/command", url.Values{"method": {"POST"}, "path": {"/api/servers"}, "label": {"create"}}, http.StatusForbidden)
-	queue("/installations/"+rowA+"/command", url.Values{"method": {"DELETE"}, "path": {"/api/servers/s1"}, "label": {"delete"}}, http.StatusForbidden)
 	// Downloading a command body on the other installation is refused.
 	expect(t, client, http.MethodGet, "/commands/"+otherCmd.ID+"/body", "", nil, http.StatusForbidden)
 }
@@ -404,7 +399,6 @@ func TestServerAdminManagesInstallationsButNotGlobalSurfaces(t *testing.T) {
 	}
 	expect(t, client, http.MethodPost, "/installations/"+rowA+"/servers", csrf, url.Values{"name": {"hk-02"}}, http.StatusSeeOther)
 	expect(t, client, http.MethodPost, "/installations/"+rowA+"/servers/s1/delete", csrf, url.Values{"confirm": {"hk-01"}}, http.StatusSeeOther)
-	expect(t, client, http.MethodPost, "/installations/"+rowA+"/command", csrf, url.Values{"method": {"GET"}, "path": {"/api/servers"}}, http.StatusSeeOther)
 	expect(t, client, http.MethodPost, "/keys/new", csrf, url.Values{"label": {"x"}}, http.StatusForbidden)
 	expect(t, client, http.MethodPost, "/installations/"+rowA+"/rotate", csrf, url.Values{}, http.StatusForbidden)
 	expect(t, client, http.MethodPost, "/installations/"+rowA+"/delete", csrf, url.Values{}, http.StatusSeeOther)
@@ -414,15 +408,15 @@ func TestServerAdminManagesInstallationsButNotGlobalSurfaces(t *testing.T) {
 }
 
 // TestFeatureAccountUsesOnlySelectedPermissions builds a custom account with
-// clients.manage, commands.read and commands.run only: client writes work, the
-// console obeys the missing server permissions, and a scoped keys.issue account
-// can rotate only its own installation.
+// clients.manage and commands.read only: client writes work, server and
+// installation writes stay closed, and a scoped keys.issue account can rotate
+// only its own installation.
 func TestFeatureAccountUsesOnlySelectedPermissions(t *testing.T) {
 	_, st, _, raw := newPanel(t)
 	rowA := enrollRow(t, st, raw, "edge-a", "inst-a", "s1", "hk-01", "c1", "laptop")
 	rowB := enrollRow(t, st, raw, "edge-b", "inst-b", "s2", "fra-01", "c2", "phone")
 	addAccount(t, st, "featured", accountTestPassword, accounts.RoleFeature,
-		[]string{accounts.PermClientsManage, accounts.PermCommandsRead, accounts.PermCommandsRun}, nil)
+		[]string{accounts.PermClientsManage, accounts.PermCommandsRead}, nil)
 	addAccount(t, st, "rotator", accountTestPassword, accounts.RoleFeature,
 		[]string{accounts.PermKeysIssue}, []string{rowA})
 
@@ -436,12 +430,9 @@ func TestFeatureAccountUsesOnlySelectedPermissions(t *testing.T) {
 	expect(t, client, http.MethodGet, "/events", "", nil, http.StatusForbidden)
 	expect(t, client, http.MethodPost, "/installations/"+rowA+"/servers/s1/clients", csrf, url.Values{"name": {"tablet"}}, http.StatusSeeOther)
 	expect(t, client, http.MethodPost, "/installations/"+rowA+"/fetch", csrf, url.Values{"view": {"traffic"}}, http.StatusSeeOther)
-	expect(t, client, http.MethodPost, "/installations/"+rowA+"/command", csrf, url.Values{"method": {"GET"}, "path": {"/api/servers"}}, http.StatusSeeOther)
-	expect(t, client, http.MethodPost, "/installations/"+rowA+"/command", csrf, url.Values{"method": {"PUT"}, "path": {"/api/servers/s1/clients/c1"}, "body": {"{}"}}, http.StatusSeeOther)
 	// Not granted: server edits/starts and anything about the installation itself.
 	expect(t, client, http.MethodPost, "/installations/"+rowA+"/servers/s1/update", csrf, url.Values{"endpoint": {"x"}}, http.StatusForbidden)
 	expect(t, client, http.MethodPost, "/installations/"+rowA+"/servers/s1/start", csrf, url.Values{}, http.StatusForbidden)
-	expect(t, client, http.MethodPost, "/installations/"+rowA+"/command", csrf, url.Values{"method": {"POST"}, "path": {"/api/servers/s1/stop"}}, http.StatusForbidden)
 	expect(t, client, http.MethodPost, "/installations/"+rowA+"/rename", csrf, url.Values{"name": {"x"}}, http.StatusForbidden)
 
 	// A scoped keys.issue account cannot open the fleet-wide keys page or
@@ -684,7 +675,7 @@ func TestScopedViewerIsTrimmedToItsInstallation(t *testing.T) {
 	expect(t, client, http.MethodGet, "/installations/"+rowA, "", nil, http.StatusOK)
 	expect(t, client, http.MethodGet, "/installations/"+rowB, "", nil, http.StatusForbidden)
 	expect(t, client, http.MethodGet, "/keys", "", nil, http.StatusForbidden)
-	_, advanced := expect(t, client, http.MethodGet, "/installations/"+rowA+"/servers/s1/advanced", "", nil, http.StatusOK)
+	_, advanced := expect(t, client, http.MethodGet, "/installations/"+rowA+"/servers/s1/diagnostics", "", nil, http.StatusOK)
 	if !strings.Contains(advanced, `action="/installations/`+rowA+`/fetch"`) {
 		t.Error("scoped viewer's server advanced page has no read card")
 	}

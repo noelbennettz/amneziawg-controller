@@ -102,12 +102,12 @@ func TestEveryPageIsDrawnInTheShellAndWithoutAScript(t *testing.T) {
 		{"/installations/" + rowID, "/"},
 		{"/installations/" + rowID + "/instance", "/"},
 		{"/installations/" + rowID + "/activity", "/"},
-		{"/installations/" + rowID + "/advanced", "/"},
+		{"/installations/" + rowID + "/diagnostics", "/"},
 		{"/installations/" + rowID + "/danger", "/"},
 		{"/installations/" + rowID + "/servers/" + sid, "/"},
 		{"/installations/" + rowID + "/servers/" + sid + "/clients", "/"},
 		{"/installations/" + rowID + "/servers/" + sid + "/settings", "/"},
-		{"/installations/" + rowID + "/servers/" + sid + "/advanced", "/"},
+		{"/installations/" + rowID + "/servers/" + sid + "/diagnostics", "/"},
 		{"/installations/" + rowID + "/servers/" + sid + "/danger", "/"},
 	}
 

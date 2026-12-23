@@ -82,7 +82,6 @@ var accessRules = []accessRule{
 	// match the rules above, and an unknown one reaches the handler's 404 only
 	// after the account has been authenticated and scoped.
 	rule(fiber.MethodPost, "/installations/:id/servers/:sid/:action", ruleAny, scoped()),
-	rule(fiber.MethodPost, "/installations/:id/command", accounts.PermCommandsRun, scoped()),
 	rule(fiber.MethodPost, "/installations/:id/rename", accounts.PermInstallationsRename, scoped()),
 	rule(fiber.MethodPost, "/installations/:id/rotate", accounts.PermKeysIssue, scoped()),
 	rule(fiber.MethodPost, "/installations/:id/delete", accounts.PermInstallationsDelete, scoped()),
@@ -196,28 +195,6 @@ func pathParams(pattern, path string) (map[string]string, bool) {
 	return params, true
 }
 
-// permissionForOp maps a contract operation to the account permission that
-// authorizes it. A custom account with commands.run but without the matching
-// write permission cannot reach a write through the free-form console: the
-// console is a way to type the operation, not a way around the permission.
-func permissionForOp(op contract.Op) string {
-	if op.Method == fiber.MethodGet {
-		return accounts.PermCommandsRead
-	}
-	switch op.Name {
-	case "server.create", "server.import":
-		return accounts.PermServersCreate
-	case "server.update", "server.start", "server.stop":
-		return accounts.PermServersUpdate
-	case "server.delete":
-		return accounts.PermServersDelete
-	}
-	if strings.HasPrefix(op.Name, "client.") {
-		return accounts.PermClientsManage
-	}
-	return ""
-}
-
 // visibleInstallations is the fleet as the principal may see it: every row for
 // an unrestricted account, the named rows for a scoped one.
 func (s *Server) visibleInstallations(principal accounts.Principal) []store.Installation {
@@ -248,7 +225,6 @@ func (s *Server) scopeFlags(data *view, principal accounts.Principal, row store.
 	data.CanServersDelete = serverScope && principal.Has(accounts.PermServersDelete)
 	data.CanClientsManage = clientScope && principal.Has(accounts.PermClientsManage)
 	data.CanCommandsRead = principal.Has(accounts.PermCommandsRead)
-	data.CanCommandsRun = command && principal.Has(accounts.PermCommandsRun)
 	data.CanRename = principal.Has(accounts.PermInstallationsRename)
 	data.CanDeleteInstallation = principal.Has(accounts.PermInstallationsDelete)
 	data.CanRotate = principal.Has(accounts.PermKeysIssue)

@@ -1,6 +1,6 @@
 # AmneziaWG Controller — operator handbook
 
-This document describes AmneziaWG Controller **2026.12.12** and the wire it
+This document describes AmneziaWG Controller **2026.12.23** and the wire it
 speaks, `api_version` 4. `README.md` is the two-minute version; this is the one
 to come back to.
 
@@ -88,6 +88,9 @@ two panels read as one product. The two things a script would normally do are th
 only things this panel does differently: the theme is a cookie the switch writes,
 and the phone's sidebar is a checkbox behind the hamburger.
 
+![The sign-in page: the same shell in the dark scheme, asking for the operator name and password](docs/login.png)
+
+
 **Fleet** (`/`) opens with four figures — installations and how many are live,
 servers running, clients on them, join keys still usable — then the table: one row
 per installation with its standing, how long ago its last beat arrived, what it
@@ -98,8 +101,9 @@ beyond.
 **Installation** is five pages under `/installations/{id}`, with a row of links
 between them: **Summary** (`/`), **Instance** (`/instance`, the document the last
 beat carried and its servers — open one for its clients), **Activity**
-(`/activity`, what was asked and what the box reported), **Advanced**
-(`/advanced`, the readers and the raw console), **Danger** (`/danger`, revoke).
+(`/activity`, what was asked and what the box reported), **Diagnostics**
+(`/diagnostics`, the three named readers), **Danger** (`/danger`, rotate or
+revoke).
 
 **Creating a server** is one panel whose fields are the installation's own create
 payload: name, port, subnets, MTU, the endpoint clients dial, and the two choices
@@ -132,9 +136,9 @@ rest of a server's settings change in place.
 | Page | What is there |
 |---|---|
 | `/` | status, port, subnet, public address, the endpoint clients dial, how many clients — from the last beat, with start and stop |
-| `/clients` | every client with its address, allowed IPs, counter, quota and expiry; **Config**, which becomes **Download** when the box answers, and the client's QR code under the answer; suspend and activate; behind *More*: both configs, the `vpn://` link, the editor with its *Apply I-settings* switch (the I1-I5 fields appear only when it is ticked), the counter reset and delete |
-| `/settings` | endpoint (with a *clear* switch), MTU, the DNS list (shown beside *This list*), the DNS-via-server choice, auto-start; the obfuscation set is fixed at creation and the page says so |
-| `/advanced` | the two readers about this server |
+| `/clients` | every client with its address, allowed IPs, counter, quota and expiry; **Config**, which becomes **Download** when the box answers, and the client's QR code under the answer; suspend and activate; behind *More*: the answer card for the single Config trigger, the *Both .conf files* and `vpn://` link readers, the editor with *Apply I-settings* and *Clear the I-settings* (the I1-I5 fields appear only beside Apply), the counter reset and delete |
+| `/settings` | endpoint (with a *clear* switch), MTU (disabled while the last beat says the interface runs), the DNS list, a *clear the stored DNS list* switch, the DNS-via-server choice and auto-start. The DNS list is editable independently of the switch; the obfuscation set is fixed at creation and the page says so |
+| `/diagnostics` | the three readers about this server: details, config and the clients as the box reports them |
 | `/danger` | delete the server, behind typing its name |
 
 One page shows one thing. A section that shares a page with four others cannot be
@@ -167,8 +171,8 @@ the row, the rest a press away:
 ![The clients page: one row per client, its config and state on the row, the rest one press away](docs/clients.png)
 
 The panel under a client carries what an operator reaches for once the address is
-right — the `.conf` for the other protocol, the `vpn://` link, the editor, the
-counter reset and delete:
+right — the both-configs and `vpn://` readers, the editor with its I-settings
+controls, the counter reset and delete:
 
 ![A client's panel, open under its row](docs/client-more.png)
 
@@ -202,13 +206,13 @@ panel offers:
 
 | Role | Permissions | Default scope |
 |---|---|---|
-| Super administrator (`super_admin`) | everything, including `/users`, join keys, events and the request console | all installations |
-| Selected functions (`feature`) | exactly the permissions ticked in the form: fleet view, installation rename/remove, server create/update/delete, client manage, read commands, request console, key view/issue/revoke, events — never `users.manage`; `fleet.view` and the keys page are added when a function needs them | all, or the checked installations |
-| Server administrator (`server_admin`) | rename/revoke installations; create, import, start, stop, edit and delete servers; manage clients; named reads and the request console. No join keys, events or accounts | all, or the checked installations |
-| Selected server configurations (`server_config`) | edit/start/stop servers, manage clients, queue named reads and console requests that stay within those permissions — only on the selected installations. Cannot create/delete servers or installations, rotate credentials, touch join keys, events or accounts | at least one chosen installation |
+| Super administrator (`super_admin`) | everything, including `/users`, join keys and events | all installations |
+| Selected functions (`feature`) | exactly the permissions ticked in the form: fleet view, installation rename/remove, server create/update/delete, client manage, read commands, key view/issue/revoke, events — never `users.manage`; `fleet.view` and the keys page are added when a function needs them | all, or the checked installations |
+| Server administrator (`server_admin`) | rename/revoke installations; create, import, start, stop, edit and delete servers; manage clients and queue named reads. No join keys, events or accounts | all, or the checked installations |
+| Selected server configurations (`server_config`) | edit/start/stop servers, manage clients and queue named reads — only on the selected installations. Cannot create/delete servers or installations, rotate credentials, touch join keys, events or accounts | at least one chosen installation |
 | View only (`viewer`) | read the fleet, installation/server pages, configs via named reads, join keys and events; no write, no key issue/revoke, no account management | all, or the checked installations |
 
-Three rules make the split hold:
+The rules that make the split hold:
 
 - **Authorization is an allow list.** Every non-public route is checked before
   its handler runs, against the account's current role, permissions and
@@ -218,13 +222,15 @@ Three rules make the split hold:
   page and key issue/revoke are fleet-wide and therefore closed to scoped
   accounts. A scoped *Selected functions* account that carries `keys.issue` may
   still rotate its own installations.
-- **The free-form console is not a loophole.** The console needs
-  `commands.run`, and each request it queues is mapped through the contract's
-  operation table to the specific permission it needs: GETs need
-  `commands.read`; creating/importing servers needs `servers.create`; start,
-  stop and update need `servers.update`; delete needs `servers.delete`; client
-  writes need `clients.manage`. A custom account with `commands.run` but without
-  `servers.delete` cannot delete a server by typing the request.
+- **Every action is a declared form or named read.** The panel has no free-form
+  request entry: `internal/server/surfaces.go` assigns every contract operation
+  to a form, a named read, or *not offered* with a reason, and `queueOp` refuses
+  an operation outside that map. A form route carries the one permission of its
+  operation (`servers.delete` to delete, `servers.update` to edit or start,
+  `clients.manage` for clients, `commands.read` for named reads), so a form
+  cannot be a route around a missing permission. The retired `commands.run`
+  permission is still accepted in stored feature accounts and normalised to
+  `commands.read`.
 - **Account edits end that account's sessions.** A managed account's cookie
   carries its account id and session version; every edit, disable, delete or
   password change advances the version (a persisted monotonic counter, so a
@@ -244,10 +250,11 @@ account, when that matters.
 
 The panel cannot call in (D1), so anything not already in the last beat's
 inventory is a *read*: a named GET queued as a command, answered on the next beat,
-shown on the card with its age. There are seven: traffic, system status and
-diagnostics on an installation's Advanced page; the config and the client list on
-a server's; and the `.conf` and `vpn://` link on a client row. What the tables
-already show is not a read.
+shown on the card with its age. There are nine: traffic, system status and
+diagnostics on an installation's Diagnostics page; server details, the server
+config and the client list on a server's Diagnostics page; and the `.conf`, both
+`.conf` files and the `vpn://` link on a client row. What the tables already show
+is not a read.
 
 The instance document is *not* one of them, because the beat is that document: the
 installation page renders it from what the box last said. `GET /api/instance`
@@ -261,7 +268,20 @@ only while a command is pending - still no script.
 
 The set is closed. A card queues a name, the name maps to one route of the
 installation's allow list, and a path outside that list is refused before it is
-queued — see [CONTRACT.md](CONTRACT.md#the-allow-list-verbatim).
+queued — see [CONTRACT.md](CONTRACT.md#the-allow-list-verbatim). The surface map
+in `internal/server/surfaces.go` names which operations are forms, which are
+reads, and which are deliberately not offered; a test keeps it in step with the
+contract's allow list and the read table.
+
+### Feedback where the action was pressed
+
+Every installation and server page opens with a status strip for the newest
+work: the sentence, the state (`queued`, `sent`, `done`, `failed` or `expired`),
+the box's error or HTTP status once answered, and the age. Pending work says it
+is waiting for the box's next beat, and stays visible until it settles. A form
+returns to its own page, so the strip is already there on the first paint; while
+work is in flight the page reloads itself as described below. The Activity page
+keeps the complete trail and the request behind each line.
 
 ### What the panel cannot do, and why
 
@@ -306,17 +326,16 @@ rather than failing a minute later.
 | Server · Clients | Add a client | `POST /api/servers/{id}/clients` |
 | Client row | Config (or Download once answered) | `GET …/clients/{cid}/config` |
 | Client row | Suspend / Activate | `POST …/clients/{cid}/suspend` · `/activate` |
-| Client row · More | Reset the counter | `POST …/clients/{cid}/reset-traffic` |
-| Client row · More | Save the changes | `PUT …/clients/{cid}` |
+| Client row · More | Save the changes (allowed IPs, quota, expiry, I-settings, counter reset) | `PUT …/clients/{cid}` |
 | Client row · More | Delete | `DELETE …/clients/{cid}` |
 | Any read card | Read / Read again | one `GET`, by name |
-| Installation · Advanced | Queue it (a request by hand) | any allow-listed route |
+| Installation · Danger | Issue a rotation key | no command; issues a join key |
 
-The hand-written form takes any method and path the allow list carries, which is
-how an operator reaches the routes no button happens to cover
-(`PUT …/clients/{id}/allowed-ips`, `PUT …/clients/{id}/i-settings`,
-`PUT …/clients/{id}/suspend-time`, `GET /api/servers/{id}/config/download`)
-without waiting for a template change.
+There is no free-form request form. The operation surface map declares which
+allow-listed routes the panel offers as forms or named reads and which it leaves
+to the installation's own panel; the client editor's single `PUT` carries the
+capabilities that also exist as separate routes (`allowed-ips`, `i-settings`,
+`suspend-time`, `reset-traffic`), so no second write path is rendered.
 
 A command's states are `pending`, `offered`, `acked`, `failed` and `expired`:
 

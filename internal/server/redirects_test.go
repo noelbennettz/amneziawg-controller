@@ -62,11 +62,6 @@ func TestAFormReturnsToThePageItWasOn(t *testing.T) {
 			url.Values{"name": {"hk-02"}},
 			"/installations/" + rowID + "/instance",
 		},
-		{
-			"the hand-written console", "/installations/" + rowID + "/command",
-			url.Values{"method": {"GET"}, "path": {"/api/servers"}},
-			"/installations/" + rowID + "/advanced",
-		},
 	}
 	for _, c := range cases {
 		form := url.Values{"csrf": {csrf}}
@@ -80,6 +75,35 @@ func TestAFormReturnsToThePageItWasOn(t *testing.T) {
 		}
 		if location != c.expect {
 			t.Errorf("%s went to %q, want %q", c.name, location, c.expect)
+		}
+	}
+}
+
+func TestOldAdvancedLinksLandOnDiagnostics(t *testing.T) {
+	_, st, _, raw := newPanel(t)
+	client, jar := browser(t, raw)
+	signIn(t, client, jar)
+	rowID, sid, _ := enrolledBox(t, st, raw)
+	noRedirect := &http.Client{
+		Transport:     client.Transport,
+		Jar:           client.Jar,
+		Timeout:       client.Timeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+
+	for old, want := range map[string]string{
+		"/installations/" + rowID + "/advanced":                     "/installations/" + rowID + "/diagnostics",
+		"/installations/" + rowID + "/servers/" + sid + "/advanced": "/installations/" + rowID + "/servers/" + sid + "/diagnostics",
+	} {
+		resp, err := noRedirect.Get("http://panel" + old)
+		if err != nil {
+			t.Fatalf("GET %s: %v", old, err)
+		}
+		io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+		status, location := resp.StatusCode, resp.Header.Get("Location")
+		if status != http.StatusSeeOther || location != want {
+			t.Errorf("GET %s = %d to %q, want 303 to %q", old, status, location, want)
 		}
 	}
 }

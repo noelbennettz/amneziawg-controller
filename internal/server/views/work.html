@@ -1,0 +1,11 @@
+{{define "work"}}
+{{range .Work}}
+<div class="callout {{workTone .}}">
+  <span class="grow"><strong>{{.Sentence}}</strong>
+    <span class="badge {{.Tone}}">{{t .StateWord}}</span>
+    {{if or (eq .State "pending") (eq .State "offered")}}· {{t "waiting for the box's next beat"}}{{end}}
+    {{if .Error}}· <span class="warn-text">{{.Error}}</span>{{else if .Status}}· HTTP {{.Status}}{{end}}
+    · <span class="dim">{{since .When}} {{t "ago"}}</span></span>
+</div>
+{{end}}
+{{end}}

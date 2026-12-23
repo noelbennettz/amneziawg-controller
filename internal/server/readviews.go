@@ -36,9 +36,11 @@ type readView struct {
 }
 
 var readViews = []readView{
+	{"server-info", "server.info", "Server details", "servers"},
 	{"server-config", "server.config", "Server config", "servers"},
 	{"server-clients", "client.list", "Clients, as the box reports them", "clients"},
 	{"client-config", "client.config", "Client .conf", "clients"},
+	{"client-config-both", "client.configboth", "Both .conf files", "clients"},
 	{"client-link", "client.link", "vpn:// link", "clients"},
 	{"traffic", "traffic", "Traffic", "traffic"},
 	{"system-status", "system.status", "System status", "diagnostics"},
@@ -49,8 +51,8 @@ var readViews = []readView{
 // requests would be a route with no test and a name nobody clicks.
 var (
 	installationReadsUsed = []string{"traffic", "system-status", "diagnostics"}
-	serverReadsUsed       = []string{"server-config", "server-clients"}
-	clientReadsUsed       = []string{"client-config", "client-link"}
+	serverReadsUsed       = []string{"server-info", "server-config", "server-clients"}
+	clientReadsUsed       = []string{"client-config", "client-config-both", "client-link"}
 )
 
 func readViewByName(name string) (readView, bool) {
@@ -111,10 +113,10 @@ type readResult struct {
 
 // readResultOf builds the card for one read: the newest command under its label,
 // decoded and prettified, or the empty state that offers to ask.
-func (s *Server) readResultOf(row store.Installation, view readView, sid, cid string, now float64) readResult {
+func (s *Server) readResultOf(row store.Installation, view readView, sid, cid string, now float64, latest map[string]store.Command) readResult {
 	key := readKey(view.Name, sid, cid)
 	out := readResult{Name: view.Name, Label: view.Label, Key: key, Scope: view.Scope, Sid: sid, Cid: cid}
-	cmd, ok := s.store.LatestByLabel(row.ID, key)
+	cmd, ok := latest[key]
 	if !ok {
 		return out
 	}

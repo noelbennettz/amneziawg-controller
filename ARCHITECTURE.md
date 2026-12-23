@@ -72,8 +72,9 @@ internal/server/users.go       /users, /account, login verification against mana
 internal/server/beat.go        POST /api/register: verify, upsert, long poll
 internal/server/pages.go       login, logout, /status, the stylesheet
 internal/server/fleetpages.go  fleet, detail, keys, events, downloads, JSON reads
-internal/server/actions.go     the hand-written console, rename, revoke
-internal/server/ops.go         queueOp: the one gate every button goes through
+internal/server/actions.go     rename, revoke
+internal/server/queueops.go    queueOp: the one gate every button goes through
+internal/server/surfaces.go    each contract operation: form, named read, or not offered
 internal/server/forms.go       form fields to the installation's JSON
 internal/server/serveractions.go  create, import, start/stop/delete/update
 internal/server/clientactions.go  add, edit and the client verbs
@@ -87,7 +88,7 @@ internal/server/password.go    argon2id, with ceilings on a stored hash
 internal/server/session.go     the signed session cookie, CSRF, login budget
 internal/server/views*.go      the view structs and the template functions
 internal/server/views/         html/template: layout, fleet, detail, keys, events, users,
-                               account, login, setup
+                               account, login, setup, readcard, work
 internal/registry/             waiter table, long poll, queue hand-off
 internal/accounts/             roles and permissions, principal, account validation, no I/O
 internal/store/                state.json, atomic write, debounce, collections
@@ -216,23 +217,22 @@ Kinds: `enrolled`, `rotated`, `beat-refused`, `contract-too-new`, `conflict`,
 | `POST /logout` | session + CSRF | the way out |
 | `GET /` | session | the fleet table |
 | `GET /installations/{id}` | session | one installation: its summary |
-| `GET /installations/{id}/{section}` | session | `instance`, `activity`, `advanced`, `danger` |
+| `GET /installations/{id}/{section}` | session | `instance`, `activity`, `diagnostics`, `danger` |
 | `GET /installations/{id}/servers/{sid}` | session | one server: its summary |
-| `GET /installations/{id}/servers/{sid}/{section}` | session | `clients`, `settings`, `advanced`, `danger` |
+| `GET /installations/{id}/servers/{sid}/{section}` | session | `clients`, `settings`, `diagnostics`, `danger` |
 | `GET /keys`, `GET /events` | session + permission (scope-filtered) | join keys, the ring |
 | `GET /users`, `POST /users`, `POST /users/{id}`, `POST /users/{id}/delete` | session + `users.manage` + CSRF on writes | the account table (super administrators) |
 | `GET /account`, `POST /account/password` | session (+ CSRF on write) | a managed account's own password |
 | `GET /api/installations`, `GET /api/events` | session + permission (scope-filtered) | the same data as JSON |
 | `GET /commands/{id}/body` | session | a result body as a download |
 | `GET /static/app.css` | none | the one stylesheet |
-| `POST /installations/{id}/command` | session + `commands.run` + scope + CSRF | queue any allow-listed request (the op's permission is checked too) |
 | `POST /installations/{id}/fetch` | session + `commands.read` + scope + CSRF | queue one named read |
 | `POST /installations/{id}/servers` | session + `servers.create` + scope + CSRF | create a server |
 | `POST /installations/{id}/servers/import` | session + `servers.create` + scope + CSRF | import a .conf |
 | `POST /installations/{id}/servers/{sid}/start`, `…/stop`, `…/update` | session + `servers.update` + scope + CSRF | start, stop, edit |
 | `POST /installations/{id}/servers/{sid}/delete` | session + `servers.delete` + scope + CSRF | delete a server |
 | `POST /installations/{id}/servers/{sid}/clients` | session + `clients.manage` + scope + CSRF | add a client |
-| `POST /installations/{id}/servers/{sid}/clients/{cid}/{action}` | session + `clients.manage` + scope + CSRF | suspend, activate, resettraffic, delete, update, allowedips, isettings, suspendtime |
+| `POST /installations/{id}/servers/{sid}/clients/{cid}/{action}` | session + `clients.manage` + scope + CSRF | suspend, activate, delete, update |
 | `POST /installations/{id}/rename` | session + `installations.rename` + scope + CSRF | rename the row |
 | `POST /installations/{id}/rotate` | session + `keys.issue` + scope + CSRF | issue a single-use key for it |
 | `POST /installations/{id}/delete` | session + `installations.delete` + scope + CSRF | revoke |
@@ -411,9 +411,13 @@ command like any other, answered on the next beat.
         that label, plus its age       │  a download link always
 ```
 
-`LatestByLabel` is the whole lookup: the label *is* the key, and a fresh read
-replaces the one before it. That is why no new collection was needed for reads -
-they are commands that happen to carry a body someone wants to look at.
+`LatestCommandsByLabel` is the whole lookup: a page calls it once for the row
+and gets the newest command per label, so every read card and every client on
+that page shares one locked pass instead of scanning the store per card. The
+label *is* the key, and a fresh read replaces the one before it. That is why no
+new collection was needed for reads - they are commands that happen to carry a
+body someone wants to look at. The installation instance page and the server
+pages that do not draw read cards skip the lookup entirely.
 
 Replacing the read with a stored answer would have been wrong twice: it would be
 a cache with no invalidation (the box changes its own state), and it would grow
@@ -426,6 +430,10 @@ installation's `controllerRoutes`. A page names an operation (`server.start`),
 `queueOp` looks it up, checks the scope, substitutes the ids and queues it. There
 is no second list of endpoints in the templates and no route built from strings in
 a handler, so "what may a button do" is answerable by reading one table.
+`internal/server/surfaces.go` is the companion table for the contract: every
+operation is a form, a named read, or explicitly not offered, and `queueOp`
+refuses anything outside it. `commands.run` was retired with the free-form
+console; stored feature accounts carrying it are normalised to `commands.read`.
 
 
 ## Five pages per object, not one long page
@@ -440,7 +448,7 @@ section from everybody who does not already know it is there; one long page keep
 four sections of noise under the one that was asked for, and cannot be linked to.
 The person this panel is for opens it twice a month. The same reasoning moves the readers - the
 `GET`s the panel cannot make on its own - below the content they describe and
-labels them `Read it`, and it turns a queued command into a sentence
+labels them **Read** / **Read again**, and it turns a queued command into a sentence
 (`internal/server/activity.go`: "Stop hk-01 · done · 2m ago") rather than a
 method, a path and the word `acked`.
 

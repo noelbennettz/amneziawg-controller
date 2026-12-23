@@ -95,11 +95,13 @@ response they are given.
 10. **Authorization is an allow list, checked before the handler.** Every
     non-public route has an entry naming its permission, and installation routes
     also check the account's scope; list, JSON, event and count answers are
-    trimmed to that scope. The free-form console maps each queued contract
-    operation to the same permission a dedicated form needs, so `commands.run`
-    cannot bypass a missing write permission. `users.manage` and key management
-    stay with super administrators; managed usernames and passwords follow the
-    same validation as the built-in operator's name and floor.
+    trimmed to that scope. Every queued operation comes from a declared form or
+    named read (`internal/server/surfaces.go`); the panel has no free-form
+    request entry, so a form's own permission is the whole permission for its
+    operation, and the retired `commands.run` grants nothing new. `users.manage`
+    and key management stay with super administrators; managed usernames and
+    passwords follow the same validation as the built-in operator's name and
+    floor.
 
 ## Deletion, revocation and backups
 

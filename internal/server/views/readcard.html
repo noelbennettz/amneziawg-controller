@@ -12,6 +12,7 @@
   </div>
   <div class="card-body">
     <div class="btn-row">
+      {{if .Fetch}}
       <form method="post" action="/installations/{{.RowID}}/fetch">
         <input type="hidden" name="csrf" value="{{.CSRF}}">
         <input type="hidden" name="view" value="{{.Name}}">
@@ -20,6 +21,7 @@
         <input type="hidden" name="back" value="{{.Back}}">
         <button type="submit" class="sm">{{if .Fresh}}{{t "Read again"}}{{else}}{{t "Read"}}{{end}}</button>
       </form>
+      {{end}}
       {{if .Fresh}}
         {{if .CommandID}}<a class="btn sm" href="/commands/{{.CommandID}}/body">{{t "Download"}}</a>{{end}}
         <span class="dim caption">{{t "answered"}} {{.Age}} {{t "ago"}}</span>

@@ -66,12 +66,14 @@ const (
 	PermServersDelete       = "servers.delete"
 	PermClientsManage       = "clients.manage"
 	PermCommandsRead        = "commands.read"
-	PermCommandsRun         = "commands.run"
-	PermKeysView            = "keys.view"
-	PermKeysIssue           = "keys.issue"
-	PermKeysRevoke          = "keys.revoke"
-	PermEventsView          = "events.view"
-	PermUsersManage         = "users.manage"
+	// PermCommandsRun is retired: the raw request console was removed. It is
+	// still accepted in stored accounts and normalised to PermCommandsRead.
+	PermCommandsRun = "commands.run"
+	PermKeysView    = "keys.view"
+	PermKeysIssue   = "keys.issue"
+	PermKeysRevoke  = "keys.revoke"
+	PermEventsView  = "events.view"
+	PermUsersManage = "users.manage"
 )
 
 var allPermissions = []string{
@@ -83,7 +85,6 @@ var allPermissions = []string{
 	PermServersDelete,
 	PermClientsManage,
 	PermCommandsRead,
-	PermCommandsRun,
 	PermKeysView,
 	PermKeysIssue,
 	PermKeysRevoke,
@@ -97,13 +98,13 @@ var rolePresets = map[string][]string{
 		PermInstallationsRename, PermInstallationsDelete,
 		PermServersCreate, PermServersUpdate, PermServersDelete,
 		PermClientsManage,
-		PermCommandsRead, PermCommandsRun,
+		PermCommandsRead,
 	},
 	RoleServerConfig: {
 		PermFleetView,
 		PermServersUpdate,
 		PermClientsManage,
-		PermCommandsRead, PermCommandsRun,
+		PermCommandsRead,
 	},
 	RoleViewer: {
 		PermFleetView,
@@ -164,6 +165,9 @@ func PermissionsFor(role string, custom []string) []string {
 func normalize(in []string) []string {
 	set := make(map[string]bool, len(in))
 	for _, p := range in {
+		if p == PermCommandsRun {
+			p = PermCommandsRead
+		}
 		if p == PermUsersManage || !ValidPermission(p) {
 			continue
 		}
@@ -391,6 +395,9 @@ func ValidateCustomPermissions(in []string) ([]string, error) {
 	for _, p := range in {
 		if p == PermUsersManage {
 			return nil, errors.New("managing accounts is reserved for super administrators")
+		}
+		if p == PermCommandsRun {
+			p = PermCommandsRead
 		}
 		if !ValidPermission(p) {
 			return nil, errors.New("unknown permission " + p)

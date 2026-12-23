@@ -68,12 +68,11 @@ func (s *Server) clientAction(c fiber.Ctx) error {
 	name := s.clientName(row, sid, cid)
 
 	switch action {
-	case "suspend", "activate", "resettraffic", "delete":
+	case "suspend", "activate", "delete":
 		op := map[string]string{
-			"suspend":      "client.suspend",
-			"activate":     "client.activate",
-			"resettraffic": "client.resettraffic",
-			"delete":       "client.delete",
+			"suspend":  "client.suspend",
+			"activate": "client.activate",
+			"delete":   "client.delete",
 		}[action]
 		if _, err := s.queueOp(c, row, op, sid, cid, "", action+"-"+name); err != nil {
 			return err
@@ -106,10 +105,19 @@ func (s *Server) clientAction(c fiber.Ctx) error {
 		if formString(c, "traffic_reset") != "" {
 			b.set("traffic_used", 0)
 		}
-		if formString(c, "apply_i_settings") != "" {
-			settings, _ := formISettings(c)
-			if settings == nil {
-				settings = map[string]string{}
+		apply := formString(c, "apply_i_settings") != ""
+		clear := formString(c, "clear_i_settings") != ""
+		if apply && clear {
+			return fail(fiber.StatusBadRequest, "tick either apply I-settings or clear I-settings, not both")
+		}
+		switch {
+		case clear:
+			b.set("apply_i_settings", true)
+			b.set("i_settings", map[string]string{})
+		case apply:
+			settings, ok := formISettings(c)
+			if !ok {
+				return fail(fiber.StatusBadRequest, "fill at least one of I1-I5, or tick clear I-settings")
 			}
 			b.set("apply_i_settings", true)
 			b.set("i_settings", settings)
@@ -123,68 +131,6 @@ func (s *Server) clientAction(c fiber.Ctx) error {
 		}
 		if _, err := s.queueOp(c, row, "client.update", sid, cid, raw, "update-"+name); err != nil {
 			return err
-		}
-		return c.Redirect().Status(fiber.StatusSeeOther).To(back)
-
-	case "allowedips":
-		allowed := formString(c, "allowed_ips")
-		if allowed == "" {
-			return fail(fiber.StatusBadRequest, "allowed IPs cannot be empty; that would send nothing through the tunnel")
-		}
-		raw, err := body{"allowed_ips": allowed}.json()
-		if err != nil {
-			return fail(fiber.StatusBadRequest, "%s", err.Error())
-		}
-		if _, err := s.queueOp(c, row, "client.allowedips", sid, cid, raw, "allowedips-"+name); err != nil {
-			return err
-		}
-		return c.Redirect().Status(fiber.StatusSeeOther).To(back)
-
-	case "isettings":
-		settings, ok := formISettings(c)
-		if !ok && formString(c, "clear") == "" {
-			return fail(fiber.StatusBadRequest, "fill at least one of I1-I5, or tick clear")
-		}
-		payload := body{"apply_i_settings": true}
-		if ok {
-			payload.set("i_settings", settings)
-		} else {
-			payload.set("i_settings", map[string]string{})
-		}
-		raw, err := payload.json()
-		if err != nil {
-			return fail(fiber.StatusBadRequest, "%s", err.Error())
-		}
-		if _, err := s.queueOp(c, row, "client.isettings", sid, cid, raw, "isettings-"+name); err != nil {
-			return err
-		}
-		return c.Redirect().Status(fiber.StatusSeeOther).To(back)
-
-	case "suspendtime":
-		switch {
-		case formString(c, "suspend_clear") != "":
-			raw, err := body{"suspend_at": ""}.json()
-			if err != nil {
-				return fail(fiber.StatusBadRequest, "%s", err.Error())
-			}
-			if _, err := s.queueOp(c, row, "client.suspendtime", sid, cid, raw, "suspendtime-"+name); err != nil {
-				return err
-			}
-		default:
-			at, ok, err := formTime(c, "suspend_at")
-			if err != nil {
-				return err
-			}
-			if !ok {
-				return fail(fiber.StatusBadRequest, "give an expiry, or tick clear to remove it")
-			}
-			raw, err := body{"suspend_at": at}.json()
-			if err != nil {
-				return fail(fiber.StatusBadRequest, "%s", err.Error())
-			}
-			if _, err := s.queueOp(c, row, "client.suspendtime", sid, cid, raw, "suspendtime-"+name); err != nil {
-				return err
-			}
 		}
 		return c.Redirect().Status(fiber.StatusSeeOther).To(back)
 

@@ -18,6 +18,9 @@ func (s *Server) queueOp(c fiber.Ctx, row store.Installation, opName, sid, cid, 
 	if !ok {
 		return store.Command{}, fail(fiber.StatusBadRequest, "%q is not an operation this panel knows", opName)
 	}
+	if surface, known := operationSurfaces[opName]; !known || surface.Kind == surfaceNotOffered {
+		return store.Command{}, fail(fiber.StatusBadRequest, "%s is not offered by this panel", op.Label)
+	}
 	if !op.HasBody() {
 		rawBody = ""
 	}

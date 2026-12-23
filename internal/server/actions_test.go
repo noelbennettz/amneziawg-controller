@@ -83,20 +83,19 @@ func TestAClientActionQueuesTheRightRoute(t *testing.T) {
 	rowID, sid, cid := enrolledBox(t, st, raw)
 	csrf := cookieValue(jar, csrfCookie)
 
-	for _, action := range []string{"suspend", "activate", "resettraffic"} {
+	for _, action := range []string{"suspend", "activate"} {
 		if status := postForm(t, client, "/installations/"+rowID+"/servers/"+sid+"/clients/"+cid+"/"+action,
 			url.Values{"csrf": {csrf}}); status != http.StatusSeeOther {
 			t.Fatalf("%s = %d, want 303", action, status)
 		}
 	}
 	commands := commandsOf(st, rowID)
-	if len(commands) != 3 {
-		t.Fatalf("commands = %d, want 3", len(commands))
+	if len(commands) != 2 {
+		t.Fatalf("commands = %d, want 2", len(commands))
 	}
 	want := map[string]bool{
-		"POST /api/servers/s1/clients/c1/suspend":       false,
-		"POST /api/servers/s1/clients/c1/activate":      false,
-		"POST /api/servers/s1/clients/c1/reset-traffic": false,
+		"POST /api/servers/s1/clients/c1/suspend":  false,
+		"POST /api/servers/s1/clients/c1/activate": false,
 	}
 	for _, cmd := range commands {
 		key := cmd.Method + " " + cmd.Path
@@ -139,7 +138,7 @@ func TestAFetchQueuesANamedReadAndThePageShowsTheAnswer(t *testing.T) {
 	csrf := cookieValue(jar, csrfCookie)
 
 	status := postForm(t, client, "/installations/"+rowID+"/fetch", url.Values{
-		"csrf": {csrf}, "view": {"server-config"}, "sid": {sid}, "back": {"/installations/" + rowID + "/servers/" + sid + "/advanced"},
+		"csrf": {csrf}, "view": {"server-config"}, "sid": {sid}, "back": {"/installations/" + rowID + "/servers/" + sid + "/diagnostics"},
 	})
 	if status != http.StatusSeeOther {
 		t.Fatalf("fetch = %d, want 303", status)
@@ -161,7 +160,7 @@ func TestAFetchQueuesANamedReadAndThePageShowsTheAnswer(t *testing.T) {
 		ID: cmd.ID, Status: 200,
 		Body: base64Encode(`{"server_id":"s1","config_path":"/etc/amnezia/wg-s1.conf"}`),
 	}})
-	resp, err := client.Get("http://panel/installations/" + rowID + "/servers/" + sid + "/advanced")
+	resp, err := client.Get("http://panel/installations/" + rowID + "/servers/" + sid + "/diagnostics")
 	if err != nil {
 		t.Fatalf("GET the server page: %v", err)
 	}
@@ -198,37 +197,5 @@ func TestTheDeleteFormNeedsTheServersName(t *testing.T) {
 	commands := commandsOf(st, rowID)
 	if len(commands) != 1 || commands[0].Method != "DELETE" || commands[0].Path != "/api/servers/s1" {
 		t.Fatalf("commands = %+v, want one DELETE", commands)
-	}
-}
-
-func TestTheAllowListIsTheWholeOfWhatACommandMayReach(t *testing.T) {
-	_, st, _, raw := newPanel(t)
-	client, jar := browser(t, raw)
-	signIn(t, client, jar)
-	rowID, _, _ := enrolledBox(t, st, raw)
-	csrf := cookieValue(jar, csrfCookie)
-
-	// In the table, and inside the scopes the box reported.
-	if status := postForm(t, client, "/installations/"+rowID+"/command", url.Values{
-		"csrf": {csrf}, "method": {"POST"}, "path": {"/api/servers/s1/stop"},
-	}); status != http.StatusSeeOther {
-		t.Fatalf("a listed route = %d, want 303", status)
-	}
-	// In the installation's API but outside every scope a token reaches.
-	for _, path := range []string{"/api/settings", "/api/backup", "/api/system/audit-log", "/api/system/refresh-ip"} {
-		if status := postForm(t, client, "/installations/"+rowID+"/command", url.Values{
-			"csrf": {csrf}, "method": {"POST"}, "path": {path},
-		}); status != http.StatusBadRequest {
-			t.Errorf("%s = %d, want 400: it is outside the controller's allow list", path, status)
-		}
-	}
-	// A method the table does not carry for that route.
-	if status := postForm(t, client, "/installations/"+rowID+"/command", url.Values{
-		"csrf": {csrf}, "method": {"DELETE"}, "path": {"/api/servers/s1/stop"},
-	}); status != http.StatusBadRequest {
-		t.Errorf("a method the table does not carry = %d, want 400", status)
-	}
-	if commands := commandsOf(st, rowID); len(commands) != 1 {
-		t.Errorf("commands = %d, want only the one that was allowed", len(commands))
 	}
 }

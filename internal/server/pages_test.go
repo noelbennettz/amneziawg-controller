@@ -8,12 +8,12 @@ import (
 	"testing"
 )
 
-func TestTheFleetPageAndAQueuedCommandFromIt(t *testing.T) {
+func TestTheFleetPageAndItsDiagnosticsPage(t *testing.T) {
 	_, st, _, raw := newPanel(t)
 	client, jar := browser(t, raw)
 	signIn(t, client, jar)
 
-	// Enrol a box first, so the fleet has a row and a command has a target.
+	// Enrol a box first, so the fleet has a row and the detail page has content.
 	issued, err := st.IssueJoinKeys(1, "edge", 1, 3600, "test")
 	if err != nil {
 		t.Fatalf("issue: %v", err)
@@ -37,73 +37,52 @@ func TestTheFleetPageAndAQueuedCommandFromIt(t *testing.T) {
 		t.Errorf("the fleet page does not name the enrolled installation:\n%s", body)
 	}
 
-	// The detail page offers a command form, and the form queues a command.
-	csrf := cookieValue(jar, csrfCookie)
-	if csrf == "" {
-		t.Fatal("no CSRF cookie on the page")
-	}
-	detail := "http://panel/installations/" + row.ID
-	advanced := detail + "/advanced"
-	resp, err = client.Get(advanced)
+	// The diagnostics page offers named reads, never the removed free-form
+	// request console.
+	resp, err = client.Get("http://panel/installations/" + row.ID + "/diagnostics")
 	if err != nil {
-		t.Fatalf("GET %s: %v", advanced, err)
+		t.Fatalf("GET diagnostics: %v", err)
 	}
 	page, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if !strings.Contains(string(page), "/api/servers") {
-		t.Errorf("the advanced page shows no command form:\n%s", page)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET diagnostics = %d, want 200", resp.StatusCode)
 	}
-
-	form := url.Values{
-		"csrf":   {csrf},
-		"method": {"POST"},
-		"path":   {"/api/servers/s1/stop"},
-		"label":  {"stop"},
+	for _, want := range []string{`action="/installations/` + row.ID + `/fetch"`, "Traffic", "System status"} {
+		if !strings.Contains(string(page), want) {
+			t.Errorf("the diagnostics page lacks %q", want)
+		}
 	}
-	resp, err = client.PostForm(detail+"/command", form)
-	if err != nil {
-		t.Fatalf("POST command: %v", err)
+	if strings.Contains(string(page), `action="/installations/`+row.ID+`/command"`) {
+		t.Error("the diagnostics page still offers the removed request console")
 	}
-	io.Copy(io.Discard, resp.Body)
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusSeeOther {
-		t.Fatalf("POST command = %d, want 303", resp.StatusCode)
-	}
-	commands := st.Commands(row.ID)
-	if len(commands) != 1 || commands[0].Path != "/api/servers/s1/stop" {
-		t.Fatalf("commands = %+v, want the queued stop", commands)
-	}
-	if commands[0].State != "pending" && commands[0].State != "offered" {
-		t.Errorf("state = %q, want pending or offered", commands[0].State)
+	if strings.Contains(string(page), "Send a request by hand") {
+		t.Error("the diagnostics page still carries the console wording")
 	}
 }
 
-func TestARouteOutsideTheScopesIsNotQueued(t *testing.T) {
+func TestTheRemovedConsoleRouteQueuesNothing(t *testing.T) {
 	_, st, _, raw := newPanel(t)
 	client, jar := browser(t, raw)
 	signIn(t, client, jar)
-
-	issued, _ := st.IssueJoinKeys(1, "edge", 1, 3600, "test")
-	box := scriptedInstallation(t, &http.Client{Transport: raw.Transport, Timeout: raw.Timeout}, issued[0].Token, "i-1")
-	if _, _, err := box.Beat(0); err != nil {
-		t.Fatalf("enrolling beat: %v", err)
-	}
-	row := st.Installations()[0]
+	rowID, _, _ := enrolledBox(t, st, raw)
 	csrf := cookieValue(jar, csrfCookie)
 
-	for _, path := range []string{"/api/settings", "/etc/passwd", "/api/backup"} {
-		form := url.Values{"csrf": {csrf}, "method": {"POST"}, "path": {path}}
-		resp, err := client.PostForm("http://panel/installations/"+row.ID+"/command", form)
+	for _, form := range []url.Values{
+		{"csrf": {csrf}, "method": {"POST"}, "path": {"/api/settings"}},
+		{"csrf": {csrf}, "method": {"GET"}, "path": {"/api/servers"}},
+	} {
+		resp, err := client.PostForm("http://panel/installations/"+rowID+"/command", form)
 		if err != nil {
 			t.Fatalf("POST command: %v", err)
 		}
 		io.Copy(io.Discard, resp.Body)
 		resp.Body.Close()
-		if resp.StatusCode != http.StatusBadRequest {
-			t.Errorf("path %q = %d, want 400", path, resp.StatusCode)
+		if resp.StatusCode != http.StatusNotFound {
+			t.Errorf("POST /command = %d, want 404", resp.StatusCode)
 		}
 	}
-	if commands := st.Commands(row.ID); len(commands) != 0 {
+	if commands := st.Commands(rowID); len(commands) != 0 {
 		t.Errorf("commands = %+v, want none queued", commands)
 	}
 }

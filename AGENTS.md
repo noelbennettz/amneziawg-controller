@@ -75,7 +75,7 @@ The rules that keep it from turning back into a pile:
   page is wrong.
 - a page describes itself in one line and explains itself in a `<details>`
 - an object is five pages (summary, instance/clients, activity/settings,
-  advanced, danger), each a route, never one long scroll and never tabs
+  diagnostics, danger), each a route, never one long scroll and never tabs
 - a form that opens in place is a `:target` panel, a page with work in flight
   reloads with a `meta refresh` that returns to the page it was on, and a field is
   a native control; `.target-panel` carries a `scroll-margin-top` so the sticky
@@ -150,10 +150,12 @@ plus the template. Two rules keep the first part small:
   instead of formatting them for every row of the fleet table.
 
 The measurements live with the code: `go test ./internal/server -bench
-BenchmarkPages` renders the fleet and keys pages through the router at 10, 100 and
-1000 installations, and `go test ./internal/store -bench 'Counts|Snapshot'` is the
-count pass against the copy it replaced. Measure on an idle machine, or read the
-best of three: this laptop moves 30% between runs.
+BenchmarkPages` renders the fleet, keys, installation and busiest server-clients
+pages through the router at 10, 100 and 1000 installations, and `go test
+./internal/store -bench 'Counts|Snapshot'` is the count pass against the copy it
+replaced. A page reads command labels once (`LatestCommandsByLabel`) and builds
+read cards only on the sections that draw them. Measure on an idle machine, or
+read the best of three: this laptop moves 30% between runs.
 
 
 The password rule is not a starting point to tune later: 19 MiB / t=2 / p=1 is
@@ -175,12 +177,18 @@ internal/store/         store.go (file, lock, debounce), model.go, installations
                         accounts.go (managed accounts, session versions, events)
 internal/registry/      one waiter per installation, long poll, queue hand-off
 internal/server/        app.go (routes, middleware), authz.go (route allow list, scope,
-                        template flags), users.go (/users, /account, login check),
-                        beat.go, pages.go, fleetpages.go, actions.go, keyactions.go,
-                        password.go, session.go, views.go, viewfuncs.go
+                        template flags), surfaces.go (every contract operation's
+                        form/read/not-offered declaration), queueops.go (queueOp),
+                        actions.go, users.go (/users, /account, login check),
+                        beat.go, pages.go, fleetpages.go, forms.go,
+                        serveractions.go, clientactions.go, readviews.go,
+                        activity.go, installationpages.go, refresh.go,
+                        keyactions.go, password.go, session.go, views.go,
+                        viewfuncs.go, eventviews.go
 internal/server/views/  layout.html, fleet.html, installation.html, server.html,
-                        activity.html, readcard.html, keys.html, events.html,
-                        users.html, account.html, login.html, setup.html, app.css
+                        activity.html, readcard.html, work.html, keys.html,
+                        events.html, users.html, account.html, login.html,
+                        setup.html, app.css
 internal/harness/       a scripted installation, for tests only
 ```
 
@@ -208,12 +216,12 @@ managed account can change its own password on `/account`.
   fails when a route is added without an entry. Scope is enforced for
   `/installations/:id/...` and resolved for `/commands/:id/body`; fleet, API,
   events and sidebar counts are filtered in their handlers.
-- The free-form console (`POST /installations/:id/command`) needs
-  `commands.run`, and `queueCommand` maps each `contract.Op` to its specific
-  permission (`permissionForOp`): GET → `commands.read`, server.create/import →
-  `servers.create`, server.start/stop/update → `servers.update`, server.delete →
-  `servers.delete`, client writes → `clients.manage`. Never let the console be a
-  route around a missing permission.
+- There is no free-form request entry. `internal/server/surfaces.go` declares
+  every `contract.Op` as a form, a named read, or not offered with a reason;
+  `queueOp` refuses anything outside it and `surfaces_test.go` keeps the map in
+  step with `contract.Ops` and `readViews`. The retired `commands.run`
+  permission is accepted from stored feature accounts and normalised to
+  `commands.read`; it is not in the catalogue or role presets.
 - Session cookies: built-in legacy `user|expiry`; managed `v2|base64url(user)|expiry|version|id`.
   Any store `UpdateAccount` deletes/edits/password-change bumps the persisted
   `account_generation`/`session_version`, so old cookies fail on the next

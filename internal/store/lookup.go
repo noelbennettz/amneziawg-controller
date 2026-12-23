@@ -1,24 +1,21 @@
 package store
 
-// LatestByLabel returns the newest command of one row carrying a label, which is
-// how a page finds the answer to the read it asked for. Label is the key: a
-// view's label is stable ("view:server-info") and a fresh read replaces the one
-// before it.
-func (s *Store) LatestByLabel(rowID, label string) (Command, bool) {
+// LatestCommandsByLabel returns the newest command per label for one row, in
+// one locked pass. A page looks up several reads and every client's cards; one
+// pass replaces a whole-store scan per card.
+func (s *Store) LatestCommandsByLabel(rowID string) map[string]Command {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	var newest *Command
+	out := map[string]Command{}
 	for _, cmd := range s.data.Commands {
-		if cmd.Installation != rowID || cmd.Label != label {
+		if cmd.Installation != rowID || cmd.Label == "" {
 			continue
 		}
-		if newest == nil || cmd.CreatedAt > newest.CreatedAt {
-			newest = cmd
+		old, ok := out[cmd.Label]
+		if !ok || cmd.CreatedAt > old.CreatedAt || (cmd.CreatedAt == old.CreatedAt && cmd.ID > old.ID) {
+			out[cmd.Label] = *cmd
 		}
 	}
-	if newest == nil {
-		return Command{}, false
-	}
-	return *newest, true
+	return out
 }
