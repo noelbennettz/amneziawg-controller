@@ -44,6 +44,7 @@
 {{end}}
 
 {{if eq .Section "clients"}}
+{{$open := .OpenClient}}
 {{if not .CanClientsManage}}
 <div class="callout warn"><span class="grow">{{t "This account may not change clients: the page reads, it does not change."}}</span></div>
 {{end}}
@@ -127,7 +128,7 @@
                 <input type="hidden" name="view" value="client-config">
                 <input type="hidden" name="sid" value="{{$srv.ID}}">
                 <input type="hidden" name="cid" value="{{$client.ID}}">
-                <input type="hidden" name="back" value="/installations/{{$inst.Row.ID}}/servers/{{$srv.ID}}/clients">
+                <input type="hidden" name="back" value="/installations/{{$inst.Row.ID}}/servers/{{$srv.ID}}/clients{{if eq $open $client.ID}}?open={{$client.ID}}{{end}}">
                 <button type="submit" class="sm">{{if .State}}{{t "Preparing…"}}{{else}}{{t "Config"}}{{end}}</button>
               </form>
             {{end}}
@@ -141,9 +142,9 @@
           </div></td>
         </tr>
         <tr class="detail-row"><td colspan="6">
-          <details class="card-details">
-            <summary>{{t "More for"}} {{$client.Name}}</summary>
-            <div class="body">
+          <div class="more-panel{{if eq $open $client.ID}} open{{end}}" id="client-{{$client.ID}}">
+            <div class="more-head"><a class="more-link" href="{{if eq $open $client.ID}}/installations/{{$inst.Row.ID}}/servers/{{$srv.ID}}/clients{{else}}?open={{$client.ID}}{{end}}#client-{{$client.ID}}">{{t "More for"}} {{$client.Name}}</a></div>
+            <div class="more-body">
               {{if $inst.CanCommandsRead}}
               <div class="grid-2">
                 {{with $client.Config}}{{if or .Fresh .State}}{{template "readcard" .}}{{end}}{{end}}
@@ -200,7 +201,7 @@
               </div>
               {{end}}
             </div>
-          </details>
+          </div>
         </td></tr>
         {{end}}
       </tbody>

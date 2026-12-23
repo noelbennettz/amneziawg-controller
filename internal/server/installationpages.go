@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
@@ -83,6 +84,16 @@ func (s *Server) serverPage(section string) fiber.Handler {
 		base := serverBack(row.ID, sid)
 		ctx := cardCtx{RowID: row.ID, CSRF: s.csrfToken(c), Back: base + "/diagnostics"}
 		detail, reads := s.serverDetail(row, sid, section, ctx)
+		var open string
+		if section == "clients" {
+			want := strings.Clone(c.Query("open"))
+			for _, client := range detail.Clients {
+				if client.ID == want {
+					open = want
+					break
+				}
+			}
+		}
 
 		data := s.baseView(c)
 		data.Title = detail.Name
@@ -93,6 +104,7 @@ func (s *Server) serverPage(section string) fiber.Handler {
 		projected := s.rowOf(row)
 		data.Row = &projected
 		data.Server = detail
+		data.OpenClient = open
 		s.scopeFlags(&data, principal, row)
 		data.Work = s.recentWork(row.ID, data.Lang, sid, float64(time.Now().Unix()))
 

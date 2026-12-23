@@ -201,12 +201,15 @@ func (s *Server) clientViewOf(row store.Installation, sid string, client contrac
 		cv.Tone = "warn"
 	}
 	if withReads {
+		back := serverPagePath(row.ID, sid, "clients") + "?open=" + client.ID
 		read := func(name string) readCard {
 			view, ok := readViewByName(name)
 			if !ok {
 				return readCard{}
 			}
-			return ctx.wrapOne(s.readResultOf(row, view, sid, client.ID, now, latest))
+			card := ctx.wrapOne(s.readResultOf(row, view, sid, client.ID, now, latest))
+			card.Back = back
+			return card
 		}
 		cv.Config = read("client-config")
 		cv.Config.Fetch = false

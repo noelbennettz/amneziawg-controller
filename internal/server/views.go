@@ -76,8 +76,11 @@ type view struct {
 	Work []commandView
 	// Section is the page of the object being shown, and Sections is the row of
 	// links that reaches the others.
-	Section    string
-	Sections   []sectionLink
+	Section  string
+	Sections []sectionLink
+	// OpenClient is the client whose More panel is open on the clients page.
+	// It travels in ?open= so the page's own auto-refresh keeps it open.
+	OpenClient string
 	CanCommand bool
 	Scopes     string
 

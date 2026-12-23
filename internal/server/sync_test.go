@@ -207,3 +207,44 @@ func TestWorkStatusAppearsNearTheAction(t *testing.T) {
 		}
 	}
 }
+
+// TestClientMoreStaysOpenAcrossAutoRefresh: the client disclosure travels in
+// ?open=<id>, the self-reload keeps that query and anchor, and a read card
+// posted from inside it returns to the same open panel instead of folding it.
+func TestClientMoreStaysOpenAcrossAutoRefresh(t *testing.T) {
+	_, st, _, raw := newPanel(t)
+	client, jar := browser(t, raw)
+	signIn(t, client, jar)
+	rowID, sid, cid := enrolledBox(t, st, raw)
+	csrf := cookieValue(jar, csrfCookie)
+	base := "/installations/" + rowID + "/servers/" + sid + "/clients"
+
+	// A pending read gives the clients page its auto-refresh.
+	if status := postForm(t, client, "/installations/"+rowID+"/fetch", url.Values{
+		"csrf": {csrf}, "view": {"client-config"}, "sid": {sid}, "cid": {cid}, "back": {base},
+	}); status != http.StatusSeeOther {
+		t.Fatalf("queue client read = %d, want 303", status)
+	}
+
+	closed := html.UnescapeString(pageOf(t, client, base))
+	if !strings.Contains(closed, `href="?open=`+cid+`#client-`+cid+`"`) {
+		t.Error("the closed client row has no link that opens its panel")
+	}
+	if strings.Contains(closed, `class="more-panel open"`) {
+		t.Error("a closed clients page rendered an open panel")
+	}
+	if !strings.Contains(closed, `action="/installations/`+rowID+`/servers/`+sid+`/clients/`+cid+`/update"`) {
+		t.Error("the closed panel dropped its form from the page")
+	}
+
+	open := html.UnescapeString(pageOf(t, client, base+"?open="+cid))
+	if !strings.Contains(open, `class="more-panel open" id="client-`+cid+`"`) {
+		t.Error("?open= did not render the client's panel open")
+	}
+	if !strings.Contains(open, `http-equiv="refresh"`) || !strings.Contains(open, `url=`+base+`?open=`+cid+`#client-`+cid+`"`) {
+		t.Error("the auto-refresh drops the open panel query or anchor")
+	}
+	if !strings.Contains(open, `value="`+base+`?open=`+cid+`"`) {
+		t.Error("a read form inside the open panel would return to the folded page")
+	}
+}

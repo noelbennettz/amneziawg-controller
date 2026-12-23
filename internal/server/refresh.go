@@ -49,6 +49,9 @@ func (s *Server) refreshFor(c fiber.Ctx, data *view, row store.Installation) {
 		return
 	}
 	url := c.OriginalURL()
+	if data.OpenClient != "" {
+		url += "#client-" + data.OpenClient
+	}
 	// The value is built here rather than in the template: html/template treats
 	// a meta content attribute as a URL context and rejects the two branches.
 	// Every part is constrained - a constant, an int, and the page's own URL
