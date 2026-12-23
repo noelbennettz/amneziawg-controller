@@ -17,38 +17,12 @@ func (s *Server) addClient(c fiber.Ctx) error {
 		return err
 	}
 	sid := sidOf(c)
-	name := formString(c, "name")
-	if name == "" {
-		return fail(fiber.StatusBadRequest, "a client needs a name")
-	}
-	b := body{}
-	b.put("name", name)
-	b.put("allowed_ips", formString(c, "allowed_ips"))
-	if limit, ok, err := formBytes(c, "traffic_limit"); err != nil {
-		return err
-	} else if ok {
-		b.set("traffic_limit", limit)
-	}
-	if at, ok, err := formTime(c, "suspend_at"); err != nil {
-		return err
-	} else if ok {
-		b.set("suspend_at", at)
-	}
-	// The I-settings block is shown only beside its switch, and a hidden input
-	// is still submitted: the switch decides, and an empty set is how the
-	// installation is told to turn the whole set off.
-	if formString(c, "apply_i_settings") != "" {
-		settings, _ := formISettings(c)
-		if settings == nil {
-			settings = map[string]string{}
-		}
-		b.set("apply_i_settings", true)
-		b.set("i_settings", settings)
-	}
-	raw, err := b.json()
+	f := formFields{c}
+	raw, err := buildAddClient(f)
 	if err != nil {
-		return fail(fiber.StatusBadRequest, "%s", err.Error())
+		return err
 	}
+	name := fieldString(f, "name")
 	if _, err := s.queueOp(c, row, "client.add", sid, "", raw, "add-client-"+name); err != nil {
 		return err
 	}
@@ -80,54 +54,9 @@ func (s *Server) clientAction(c fiber.Ctx) error {
 		return c.Redirect().Status(fiber.StatusSeeOther).To(back)
 
 	case "update":
-		b := body{}
-		b.put("allowed_ips", formString(c, "allowed_ips"))
-		switch {
-		case formString(c, "suspend_clear") != "":
-			b.set("suspend_at", "")
-		default:
-			if at, ok, err := formTime(c, "suspend_at"); err != nil {
-				return err
-			} else if ok {
-				b.set("suspend_at", at)
-			}
-		}
-		switch {
-		case formString(c, "limit_clear") != "":
-			b.set("traffic_limit", 0)
-		default:
-			if limit, ok, err := formBytes(c, "traffic_limit"); err != nil {
-				return err
-			} else if ok {
-				b.set("traffic_limit", limit)
-			}
-		}
-		if formString(c, "traffic_reset") != "" {
-			b.set("traffic_used", 0)
-		}
-		apply := formString(c, "apply_i_settings") != ""
-		clear := formString(c, "clear_i_settings") != ""
-		if apply && clear {
-			return fail(fiber.StatusBadRequest, "tick either apply I-settings or clear I-settings, not both")
-		}
-		switch {
-		case clear:
-			b.set("apply_i_settings", true)
-			b.set("i_settings", map[string]string{})
-		case apply:
-			settings, ok := formISettings(c)
-			if !ok {
-				return fail(fiber.StatusBadRequest, "fill at least one of I1-I5, or tick clear I-settings")
-			}
-			b.set("apply_i_settings", true)
-			b.set("i_settings", settings)
-		}
-		if len(b) == 0 {
-			return fail(fiber.StatusBadRequest, "nothing to change: fill one field of the client's settings")
-		}
-		raw, err := b.json()
+		raw, err := buildClientUpdate(formFields{c})
 		if err != nil {
-			return fail(fiber.StatusBadRequest, "%s", err.Error())
+			return err
 		}
 		if _, err := s.queueOp(c, row, "client.update", sid, cid, raw, "update-"+name); err != nil {
 			return err

@@ -16,6 +16,7 @@ When this document says "installation", it means an
 - [How an installation enrols](#how-an-installation-enrols)
 - [The pages](#the-pages)
 - [Commands](#commands)
+- [API and MCP](#api-and-mcp)
 - [Rotation, revocation and restores](#rotation-revocation-and-restores)
 - [Environment variables](#environment-variables)
 - [docker compose parameters](#docker-compose-parameters)
@@ -217,20 +218,20 @@ The rules that make the split hold:
 - **Authorization is an allow list.** Every non-public route is checked before
   its handler runs, against the account's current role, permissions and
   installation scope (`internal/server/authz.go`). A refusal is `403` and never
-  reaches the handler. A scoped account's fleet, `/api/installations`, events
-  ring, `/api/events` and sidebar counts only cover its installations; the keys
-  page and key issue/revoke are fleet-wide and therefore closed to scoped
-  accounts. A scoped *Selected functions* account that carries `keys.issue` may
+  reaches the handler. A scoped account's fleet, `/api/installations`,
+  `/api/events`, the events ring and sidebar counts only cover its
+  installations; the keys page and key issue/revoke are fleet-wide and therefore
+  closed to scoped accounts. A scoped *Selected functions* account that carries `keys.issue` may
   still rotate its own installations.
-- **Every action is a declared form or named read.** The panel has no free-form
-  request entry: `internal/server/surfaces.go` assigns every contract operation
-  to a form, a named read, or *not offered* with a reason, and `queueOp` refuses
-  an operation outside that map. A form route carries the one permission of its
-  operation (`servers.delete` to delete, `servers.update` to edit or start,
-  `clients.manage` for clients, `commands.read` for named reads), so a form
-  cannot be a route around a missing permission. The retired `commands.run`
-  permission is still accepted in stored feature accounts and normalised to
-  `commands.read`.
+- **Every action is one declared operation.** `internal/server/operations.go`
+  assigns every contract operation its surface (form, named read, or not
+  offered with a reason), permission and API parameters. Forms, `/api/*` and
+  `/mcp` all call the same request builders in `forms.go` and `queueOp`; there is
+  no free-form path field or second endpoint list. A form or API call carries
+  the operation's permission (`servers.delete` to delete, `servers.update` to
+  edit or start, `clients.manage` for clients, `commands.read` for named reads).
+  The retired `commands.run` permission is accepted in stored feature accounts
+  and normalised to `commands.read`.
 - **Account edits end that account's sessions.** A managed account's cookie
   carries its account id and session version; every edit, disable, delete or
   password change advances the version (a persisted monotonic counter, so a
@@ -268,10 +269,10 @@ only while a command is pending - still no script.
 
 The set is closed. A card queues a name, the name maps to one route of the
 installation's allow list, and a path outside that list is refused before it is
-queued — see [CONTRACT.md](CONTRACT.md#the-allow-list-verbatim). The surface map
-in `internal/server/surfaces.go` names which operations are forms, which are
-reads, and which are deliberately not offered; a test keeps it in step with the
-contract's allow list and the read table.
+queued — see [CONTRACT.md](CONTRACT.md#the-allow-list-verbatim). The operation
+map in `internal/server/operations.go` names which operations are forms, which
+are reads, which are not offered, and each one's permission and API parameters;
+a test keeps it in step with the contract's allow list and the read table.
 
 ### Feedback where the action was pressed
 
@@ -353,6 +354,99 @@ A command's states are `pending`, `offered`, `acked`, `failed` and `expired`:
 
 A command id is executed once by the installation, and the panel ignores a result
 for a command it has already settled.
+
+## API and MCP
+
+The controller has one JSON API under `/api/*` and one MCP endpoint at `/mcp`;
+the HTML pages use the same operation catalogue and request builders, so a
+behaviour change applies to both or to neither. `/api/register` remains the
+installation beat's own credential route and `/status` remains the public health
+check.
+
+**Authentication.** Every `/api/*` route except `GET /api/openapi.json` and the
+installation beat, and `/mcp`, needs either:
+
+- `Authorization: Basic` with an account username and password (CSRF-exempt);
+  the built-in operator or any enabled managed account works, and disabling,
+  deleting or changing an account's password ends its cached Basic credential;
+- or a session cookie, with `X-CSRF-Token` matching the session's CSRF cookie on
+  every state-changing request (POST/PUT/DELETE).
+
+Credentials carry the account's live role, permissions and installation scope.
+A token-style JSON `error` is not returned: every failure uses one shape,
+`{"error":"sentence"}`, with `400` malformed body/value, `401` missing or wrong
+credentials, `403` permission/scope/CSRF refusal, `404` missing object, `409`
+state conflict and `503` host capability unavailable. Every `/api/*` and `/mcp`
+response sets `Cache-Control: no-store`.
+
+| Method and route | What it does |
+|---|---|
+| `GET /api/openapi.json` | public OpenAPI 3.1 document |
+| `GET /api/me` | the signed-in account: username, user_id, role, effective permissions, installation_ids, all_installations, builtin |
+| `POST /api/me/password` | `{"current_password","new_password"}` for a managed account; all its cookies and Basic credentials end |
+| `GET /api/users` | built-in operator followed by managed accounts, never password hashes |
+| `POST /api/users` | create a managed account (`username`, `password`, `role`, `permissions`, `installation_ids`, `disabled`) |
+| `PUT /api/users/{id}` | update supplied fields; omitted fields stay; `password` empty keeps it; built-in `primary` is read-only |
+| `DELETE /api/users/{id}` | delete a managed account; its sessions and Basic credential stop at once |
+| `GET /api/version` | running version, commit, build time and Go version |
+| `GET /api/installations`, `GET /api/installations/{id}` | scope-filtered installations with the last beat's full inventory |
+| `GET /api/events?limit=N` | scope-filtered audit ring, newest first, 1–5000 (default 100) |
+| `POST /api/operations/{name}` | queue one typed contract operation; `dry_run: true` validates and previews |
+| `GET /api/commands/{id}?wait=N` | command state and result; `wait` holds up to 25 s for settlement |
+| `POST /mcp` | stateless MCP Streamable HTTP (JSON-RPC 2.0) |
+
+**Operations.** All contract operations are declared in the one table
+`internal/server/operations.go` (surface, reason, permission, API parameters);
+`POST /api/operations/{name}` queues one and the OpenAPI document lists each
+with its parameters. The request envelope is:
+
+```json
+{
+  "installation_id": "row-id",
+  "server_id": "s1",
+  "client_id": "c1",
+  "params": { "dns": ["9.9.9.9"], "dns_via_server": true },
+  "dry_run": false
+}
+```
+
+`server_id` is required for server/client operations and `client_id` for client
+operations. Unknown parameters are refused; `i_settings` is a map of `i1`–`i5`.
+`server.delete` requires `params.confirm` equal to the server's current name.
+Writes queue an ordinary command and return `202` with `command_id`, `state`,
+`expires_at` and `status_url`; a dry run returns `200` with the validated
+method, path and body without queueing anything. Read operations
+(`server.info`, `server.config`, `client.config`, `client.configboth`,
+`client.link`, `traffic`, `system.status`, `system.diagnostics`, plus the
+inventory-backed `server.list`, `clients.all`, `instance.info` and
+`server.config.download`) queue the corresponding GET and return the same
+command accepted shape. Results are read with `GET /api/commands/{id}` (poll or
+pass `wait` up to 25 seconds).
+
+**MCP.** `POST /mcp` is a stateless Streamable HTTP JSON-RPC 2.0 endpoint behind
+the same account credentials and CSRF rule. It supports `initialize`,
+`notifications/initialized`, `ping`, `tools/list`, `tools/call` and JSON-RPC
+batches; `GET`/`DELETE /mcp` answer `405` with `Allow: POST`; protocol revisions
+served are `2025-11-25`, `2025-06-18`, `2025-03-26` and `2024-11-05` (an unknown
+revision gets the newest), and `initialize` carries instructions. Each tool is
+derived from the same route/operation table, with `tools/list` JSON Schemas and
+annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`,
+`openWorldHint`). Tool names mirror the installation panel where the operation
+matches: `list_servers`, `create_server`, `import_server`, `update_server`,
+`delete_server`, `start_server`, `stop_server`, `get_server_config`,
+`get_server`, `list_server_clients`, `add_client`, `delete_client`,
+`update_client_allowed_ips`, `update_client_i_settings`, `get_client_config`,
+`get_client_link`, `update_client`, `suspend_client`, `activate_client`,
+`reset_client_traffic`, `set_client_suspend_time`, `list_clients`,
+`get_traffic`, `get_system_status`, `get_diagnostics`, `get_me`, `list_users`,
+`create_user`, `update_user`, `delete_user`, `get_version`. Arguments are
+flattened (installation_id, server_id, client_id, operation parameters,
+optional `dry_run`); a missing required or unexpected argument and an unknown
+tool are JSON-RPC `-32602`. A successful tool call returns the same payload as
+the REST call in `structuredContent` plus JSON text content; a REST refusal is
+returned as `isError: true` text with the same `{"error":"sentence"}` body.
+`server.config`, `client.config`, `instance.info` and
+`server.config.download` are REST-only operations (no MCP tool).
 
 ## Rotation, revocation and restores
 

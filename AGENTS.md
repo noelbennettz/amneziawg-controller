@@ -176,11 +176,16 @@ internal/store/         store.go (file, lock, debounce), model.go, installations
                         fleet.go (staleness), ring.go, credentials.go,
                         accounts.go (managed accounts, session versions, events)
 internal/registry/      one waiter per installation, long poll, queue hand-off
-internal/server/        app.go (routes, middleware), authz.go (route allow list, scope,
-                        template flags), surfaces.go (every contract operation's
-                        form/read/not-offered declaration), queueops.go (queueOp),
-                        actions.go, users.go (/users, /account, login check),
-                        beat.go, pages.go, fleetpages.go, forms.go,
+internal/server/        app.go (routes, middleware), authz.go (page/form route allow list,
+                        scope, template flags), operations.go (the one catalogue:
+                        surface, reason, permission and API parameters per contract
+                        op), api_routes.go (the one /api/* route table + MCP tools),
+                        api_auth.go (Basic/session+CSRF auth, API route access),
+                        api_openapi.go, api_rest.go (/api/* handlers + shared
+                        invocation), api_accounts.go (/api/me, /api/users helpers),
+                        api_mcp.go (/mcp), queueops.go (queueOp), actions.go,
+                        users.go (/users, /account, login check), beat.go, pages.go,
+                        fleetpages.go, forms.go (shared request builders),
                         serveractions.go, clientactions.go, readviews.go,
                         activity.go, installationpages.go, refresh.go,
                         keyactions.go, password.go, session.go, views.go,
@@ -202,8 +207,9 @@ that needs to import upwards is a package that is doing two things.
 The built-in first operator (`state.Operator`, `CONTROLLER_USER` /
 `CONTROLLER_PASSWORD` / `reset-password`) is always a super administrator.
 Additional accounts live in `state.json` (`accounts`, `account_generation`,
-schema 2) and are created/edited/deleted on `/users` by `users.manage`; each
-managed account can change its own password on `/account`.
+schema 2) and are created/edited/deleted on `/users` or `/api/users` by
+`users.manage`; each managed account can change its own password on `/account`
+or `/api/me/password`.
 
 - Roles and permission ids live in `internal/accounts`: `super_admin`, `feature`,
   `server_admin`, `server_config`, `viewer`; `users.manage` is never grantable to
@@ -216,12 +222,28 @@ managed account can change its own password on `/account`.
   fails when a route is added without an entry. Scope is enforced for
   `/installations/:id/...` and resolved for `/commands/:id/body`; fleet, API,
   events and sidebar counts are filtered in their handlers.
-- There is no free-form request entry. `internal/server/surfaces.go` declares
-  every `contract.Op` as a form, a named read, or not offered with a reason;
-  `queueOp` refuses anything outside it and `surfaces_test.go` keeps the map in
-  step with `contract.Ops` and `readViews`. The retired `commands.run`
-  permission is accepted from stored feature accounts and normalised to
-  `commands.read`; it is not in the catalogue or role presets.
+- One operation catalogue (`internal/server/operations.go`) declares every
+  `contract.Op`: surface, reason, permission and API parameters. `api_routes.go`
+  is the single `/api/*` route table: it registers each route, carries its
+  access rule and optional MCP tool, and is used by authorization and
+  `tools/list`. `queueOp` refuses anything outside the catalogue, and
+  `surfaces_test.go` keeps it in step with `contract.Ops` and `readViews`.
+  HTML forms, `/api/*` and `/mcp` all use the shared builders in `forms.go`.
+  The retired `commands.run` permission is accepted from stored feature
+  accounts and normalised to `commands.read`; it is not in the catalogue or
+  role presets.
+- `/api/*` (except public `/api/openapi.json` and the beat `/api/register`) and
+  `/mcp` authenticate with `Authorization: Basic` (CSRF-exempt, verified with a
+  short credential cache keyed by hash and tied to the live account/session
+  version) or the session cookie, with `X-CSRF-Token` matching the CSRF cookie
+  on cookie writes. Errors are `{"error":"sentence"}` with 400/401/403/404/409/
+  503 semantics, and every `/api/*` and `/mcp` response is `Cache-Control:
+  no-store`. `/api/users` and `/api/me/password` share their helpers with the MCP
+  user tools. `/mcp` is stateless JSON-RPC 2.0: `initialize` (known protocol
+  versions 2025-11-25/2025-06-18/2025-03-26/2024-11-05), `ping`, `tools/list`
+  (31 tools with JSON Schemas and readOnly/destructive annotations),
+  `tools/call` (flattened args; unknown/missing/unexpected -> -32602; REST refusal
+  -> isError true text), batches accepted and GET/DELETE answer 405.
 - Session cookies: built-in legacy `user|expiry`; managed `v2|base64url(user)|expiry|version|id`.
   Any store `UpdateAccount` deletes/edits/password-change bumps the persisted
   `account_generation`/`session_version`, so old cookies fail on the next

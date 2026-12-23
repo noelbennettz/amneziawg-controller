@@ -38,12 +38,15 @@ func (s *Server) App() *fiber.App {
 		if s.secure(c) {
 			c.Set("Strict-Transport-Security", "max-age=31536000")
 		}
+		if strings.HasPrefix(c.Path(), "/api/") || c.Path() == "/mcp" {
+			c.Set("Cache-Control", "no-store")
+		}
 		// A panel with no operator password is closed except for its health,
 		// the setup page and the route an installation enrols on. A navigation
 		// goes to the page that finishes the first run; a request for data is
 		// told what is missing.
 		if s.pendingSetup() && !setupAllowed(c.Path()) {
-			if strings.HasPrefix(c.Path(), "/api/") {
+			if strings.HasPrefix(c.Path(), "/api/") || c.Path() == "/mcp" {
 				return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{
 					"error": "the panel has no operator password yet: open " + setupPath + " with the token printed at startup",
 				})
@@ -108,8 +111,17 @@ func (s *Server) App() *fiber.App {
 	app.Get("/account", s.accountPage)
 	app.Post("/account/password", s.changeOwnPassword)
 
-	app.Get("/api/installations", s.apiInstallations)
-	app.Get("/api/events", s.apiEvents)
+	// Every JSON API route is registered from the single table in
+	// api_routes.go: the same table drives authorization and the MCP tools.
+	for _, route := range apiRoutes() {
+		route := route
+		app.Add([]string{route.Method}, route.Pattern, func(c fiber.Ctx) error {
+			return route.Handler(s, c)
+		})
+	}
+	app.Post("/mcp", s.apiMCP)
+	app.Get("/mcp", s.mcpMethodNotAllowed)
+	app.Delete("/mcp", s.mcpMethodNotAllowed)
 
 	// Every action the installation's own API allows, as a form. One route per
 	// area, the form names the operation: adding a route to the allow list is a
@@ -148,8 +160,15 @@ func (s *Server) errorHandler(c fiber.Ctx, err error) error {
 		log.Printf("%s %s: %v", c.Method(), c.Path(), err)
 	}
 
-	if strings.HasPrefix(c.Path(), "/api/") {
+	if c.Path() == "/api/register" {
 		return c.Status(status).JSON(fiber.Map{"error": http.StatusText(status)})
+	}
+	if strings.HasPrefix(c.Path(), "/api/") || c.Path() == "/mcp" {
+		message := http.StatusText(status)
+		if httpErr != nil {
+			message = httpErr.msg
+		}
+		return c.Status(status).JSON(fiber.Map{"error": message})
 	}
 	data := s.baseView(c)
 	data.Title = http.StatusText(status)

@@ -27,6 +27,12 @@ built-in operator or a managed account with that role) can:
   its `vpn://` link — which is to say, hand themselves a working tunnel;
 - revoke an installation, which is denial of service for its operator.
 
+An account's REST and MCP requests use the same credentials as the panel
+(`Authorization: Basic` for scripts, or a session cookie with `X-CSRF-Token` on
+writes) and carry its live role, permissions and scope; disabling or deleting
+the account, or changing its password, invalidates its sessions and cached Basic
+credentials. Every `/api/*` and `/mcp` answer is `Cache-Control: no-store`.
+
 That is the same authority the installation's own panel gives, multiplied by the
 number of boxes. It is the reason for the rules below, not a reason to soften
 them. A managed account with a narrower role reaches only its permissions and,
@@ -64,6 +70,8 @@ response they are given.
 | Session theft | `HttpOnly`, `SameSite=Lax`, `Secure` over TLS, signed with `secret.key`, 12-hour lifetime; a managed cookie also carries the account id and session version, so editing, disabling or deleting the account ends its cookies from the next request, and recreating a username cannot revive an old one |
 | Body-flood on the beat | 1 MiB limit, `413`, one event |
 | A stolen volume | join-key/credential hashes, account argon2id hashes, account roles/scopes and inventory (names and addresses, no tunnel keys) |
+| A CSRF request against `/api/*` or `/mcp` | cookie-authenticated writes require the `X-CSRF-Token` echo header; Basic credentials are non-ambient and exempt, as in the installation panel; forms keep the double-submit CSRF field |
+| A stolen cookie / leaked Basic credential | `HttpOnly`, `SameSite=Lax`, signed session cookie; session version invalidation on account edit; Basic verification is cached only briefly and the cached principal is tied to the live account/session version |
 | Replaying a command | the installation runs an id once; the controller's re-offer is deliberate and harmless |
 | One installation impersonating another | the credential maps to one row and one `instance_id`; a mismatch is `409`, not an update |
 | Summoning an unknown box | there is nothing to summon: the controller never dials |
@@ -95,10 +103,12 @@ response they are given.
 10. **Authorization is an allow list, checked before the handler.** Every
     non-public route has an entry naming its permission, and installation routes
     also check the account's scope; list, JSON, event and count answers are
-    trimmed to that scope. Every queued operation comes from a declared form or
-    named read (`internal/server/surfaces.go`); the panel has no free-form
-    request entry, so a form's own permission is the whole permission for its
-    operation, and the retired `commands.run` grants nothing new. `users.manage`
+    trimmed to that scope. Every queued operation comes from the one catalogue in
+    `internal/server/operations.go`; forms, `/api/*` and `/mcp` share builders
+    and permission checks, so a form or API call cannot bypass its operation's
+    permission, and the retired `commands.run` grants nothing new. `/mcp` is a
+    protocol endpoint over the same REST route handlers; every tool call checks
+    the route permission and installation scope. `users.manage`
     and key management stay with super administrators; managed usernames and
     passwords follow the same validation as the built-in operator's name and
     floor.

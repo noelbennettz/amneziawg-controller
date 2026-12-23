@@ -5,8 +5,6 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
-
-	"amneziawg-controller/internal/store"
 )
 
 // fleetPage is the fleet table: every installation, how it stands, and what it
@@ -92,59 +90,4 @@ func (s *Server) commandBody(c fiber.Ctx) error {
 	}
 	c.Set("Content-Disposition", `attachment; filename="`+sanitiseFilename(name)+`"`)
 	return c.Type("txt").Send(body)
-}
-
-// apiInstallations is the fleet as JSON, for anything that is not a browser.
-func (s *Server) apiInstallations(c fiber.Ctx) error {
-	principal, ok := s.principal(c)
-	if !ok {
-		return fail(fiber.StatusUnauthorized, "sign in first")
-	}
-	rows := s.visibleInstallations(principal)
-	out := make([]fiber.Map, 0, len(rows))
-	now := float64(time.Now().Unix())
-	for _, row := range rows {
-		status, age := store.Staleness(row, now)
-		out = append(out, fiber.Map{
-			"id":                row.ID,
-			"name":              row.Name,
-			"instance_id":       row.InstanceID,
-			"token_prefix":      row.TokenPrefix,
-			"api_version":       row.APIVersion,
-			"version":           row.Version,
-			"commit":            row.Commit,
-			"mode":              row.Mode,
-			"rpc":               row.RPC,
-			"scopes":            row.Scopes,
-			"total_servers":     row.TotalServers,
-			"total_clients":     row.TotalClients,
-			"active_servers":    row.ActiveServers,
-			"status":            status,
-			"last_seen":         row.LastSeen,
-			"age_seconds":       age,
-			"last_ip":           row.LastIP,
-			"observed_interval": row.ObservedInterval,
-			"conflict":          row.Conflict,
-		})
-	}
-	return c.JSON(fiber.Map{"installations": out, "server_time": now})
-}
-
-// apiEvents is the ring as JSON.
-func (s *Server) apiEvents(c fiber.Ctx) error {
-	principal, ok := s.principal(c)
-	if !ok {
-		return fail(fiber.StatusUnauthorized, "sign in first")
-	}
-	events := s.store.Events(500)
-	if !principal.AllInstallations() {
-		visible := make([]store.Event, 0, len(events))
-		for _, event := range events {
-			if event.Installation != "" && principal.CanAccessInstallation(event.Installation) {
-				visible = append(visible, event)
-			}
-		}
-		events = visible
-	}
-	return c.JSON(fiber.Map{"events": events})
 }

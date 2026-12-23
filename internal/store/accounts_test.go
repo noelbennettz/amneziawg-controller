@@ -157,7 +157,7 @@ func TestAccountsPersistAndAdvanceSessionVersions(t *testing.T) {
 	if err := json.Unmarshal(raw, &doc); err != nil {
 		t.Fatal(err)
 	}
-	if doc.Schema != 2 || doc.AccountGeneration < recreated.SessionVersion || len(doc.Accounts) != 2 {
+	if doc.Schema != schemaVersion || doc.AccountGeneration < recreated.SessionVersion || len(doc.Accounts) != 2 {
 		t.Errorf("saved document schema=%d generation=%d accounts=%d", doc.Schema, doc.AccountGeneration, len(doc.Accounts))
 	}
 	reopened, err := Open(path)

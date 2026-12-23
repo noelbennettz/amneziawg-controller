@@ -16,8 +16,10 @@ installations other than a single HTTP route.
  │  internal/server (fiber v3)                                           │
  │   ├─ pages:   /, /installations/{id}, /keys, /events, /users,          │
  │   │           /account, /login                                          │
- │   ├─ reads:   /api/installations, /api/events, /status                │
- │   └─ beat:    POST /api/register  ◄── the only route without a session │
+ │   ├─ api:     /api/openapi.json, /api/me, /api/installations,          │
+ │   │           /api/events, /api/commands/{id}, /api/operations/{name}  │
+ │   ├─ mcp:     POST /mcp (streamable HTTP JSON-RPC)                     │
+ │   └─ beat:    POST /api/register  ◄── installation credential          │
  │        │                                                              │
  │        ├──► internal/registry: one waiter per installation, long poll  │
  │        ├──► internal/store:    installations, commands, join keys, events │
@@ -71,11 +73,17 @@ internal/server/authz.go       the route allow list, permissions, scope filterin
 internal/server/users.go       /users, /account, login verification against managed accounts
 internal/server/beat.go        POST /api/register: verify, upsert, long poll
 internal/server/pages.go       login, logout, /status, the stylesheet
-internal/server/fleetpages.go  fleet, detail, keys, events, downloads, JSON reads
+internal/server/fleetpages.go  fleet, detail, keys, events, downloads
 internal/server/actions.go     rename, revoke
 internal/server/queueops.go    queueOp: the one gate every button goes through
-internal/server/surfaces.go    each contract operation: form, named read, or not offered
-internal/server/forms.go       form fields to the installation's JSON
+internal/server/operations.go  the one operation catalogue: surface, reason, permission, API params
+internal/server/forms.go       shared form/API field-to-JSON request builders
+internal/server/api_routes.go  the one /api/* route table: method, pattern, handler, access, MCP tool
+internal/server/api_auth.go    Basic/session+CSRF auth and API route authorization
+internal/server/api_openapi.go public OpenAPI 3.1 document
+internal/server/api_rest.go    /api/* handlers and shared operation invocation
+internal/server/api_accounts.go /api/me, /api/me/password, /api/users helpers shared with MCP
+internal/server/api_mcp.go     stateless MCP JSON-RPC endpoint dispatching tools over the same operations
 internal/server/serveractions.go  create, import, start/stop/delete/update
 internal/server/clientactions.go  add, edit and the client verbs
 internal/server/readviews.go   the named reads, and how an answer is shown
@@ -117,9 +125,9 @@ and its provenance greppable.
 
 ## Data model
 
-One `state.json`, four collections, all keyed by id. Sizes are in the order of a
-few tens of installations and a few hundred commands, so the whole file is read
-at start and held in memory.
+One `state.json`, schema 2, keyed by id. Sizes are in the order of a few tens of
+installations and a few hundred commands, so the whole file is read at start
+and held in memory.
 
 ### installations
 
@@ -223,8 +231,16 @@ Kinds: `enrolled`, `rotated`, `beat-refused`, `contract-too-new`, `conflict`,
 | `GET /keys`, `GET /events` | session + permission (scope-filtered) | join keys, the ring |
 | `GET /users`, `POST /users`, `POST /users/{id}`, `POST /users/{id}/delete` | session + `users.manage` + CSRF on writes | the account table (super administrators) |
 | `GET /account`, `POST /account/password` | session (+ CSRF on write) | a managed account's own password |
-| `GET /api/installations`, `GET /api/events` | session + permission (scope-filtered) | the same data as JSON |
-| `GET /commands/{id}/body` | session | a result body as a download |
+| `GET /api/openapi.json` | public | OpenAPI 3.1 document and operation catalogue |
+| `GET /api/me`, `POST /api/me/password` | Basic or session (+ CSRF on write) | account view / change own password |
+| `GET /api/users`, `POST /api/users`, `PUT/DELETE /api/users/{id}` | Basic or session (+ CSRF on write) + `users.manage` | account CRUD (built-in operator read-only) |
+| `GET /api/version` | Basic or session | running build information |
+| `GET /api/installations`, `GET /api/installations/{id}` | Basic or session + `fleet.view` (scope-filtered) | installations with the last beat's inventory |
+| `GET /api/events` | Basic or session + `events.view` (scope-filtered) | audit ring, `limit` 1-5000 |
+| `POST /api/operations/{name}` | Basic or session (+ CSRF on write) + operation permission + scope | validate (`dry_run`) or queue one catalogue operation |
+| `GET /api/commands/{id}` | Basic or session + `commands.read` + command scope | command state/result; `wait=0-25` holds for settlement |
+| `POST /mcp` | Basic or session + CSRF on write | stateless MCP JSON-RPC (initialize, ping, tools/list, tools/call, batches; GET/DELETE 405) |
+| `GET /commands/{id}/body` | session + `commands.read` + command scope | a result body as a download |
 | `GET /static/app.css` | none | the one stylesheet |
 | `POST /installations/{id}/fetch` | session + `commands.read` + scope + CSRF | queue one named read |
 | `POST /installations/{id}/servers` | session + `servers.create` + scope + CSRF | create a server |
@@ -239,25 +255,39 @@ Kinds: `enrolled`, `rotated`, `beat-refused`, `contract-too-new`, `conflict`,
 | `POST /keys/new` | session + `keys.issue` + unrestricted scope + CSRF | issue N keys with one label prefix |
 | `POST /keys/{id}/revoke` | session + `keys.revoke` + unrestricted scope + CSRF | revoke a key |
 
-`POST /api/register` is the only route without a session and the only one that
-can hold a connection open. Everything it answers is either `200` with work or a
+`POST /api/register` is the installation beat's own credential route and can
+hold a connection open. Everything it answers is either `200` with work or a
 credential, `204` with nothing, `400` for a body that is not a beat, `401` for a
 credential it cannot place, `409` for an identity mismatch, `413` for a body over
 1 MiB, or `426` for an `api_version` it does not speak.
 
-There is no JSON write API. Mutations travel through the pages' forms, which is
-where the CSRF token already is; a write API would be a second surface with the
-same guard and its own account scope to keep in step.
+The controller's centralized JSON API lives under `/api/*` and `/mcp`. Every
+REST route is declared in `api_routes.go` (method, pattern, handler, access rule,
+optional MCP tool); registration, authorization and `tools/list` all use that
+table. `api_auth.go` accepts `Authorization: Basic` (CSRF-exempt) or a session
+cookie, requiring `X-CSRF-Token` on cookie writes, and `Cache-Control: no-store`
+is set on every `/api/*` and `/mcp` response. Errors are
+`{"error":"sentence"}`. Every contract operation is one entry in
+`operationSpecs`; `forms.go` builds its request body for both the HTML form and
+`POST /api/operations/{name}` (literal paths in the route table), and `queueOp`
+is the final gate to the command queue. `/api/commands/{id}?wait=` polls the
+command store for up to 25 seconds; `/mcp` exposes the same operations as
+flattened MCP tools with annotations, JSON-RPC batches and the installation
+panel's tool names, and returns the same payloads. HTML mutations still use
+session cookies plus CSRF and are unchanged.
 
-Every non-public route passes `Server.authorize` before its handler. The table
-in `internal/server/authz.go` names the method, path pattern, permission,
-whether the `:id` installation must be in the account's scope, and whether the
-route needs an unrestricted account (join keys). The handler then reads the
-account from the request locals; `scopeFlags` turns the same permissions into
-the template's button flags, so a page never offers a form the middleware would
-refuse. `commandBody` resolves the command's installation for its scope check;
-the fleet, JSON and events handlers filter by `visibleInstallations` and
-`filterEventViews`; `fillCountsFor` counts only the installations in scope.
+Every non-public route passes `Server.authorize` before its handler. Session
+routes go through the cookie path; `/api/*` and `/mcp` go through `authorizeAPI`
+and never accept a session cookie. Page/form routes use `enforceAccess` and the
+allow list in `internal/server/authz.go`; `/api/*` routes use the access rule in
+`api_routes.go`. `/mcp` admits any authenticated account and each tool checks
+its own route's permission and scope inside the shared operation handler. The handler then reads the account from request locals;
+`scopeFlags` turns the same permissions into the template's button flags, so a
+page never offers a form the middleware would refuse. `commandBody` resolves the
+command's installation for its scope check; the fleet, API and events handlers
+filter by `visibleInstallations` and `filterEventViews`; `fillCountsFor` counts
+only the installations in scope. API auth/validation errors use
+`{"error":{"code","message"}}`; the beat keeps its original error shape.
 
 ## The beat pipeline
 
@@ -430,10 +460,12 @@ installation's `controllerRoutes`. A page names an operation (`server.start`),
 `queueOp` looks it up, checks the scope, substitutes the ids and queues it. There
 is no second list of endpoints in the templates and no route built from strings in
 a handler, so "what may a button do" is answerable by reading one table.
-`internal/server/surfaces.go` is the companion table for the contract: every
-operation is a form, a named read, or explicitly not offered, and `queueOp`
-refuses anything outside it. `commands.run` was retired with the free-form
-console; stored feature accounts carrying it are normalised to `commands.read`.
+`internal/server/operations.go` is the companion table for the contract: every
+operation is a form, a named read, or explicitly not offered, with its permission
+and API parameters, and `queueOp` refuses anything outside it. Forms, `/api/*`
+and `/mcp` all consume this one catalogue and the shared builders in `forms.go`.
+`commands.run` was retired with the free-form console; stored feature accounts
+carrying it are normalised to `commands.read`.
 
 
 ## Five pages per object, not one long page

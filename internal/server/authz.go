@@ -64,10 +64,6 @@ var accessRules = []accessRule{
 	rule(fiber.MethodGet, "/events", accounts.PermEventsView),
 	rule(fiber.MethodGet, "/commands/:id/body", accounts.PermCommandsRead, commandScoped()),
 
-	// JSON for scripts: the same login, scope-filtered.
-	rule(fiber.MethodGet, "/api/installations", accounts.PermFleetView),
-	rule(fiber.MethodGet, "/api/events", accounts.PermEventsView),
-
 	// Installation and server actions.
 	rule(fiber.MethodPost, "/installations/:id/fetch", accounts.PermCommandsRead, scoped()),
 	rule(fiber.MethodPost, "/installations/:id/servers", accounts.PermServersCreate, scoped()),
@@ -106,7 +102,7 @@ var accessRules = []accessRule{
 func publicPath(path string) bool {
 	switch path {
 	case "/status", "/static/app.css", "/static/icon.svg", "/favicon.ico",
-		setupPath, "/login", "/logout", "/theme", "/api/register":
+		setupPath, "/login", "/logout", "/theme", "/api/register", "/api/openapi.json":
 		return true
 	}
 	return false
@@ -119,6 +115,9 @@ func (s *Server) authorize(c fiber.Ctx) error {
 	if publicPath(c.Path()) {
 		return c.Next()
 	}
+	if apiPath(c.Path()) {
+		return s.authorizeAPI(c)
+	}
 	principal, ok := s.sessionPrincipal(c)
 	if !ok {
 		if strings.HasPrefix(c.Path(), "/api/") {
@@ -127,12 +126,27 @@ func (s *Server) authorize(c fiber.Ctx) error {
 		return c.Redirect().Status(fiber.StatusSeeOther).To("/login")
 	}
 	c.Locals(principalLocalKey, principal)
+	if err := s.enforceAccess(c, principal); err != nil {
+		return err
+	}
+	return c.Next()
+}
 
+// apiPath is the centralized, token-authenticated surface: the JSON API and
+// MCP. The installation beat (/api/register) and the OpenAPI document are
+// public and are caught by publicPath first.
+func apiPath(path string) bool {
+	return path == "/mcp" || strings.HasPrefix(path, "/api/")
+}
+
+// enforceAccess applies the route allow list to an already authenticated
+// principal, whether it came from a session cookie or HTTP Basic.
+func (s *Server) enforceAccess(c fiber.Ctx, principal accounts.Principal) error {
 	rule, params, matched := matchAccess(c.Method(), c.Path())
 	if !matched {
 		// No access-table entry: a path Fiber has no route for is a plain 404
 		// rather than a second answer the table would have to maintain.
-		return c.Next()
+		return nil
 	}
 	if rule.permission != ruleAny && !principal.Has(rule.permission) {
 		return fail(fiber.StatusForbidden, "this account may not call %s %s", c.Method(), c.Path())
@@ -151,7 +165,7 @@ func (s *Server) authorize(c fiber.Ctx) error {
 			return fail(fiber.StatusForbidden, "this account may not access that command's installation")
 		}
 	}
-	return c.Next()
+	return nil
 }
 
 func matchAccess(method, path string) (accessRule, map[string]string, bool) {

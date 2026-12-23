@@ -271,18 +271,25 @@ func TestScopedServerConfigEditsOnlyItsInstallation(t *testing.T) {
 	if strings.Contains(fleet, `href="/keys"`) || strings.Contains(fleet, `href="/events"`) || strings.Contains(fleet, `href="/users"`) {
 		t.Error("scoped editor's sidebar offers join keys, events or users")
 	}
-	_, rawInstalls := expect(t, client, http.MethodGet, "/api/installations", "", nil, http.StatusOK)
+	editorToken := basicAuth("edit-a", accountTestPassword)
+	api := apiTestClient(raw)
+	status, rawInstalls, _ := apiCall(t, api, http.MethodGet, "/api/installations", editorToken, nil)
+	if status != http.StatusOK {
+		t.Fatalf("scoped /api/installations = %d: %s", status, rawInstalls)
+	}
 	var installs struct {
 		Installations []struct {
 			ID string `json:"id"`
 		} `json:"installations"`
 	}
-	if err := json.Unmarshal([]byte(rawInstalls), &installs); err != nil || len(installs.Installations) != 1 || installs.Installations[0].ID != rowA {
+	if err := json.Unmarshal(rawInstalls, &installs); err != nil || len(installs.Installations) != 1 || installs.Installations[0].ID != rowA {
 		t.Errorf("scoped /api/installations = %s, want only %s", rawInstalls, rowA)
 	}
 	// The server_config role has no events.view at all.
 	expect(t, client, http.MethodGet, "/events", "", nil, http.StatusForbidden)
-	expect(t, client, http.MethodGet, "/api/events", "", nil, http.StatusForbidden)
+	if status, _, _ := apiCall(t, api, http.MethodGet, "/api/events", editorToken, nil); status != http.StatusForbidden {
+		t.Errorf("scoped /api/events = %d, want 403", status)
+	}
 
 	// Its own pages render the write forms it may use.
 	_, summary := expect(t, client, http.MethodGet, "/installations/"+rowA, "", nil, http.StatusOK)
@@ -503,9 +510,11 @@ func TestAccountManagementAndSessionInvalidation(t *testing.T) {
 	}
 	fresh, freshJar := newAccountBrowser(t, raw)
 	signInAccount(t, fresh, freshJar, "newbie", "updated-long-password")
-	_, rawInstalls := expect(t, fresh, http.MethodGet, "/api/installations", "", nil, http.StatusOK)
-	if !strings.Contains(rawInstalls, rowA) || strings.Contains(rawInstalls, rowB) {
-		t.Errorf("edited feature account /api/installations = %s, want only %s", rawInstalls, rowA)
+	newbieToken := basicAuth("newbie", "updated-long-password")
+	api := apiTestClient(raw)
+	status, rawInstalls, _ := apiCall(t, api, http.MethodGet, "/api/installations", newbieToken, nil)
+	if status != http.StatusOK || !strings.Contains(string(rawInstalls), rowA) || strings.Contains(string(rawInstalls), rowB) {
+		t.Errorf("edited feature account /api/installations = %d %s, want only %s", status, rawInstalls, rowA)
 	}
 	// clients.manage was granted, so it can add a client now on its own row.
 	freshCSRF := csrfOf(t, freshJar)
@@ -520,9 +529,9 @@ func TestAccountManagementAndSessionInvalidation(t *testing.T) {
 	}, http.StatusSeeOther)
 	viewer, viewerJar := newAccountBrowser(t, raw)
 	signInAccount(t, viewer, viewerJar, "newbie", "updated-long-password")
-	_, rawInstalls = expect(t, viewer, http.MethodGet, "/api/installations", "", nil, http.StatusOK)
-	if !strings.Contains(rawInstalls, rowA) || !strings.Contains(rawInstalls, rowB) {
-		t.Errorf("viewer after role change /api/installations = %s, want both rows", rawInstalls)
+	status, rawInstalls, _ = apiCall(t, api, http.MethodGet, "/api/installations", newbieToken, nil)
+	if status != http.StatusOK || !strings.Contains(string(rawInstalls), rowA) || !strings.Contains(string(rawInstalls), rowB) {
+		t.Errorf("viewer after role change /api/installations = %d %s, want both rows", status, rawInstalls)
 	}
 
 	// Disable: existing cookie and new logins are refused. Re-enable works.
@@ -659,17 +668,19 @@ func TestScopedViewerIsTrimmedToItsInstallation(t *testing.T) {
 	if strings.Contains(fleet, `href="/keys"`) {
 		t.Error("scoped viewer's sidebar offers the fleet-wide keys page")
 	}
-	_, rawInstalls := expect(t, client, http.MethodGet, "/api/installations", "", nil, http.StatusOK)
-	if !strings.Contains(rawInstalls, rowA) || strings.Contains(rawInstalls, rowB) {
-		t.Errorf("scoped viewer /api/installations = %s, want only %s", rawInstalls, rowA)
+	viewerToken := basicAuth("scoped-viewer", accountTestPassword)
+	api := apiTestClient(raw)
+	status, rawInstalls, _ := apiCall(t, api, http.MethodGet, "/api/installations", viewerToken, nil)
+	if status != http.StatusOK || !strings.Contains(string(rawInstalls), rowA) || strings.Contains(string(rawInstalls), rowB) {
+		t.Errorf("scoped viewer /api/installations = %d %s, want only %s", status, rawInstalls, rowA)
 	}
 	_, events := expect(t, client, http.MethodGet, "/events", "", nil, http.StatusOK)
 	if !strings.Contains(events, rowA) || strings.Contains(events, rowB) {
 		t.Error("scoped viewer's events page is not trimmed to its row")
 	}
-	_, rawEvents := expect(t, client, http.MethodGet, "/api/events", "", nil, http.StatusOK)
-	if !strings.Contains(rawEvents, rowA) || strings.Contains(rawEvents, rowB) {
-		t.Errorf("scoped viewer /api/events = %s, want only %s", rawEvents, rowA)
+	status, rawEvents, _ := apiCall(t, api, http.MethodGet, "/api/events", viewerToken, nil)
+	if status != http.StatusOK || !strings.Contains(string(rawEvents), rowA) || strings.Contains(string(rawEvents), rowB) {
+		t.Errorf("scoped viewer /api/events = %d %s, want only %s", status, rawEvents, rowA)
 	}
 
 	expect(t, client, http.MethodGet, "/installations/"+rowA, "", nil, http.StatusOK)
@@ -700,6 +711,15 @@ func TestEveryProtectedRouteHasAnAccessRule(t *testing.T) {
 			}
 		}
 		if publicPath(path) {
+			continue
+		}
+		if path == "/mcp" {
+			continue
+		}
+		if strings.HasPrefix(path, "/api/") {
+			if _, _, ok := matchAPIRoute(route.Method, path); !ok {
+				t.Errorf("route %s %s has no entry in the API route table", route.Method, route.Path)
+			}
 			continue
 		}
 		if _, _, ok := matchAccess(route.Method, path); !ok {

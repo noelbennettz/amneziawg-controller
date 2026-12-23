@@ -6,6 +6,7 @@ import (
 	"embed"
 	"fmt"
 	"html/template"
+	"sync"
 	"time"
 
 	"amneziawg-controller/internal/i18n"
@@ -57,6 +58,10 @@ type Server struct {
 	// refusals throttles the beat-refused event per source: a revoked box
 	// beats forever, and one event per beat would fill the ring.
 	refusals *throttle
+	// basicCache memoises recently verified HTTP Basic credentials so a script
+	// or MCP client polling the API does not pay argon2id on every request.
+	basicMu    sync.Mutex
+	basicCache map[string]basicCacheEntry
 }
 
 // New builds the server. It fails rather than starting with a template it
@@ -79,13 +84,14 @@ func New(cfg Config, st *store.Store, reg *registry.Registry) (*Server, error) {
 		tmpls[lang] = parsed
 	}
 	return &Server{
-		cfg:      cfg,
-		store:    st,
-		reg:      reg,
-		tmpls:    tmpls,
-		catalog:  catalog,
-		started:  time.Now(),
-		limiter:  newLimiter(5, 15*time.Minute),
-		refusals: &throttle{last: map[string]time.Time{}},
+		cfg:        cfg,
+		store:      st,
+		reg:        reg,
+		tmpls:      tmpls,
+		catalog:    catalog,
+		started:    time.Now(),
+		limiter:    newLimiter(5, 15*time.Minute),
+		refusals:   &throttle{last: map[string]time.Time{}},
+		basicCache: map[string]basicCacheEntry{},
 	}, nil
 }

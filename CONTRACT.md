@@ -273,10 +273,12 @@ for it: a beat already carries that document, and the installation page renders 
 from the beat.
 
 The controller does not render a button or form for every entry above:
-`internal/server/surfaces.go` names each route as a form, a named read, or not
+`internal/server/operations.go` names each route as a form, a named read, or not
 offered with its reason. The client editor's single `PUT` carries allowed IPs,
 I-settings, expiry and the counter reset; instance info and the inventory-backed
-lists come from the beat. The free-form request console was removed.
+lists come from the beat. The free-form request console was removed; the
+controller's own centralized JSON API (`/api/*`) and MCP endpoint (`/mcp`) use
+the same operation catalogue and only expose the form/read operations above.
 
 **Outside every scope, by the installation's decision:** `GET/PUT /api/settings`,
 `POST /api/settings/webhook/test`, `GET /api/system/audit-log`,

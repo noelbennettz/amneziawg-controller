@@ -33,6 +33,12 @@ to the controller, enrols with a join key, and then keeps the request open. The
 reply carries work — ordinary API requests the installation executes against
 itself and reports on the next beat.
 
+Every operation is also exposed through one centralized JSON API under `/api/*`
+and as MCP tools at `/mcp`, using the same operation catalogue and validation as
+the HTML forms. Scripts authenticate with HTTP Basic (the account username and
+password); browser clients use the session cookie plus `X-CSRF-Token`. Read
+`/api/openapi.json` or connect an MCP client to `/mcp` with the same credentials.
+
 The panel speaks English, Russian, French, Spanish, Simplified and Traditional
 Chinese. The browser's `Accept-Language` picks one; there is no switch to forget.
 

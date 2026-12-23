@@ -108,6 +108,7 @@ done
 ok "/status answers"
 check "an anonymous page is redirected" 303 "${BASE}/"
 check "the JSON API refuses an anonymous caller" 401 "${BASE}/api/installations"
+check "the public OpenAPI document" 200 "${BASE}/api/openapi.json"
 
 printf '== operator login\n'
 jar="$work/jar"
@@ -129,6 +130,10 @@ check "POST /keys/new" 200 -b "$jar" -c "$jar" -X POST \
 	--data-urlencode "hours=1" "${BASE}/keys/new"
 join_key=$(grep -o 'awgj_[A-Za-z0-9_-]*' "$work/body" | head -1)
 [ -n "$join_key" ] || fail "the issued key is not in the answer"
+check "the API identifies the Basic-auth account" 200 -u "admin:${PASSWORD}" "${BASE}/api/me"
+check "MCP initialize answers" 200 -X POST -H 'Content-Type: application/json' \
+	-u "admin:${PASSWORD}" \
+	--data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}' "${BASE}/mcp"
 [ "${#join_key}" -ge 32 ] || fail "the issued key is ${#join_key} characters; the installation refuses fewer than 32"
 printf '== enrolment\n'
 beat_body 4 0 >"$work/beat.json"
@@ -143,6 +148,7 @@ ok "a credential of ${#token} characters, retry after ${retry}s"
 printf '== the beat pipeline\n'
 check "a beat with the issued credential" 204 -X POST -H 'Content-Type: application/json' \
 	-H "Authorization: Bearer ${token}" --data @"$work/beat.json" "${BASE}/api/register"
+check "the API lists installations with Basic auth" 200 -u "admin:${PASSWORD}" "${BASE}/api/installations"
 
 beat_body 5 0 >"$work/newer.json"
 check "a beat from a newer contract" 426 -X POST -H 'Content-Type: application/json' \

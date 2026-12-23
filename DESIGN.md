@@ -161,26 +161,30 @@ fallback is a minute and the first minutes of standing are approximate. A box th
 really does go quiet is called `silent` five intervals late, which is deliberate:
 false alarms cost more than a late one.
 
-### D10 - Mutations travel through forms, not a JSON write API
+### D10 - One operation catalogue, forms for people and a REST/MCP API for scripts
 
-There is a JSON read API (`/api/installations`, `/api/events`) and no JSON write
-API: every change is a form POST with a double-submit CSRF token.
+Every contract operation has one declaration in `internal/server/operations.go`:
+its surface (form, named read, or not offered in the panel), permission, API
+parameters and optional MCP tool name. HTML mutations are form POSTs with a
+double-submit CSRF token; scripts and AI agents use the same operations through
+`/api/*` with HTTP Basic or a session cookie plus `X-CSRF-Token`, or through
+`/mcp`. All call the same body builders and `queueOp`, so validation, scope
+checks, command states and audit rows are shared.
 
-*Why:* the browser is the only client, the token is already in the page it came
-from, and a second write surface would be the same guard, the same scopes and no
-user. The route a command may reach is decided in one place (`scopeOf`), not in
-an API and a page.
+*Why:* one catalogue removes the drift a second free-form request console or a
+second API for AI clients causes. The API is an operation call, not a
+method/path/body envelope, so it cannot name a route outside the contract's
+allow list. The asynchronous command model is honest: the panel cannot dial an
+installation, so every write waits for the box's next beat. `dry_run` lets a
+caller validate without queueing, and `GET /api/commands/{id}?wait=` gives a
+near-synchronous read without hiding the eventual timeout or failure.
 
-*Cost:* scripting the panel means either driving its forms or speaking the beat
-protocol directly, which is what `scripts/e2e.sh` does. A JSON write API is a
-small, additive change if something ever needs it.
-
-A free-form request console was built and then removed: it duplicated every
-form as raw method, path and JSON while leaving the forms incomplete, so the
-two surfaces drifted and the console was the only way to reach the rest. The
-panel now declares each operation as a form, a named read, or not offered
-(`internal/server/surfaces.go`), and the controls mirror the request semantics
-they expose.
+*Cost:* a new operation must be added to the catalogue (and its parameters
+documented) before either a form or an API client can use it. The retired
+free-form console is gone on purpose: two write surfaces with different
+vocabularies cost more maintenance than they saved. The REST and MCP routes stay
+in one table (`api_routes.go`); a route without an MCP tool is REST-only by
+explicit choice (download/config/instance routes).
 
 ## The operator's flows
 

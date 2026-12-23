@@ -142,12 +142,11 @@ func TestTheSidebarCountsMatchTheTable(t *testing.T) {
 		t.Errorf("the fleet page does not report three installations")
 	}
 
-	resp, err = client.Get("http://panel/api/installations")
-	if err != nil {
-		t.Fatalf("GET /api/installations: %v", err)
+	token := basicAuth("admin", "correct-horse-battery")
+	status, payload, _ := apiCall(t, apiTestClient(raw), http.MethodGet, "/api/installations", token, nil)
+	if status != http.StatusOK {
+		t.Fatalf("GET /api/installations = %d: %s", status, payload)
 	}
-	payload, _ := io.ReadAll(resp.Body)
-	resp.Body.Close()
 	if got := strings.Count(string(payload), `"instance_id"`); got != 3 {
 		t.Errorf("/api/installations lists %d rows, want 3", got)
 	}
