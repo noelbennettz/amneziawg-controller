@@ -40,12 +40,14 @@ when scoped, only its installations: `users.manage` is reserved to super
 administrators, join keys are fleet-wide and closed to scoped accounts, and a
 `commands.read` account can queue the named reads (including client `.conf`
 bodies) for its own installations, so that permission is the one to leave off a
-custom account that should not see configs.
+custom account that should not see configs. Every authenticated page and download
+answers `Cache-Control: no-store`; only the two static assets are cacheable.
 
 What the service is **not** trusted with, by construction:
 
-- **Tunnel keys at rest.** A `.conf` travels through a command result and is
-  never written to the volume. The inventory in a beat has nowhere to put a
+- **Tunnel keys at rest.** A `.conf` travels through a command request or result
+  body that lives in memory only and is never written to the volume
+  (`state.json` omits both bodies). The inventory in a beat has nowhere to put a
   private key or a preshared key — the types have no such field.
 - **Installation credentials in the clear.** Only `sha256` and an eight-character
   prefix are stored. A stolen volume yields a list of boxes and a hash each.
@@ -62,16 +64,17 @@ response they are given.
 
 | Attack | Answer |
 |--------|--------|
-| Password guessing | argon2id at 19 MiB / t=2 / p=1 for the built-in operator and every managed account, so each attempt costs the attacker time and the service memory; five failures from one address inside fifteen minutes block it, a password `reset-password` or an operator chooses is at least twelve characters, and a setup token is 256 bits; only digests and argon2id hashes are stored |
+| Password guessing | argon2id at 19 MiB / t=2 / p=1 for the built-in operator and every managed account, so each attempt costs the attacker time and the service memory; five failures for one source-and-account pair inside fifteen minutes block further guesses for that pair (a different account signing in does not reset it), and thirty failures from one source across any accounts block that source; concurrent derivations are bounded by a four-slot semaphore so a burst cannot exhaust memory; a password `reset-password` or an operator chooses is at least twelve characters, and a setup token is 256 bits; unknown usernames verify a standard-cost dummy hash so timing matches a managed account; only digests and argon2id hashes are stored; current-password checks on `/account/password` and `/api/me/password` share the same per-account budget |
+| Login or setup flooding | failed login/setup events are throttled per source and detail like beat refusals, so an unauthenticated flood cannot fill the 5000-line event ring or force an O(5000) copy per request |
 | Credential stuffing against the beat | uniform `401`, constant-time hash comparison, per-source throttle, one event per refusal |
 | A leaked join key | single use, expires, counted per newly bound `instance_id`; a used key is worthless |
 | Cross-site request forgery | double-submit cookie on every session route that changes state; the beat carries no cookie and needs none |
 | Clickjacking, injected script | `X-Frame-Options: DENY`, CSP `default-src 'none'` with no script source at all and `style-src 'self'`, no `unsafe-inline` |
-| Session theft | `HttpOnly`, `SameSite=Lax`, `Secure` over TLS, signed with `secret.key`, 12-hour lifetime; a managed cookie also carries the account id and session version, so editing, disabling or deleting the account ends its cookies from the next request, and recreating a username cannot revive an old one |
+| Session theft | `HttpOnly`, `SameSite=Lax`, `Secure` over TLS with `__Host-` cookie names on HTTPS, signed with `secret.key`, 12-hour lifetime; a managed cookie also carries the account id and session version, the built-in cookie carries the operator session version, so logout ends every session of that account, a changed operator password ends the operator's sessions, editing, disabling or deleting an account ends its cookies from the next request, and recreating a username cannot revive an old one |
 | Body-flood on the beat | 1 MiB limit, `413`, one event |
-| A stolen volume | join-key/credential hashes, account argon2id hashes, account roles/scopes and inventory (names and addresses, no tunnel keys) |
+| A stolen volume | join-key/credential hashes, account argon2id hashes, account roles/scopes and inventory (names and addresses, no tunnel keys, no command bodies) |
 | A CSRF request against `/api/*` or `/mcp` | cookie-authenticated writes require the `X-CSRF-Token` echo header; Basic credentials are non-ambient and exempt, as in the installation panel; forms keep the double-submit CSRF field |
-| A stolen cookie / leaked Basic credential | `HttpOnly`, `SameSite=Lax`, signed session cookie; session version invalidation on account edit; Basic verification is cached only briefly and the cached principal is tied to the live account/session version |
+| A stolen cookie / leaked Basic credential | `HttpOnly`, `SameSite=Lax`, `__Host-` names on HTTPS, signed session cookie; session version invalidation on account edit; Basic verification is cached only briefly and the cached principal is tied to the live account/session version |
 | Replaying a command | the installation runs an id once; the controller's re-offer is deliberate and harmless |
 | One installation impersonating another | the credential maps to one row and one `instance_id`; a mismatch is `409`, not an update |
 | Summoning an unknown box | there is nothing to summon: the controller never dials |
@@ -87,23 +90,28 @@ response they are given.
    start; the switch is refused beside a TLS mode. A password shorter than
    twelve characters, or `changeme`, is refused: the built-in account reaches
    the whole fleet, and managed accounts use the same floor.
-4. **Trust `X-Forwarded-For` only when `CONTROLLER_TRUST_PROXY=true`**, or the
-   throttle becomes a way to evade itself.
+4. **Trust `X-Forwarded-For` and `X-Forwarded-Proto` only when
+   `CONTROLLER_TRUST_PROXY=true`**, and read the rightmost hop the proxy
+   appended, or the throttle and Secure-cookie decision become ways for a client
+   to spoof the source.
 5. **Hash before comparing, and compare in constant time.**
 6. **Bound the parameters of an argon2id verification** read from a stored hash:
    a hash that asks for 4 GiB must be refused, not run.
 7. **A failed command is not a retry.** Retrying an action that already ran is
    how a "stop" becomes a "start".
 8. **`state.json` is a credential store.** Any export of it is as sensitive as
-   the volume; `DOCS.md` says so where an operator backs it up.
+   the volume; `DOCS.md` says so where an operator backs it up. Command request
+   and result bodies (which can carry `.conf` private keys) stay in memory and
+   are excluded from serialization.
 9. **A string from the HTTP layer is copied before it is stored.** fiber and
    fasthttp hand out strings that alias the connection's buffer; a queued
    command whose path was not copied was rewritten by the next request on that
-   connection, which is a bug this project shipped once and then fixed.
+   connection, which is a bug this project shipped once and then fixed. Submitted
+   login names and path ids written into events are copied for the same reason.
 10. **Authorization is an allow list, checked before the handler.** Every
     non-public route has an entry naming its permission, and installation routes
-    also check the account's scope; list, JSON, event and count answers are
-    trimmed to that scope. Every queued operation comes from the one catalogue in
+    also check the account's scope; HEAD follows the GET rule; list, JSON, event
+    and count answers are trimmed to that scope. Every queued operation comes from the one catalogue in
     `internal/server/operations.go`; forms, `/api/*` and `/mcp` share builders
     and permission checks, so a form or API call cannot bypass its operation's
     permission, and the retired `commands.run` grants nothing new. `/mcp` is a
@@ -112,6 +120,10 @@ response they are given.
     and key management stay with super administrators; managed usernames and
     passwords follow the same validation as the built-in operator's name and
     floor.
+11. **Throttle unauthenticated failure events.** Failed login and setup attempts
+    share the event throttle with beat refusals, and argon2id work is bounded by
+    the login budgets and a small verification semaphore, so a flood cannot bury
+    the audit ring or exhaust memory.
 
 ## Deletion, revocation and backups
 

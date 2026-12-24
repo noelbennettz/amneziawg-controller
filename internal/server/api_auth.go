@@ -27,6 +27,9 @@ type basicCacheEntry struct {
 const basicCacheTTL = 2 * time.Minute
 
 func basicCredentials(header string) (user, pass string, ok bool) {
+	if len(header) > 8192 {
+		return "", "", false
+	}
 	parts := strings.SplitN(strings.TrimSpace(header), " ", 2)
 	if len(parts) != 2 || !strings.EqualFold(parts[0], "Basic") {
 		return "", "", false
@@ -53,7 +56,8 @@ func (s *Server) cachedBasicPrincipal(key string) (accounts.Principal, bool) {
 	}
 	p := entry.principal
 	if p.Builtin {
-		if !strings.EqualFold(p.Username, s.userName()) {
+		operator := s.store.Operator()
+		if !strings.EqualFold(p.Username, s.userName()) || p.SessionVersion != operator.SessionVersion {
 			return accounts.Principal{}, false
 		}
 		return p, true
@@ -87,16 +91,19 @@ func (s *Server) basicPrincipal(c fiber.Ctx) (accounts.Principal, error) {
 		return principal, nil
 	}
 	source := s.clientIP(c)
-	if !s.limiter.allowed(source) {
+	budget := loginBudgetKey(source, user)
+	sourceBudget := sourceBudgetKey(source)
+	if !s.limiter.allowed(budget) || !s.sourceLimiter.allowed(sourceBudget) {
 		return accounts.Principal{}, fail(fiber.StatusUnauthorized, "authentication required")
 	}
 	principal, ok := s.verifyLogin(user, pass)
 	if !ok {
-		s.limiter.failed(source)
-		s.store.AddEvent(store.Event{Kind: store.EventLoginFailed, IP: source})
+		s.limiter.failed(budget)
+		s.sourceLimiter.failed(sourceBudget)
+		s.throttledEvent(source, store.Event{Kind: store.EventLoginFailed, IP: source})
 		return accounts.Principal{}, fail(fiber.StatusUnauthorized, "authentication required")
 	}
-	s.limiter.succeeded(source)
+	s.limiter.succeeded(budget)
 	s.cacheBasicPrincipal(key, principal)
 	return principal, nil
 }
@@ -127,7 +134,7 @@ func (s *Server) authorizeAPI(c fiber.Ctx) error {
 		switch c.Method() {
 		case fiber.MethodGet, fiber.MethodHead, fiber.MethodOptions:
 		default:
-			want := c.Cookies(csrfCookie)
+			want := c.Cookies(s.csrfCookieName(c))
 			got := c.Get(csrfHeader)
 			if want == "" || got == "" || subtle.ConstantTimeCompare([]byte(want), []byte(got)) != 1 {
 				return fail(fiber.StatusForbidden, "missing or invalid CSRF token")
@@ -165,6 +172,9 @@ func (s *Server) authorizeAPI(c fiber.Ctx) error {
 
 // matchAPIRoute finds the declared route and its path parameters.
 func matchAPIRoute(method, path string) (apiRoute, map[string]string, bool) {
+	if method == fiber.MethodHead {
+		method = fiber.MethodGet
+	}
 	for _, route := range apiRoutes() {
 		if route.Method != method {
 			continue

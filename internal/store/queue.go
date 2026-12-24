@@ -39,7 +39,7 @@ func (s *Store) QueueCommand(rowID, method, path, body, label, actor string) (Co
 		return Command{}, errors.New("a command is GET, POST, PUT or DELETE")
 	}
 	path = strings.Clone(strings.TrimSpace(path))
-	if !strings.HasPrefix(path, "/api/") || strings.Contains(path, "..") {
+	if !strings.HasPrefix(path, "/api/") || strings.Contains(path, "..") || !safeCommandPath(path) {
 		return Command{}, errors.New("a command path is a path of the installation's own API, starting /api/")
 	}
 
@@ -57,6 +57,7 @@ func (s *Store) QueueCommand(rowID, method, path, body, label, actor string) (Co
 		Method:       method,
 		Path:         path,
 		Body:         body,
+		HasBody:      body != "",
 		Label:        label,
 		Actor:        actor,
 		CreatedAt:    now,
@@ -67,6 +68,19 @@ func (s *Store) QueueCommand(rowID, method, path, body, label, actor string) (Co
 	s.touch()
 	s.addEventLocked(Event{At: now, Kind: EventCommandQueued, Installation: rowID, Actor: actor, Detail: method + " " + path})
 	return *cmd, nil
+}
+
+// safeCommandPath refuses query, fragment, backslash and control characters:
+// the installation's route table matches a plain path, and anything that could
+// end or rewrite that path is not one of its routes.
+func safeCommandPath(path string) bool {
+	for i := 0; i < len(path); i++ {
+		c := path[i]
+		if c <= 0x20 || c == 0x7f || c == '?' || c == '#' || c == '\\' {
+			return false
+		}
+	}
+	return true
 }
 
 // ClaimBatch hands a waiting beat the oldest commands of its row and marks them
@@ -137,11 +151,12 @@ func (s *Store) ApplyResults(rowID string, results []contract.ControllerResult) 
 			continue
 		}
 		cmd.Result = &Result{
-			Status:    result.Status,
-			Body:      result.Body,
-			Truncated: result.Truncated,
-			Error:     result.Error,
-			At:        now,
+			Status:      result.Status,
+			Body:        result.Body,
+			BodyPresent: result.Body != "",
+			Truncated:   result.Truncated,
+			Error:       result.Error,
+			At:          now,
 		}
 		kind := EventCommandAcked
 		detail := cmd.Method + " " + cmd.Path

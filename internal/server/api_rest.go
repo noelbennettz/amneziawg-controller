@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"io"
 	"runtime"
 	"strconv"
 	"strings"
@@ -22,6 +23,10 @@ func decodeAPIJSON(raw []byte, dst any) error {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 	if err := dec.Decode(dst); err != nil {
+		return fail(fiber.StatusBadRequest, "the body is not valid JSON")
+	}
+	var extra any
+	if err := dec.Decode(&extra); err != io.EOF {
 		return fail(fiber.StatusBadRequest, "the body is not valid JSON")
 	}
 	return nil
@@ -97,6 +102,12 @@ func (s *Server) invokeAPIOperation(c fiber.Ctx, principal accounts.Principal, o
 	}
 	if op.HasClient() && cid == "" {
 		return nil, 0, fail(fiber.StatusBadRequest, "%s needs a client_id", op.Label)
+	}
+	if op.HasServer() && !validPathID(sid) {
+		return nil, 0, fail(fiber.StatusBadRequest, "%q is not a valid server_id", sid)
+	}
+	if op.HasClient() && !validPathID(cid) {
+		return nil, 0, fail(fiber.StatusBadRequest, "%q is not a valid client_id", cid)
 	}
 	for _, param := range spec.Params {
 		if !param.Required {

@@ -453,6 +453,9 @@ func TestFeatureAccountUsesOnlySelectedPermissions(t *testing.T) {
 	if !strings.Contains(body, "awgj_") {
 		t.Error("scoped keys.issue rotation returned no key")
 	}
+	if strings.Contains(body, "edge-b") {
+		t.Error("scoped rotation response listed another installation's join key")
+	}
 	expect(t, rotClient, http.MethodPost, "/installations/"+rowB+"/rotate", rotCSRF, url.Values{}, http.StatusForbidden)
 }
 

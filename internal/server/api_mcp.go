@@ -21,6 +21,10 @@ import (
 
 var mcpProtocolVersions = []string{"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"}
 
+// mcpBatchLimit bounds one JSON-RPC batch so a single 1 MiB request cannot
+// fan out into hundreds of queued commands.
+const mcpBatchLimit = 100
+
 const (
 	mcpName         = "amneziawg-controller"
 	mcpInstructions = "Tools call the controller's REST operations as the signed-in account: permissions and installation scope apply exactly as they do in the API. Config and link reads return private keys or connection secrets; treat their output as sensitive. Operations are asynchronous: queue one, then poll GET /api/commands/{id} (with optional wait) for the installation's answer. Authenticate with HTTP Basic or a session cookie plus X-CSRF-Token."
@@ -167,6 +171,9 @@ func (s *Server) apiMCP(c fiber.Ctx) error {
 		if len(items) == 0 {
 			return c.Status(fiber.StatusOK).JSON(rpcErrorResponse(json.RawMessage("null"), rpcInvalidRequest, "invalid request: empty batch"))
 		}
+		if len(items) > mcpBatchLimit {
+			return c.Status(fiber.StatusBadRequest).JSON(rpcErrorResponse(json.RawMessage("null"), rpcInvalidRequest, "invalid request: batch is too large"))
+		}
 		responses := make([]rpcResponse, 0, len(items))
 		for _, item := range items {
 			resp, notification := s.handleMCPRPC(c, item)
@@ -250,6 +257,16 @@ func (s *Server) mcpToolsCall(c fiber.Ctx, params json.RawMessage) (mcpCallResul
 	principal, ok := s.principal(c)
 	if !ok {
 		return mcpToolError(fiber.StatusUnauthorized, "authentication required"), nil
+	}
+	// Every tool carries the access rule of the REST route it mirrors. The
+	// operation tools check permission and scope again inside
+	// invokeAPIOperation (which resolves the installation), but account tools
+	// exist only here, so this gate is their whole permission check.
+	if route.Access.Permission != "" && !principal.Has(route.Access.Permission) {
+		return mcpToolErrorFrom(fail(fiber.StatusForbidden, "this account may not call tool %s", route.Tool.Name)), nil
+	}
+	if route.Access.AllInstallations && !principal.AllInstallations() {
+		return mcpToolErrorFrom(fail(fiber.StatusForbidden, "this account is limited to selected installations and may not call tool %s", route.Tool.Name)), nil
 	}
 	if route.Operation != "" {
 		instID, sid, cid, dryRun, err := mcpOperationTargets(input)

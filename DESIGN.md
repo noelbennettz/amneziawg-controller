@@ -174,8 +174,12 @@ checks, command states and audit rows are shared.
 *Why:* one catalogue removes the drift a second free-form request console or a
 second API for AI clients causes. The API is an operation call, not a
 method/path/body envelope, so it cannot name a route outside the contract's
-allow list. The asynchronous command model is honest: the panel cannot dial an
-installation, so every write waits for the box's next beat. `dry_run` lets a
+allow list; server and client ids must be single path segments so an id cannot
+redirect the request to another route, and every MCP tool applies the same
+route access rule (including `users.manage` for account tools) before it runs.
+The asynchronous command model is honest: the panel cannot dial an
+installation, so every write waits for the box's next beat. Command request and
+result bodies stay in memory only, never in `state.json`. `dry_run` lets a
 caller validate without queueing, and `GET /api/commands/{id}?wait=` gives a
 near-synchronous read without hiding the eventual timeout or failure.
 

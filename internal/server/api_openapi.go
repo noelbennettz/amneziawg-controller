@@ -15,8 +15,8 @@ func (s *Server) apiOpenAPI(c fiber.Ctx) error {
 	opNames := make([]string, 0, len(contract.Ops))
 	paths := map[string]any{
 		"/api/me": map[string]any{"get": map[string]any{
-			"operationId": "me", "summary": "The account behind this token",
-			"responses": map[string]any{"200": map[string]any{"description": "Identity, permissions, scope and token label"}},
+			"operationId": "me", "summary": "The account behind the request",
+			"responses": map[string]any{"200": map[string]any{"description": "Identity, permissions and scope"}},
 		}},
 		"/api/installations": map[string]any{"get": map[string]any{
 			"operationId": "list_installations", "summary": "List installations visible to this account",
@@ -56,7 +56,7 @@ func (s *Server) apiOpenAPI(c fiber.Ctx) error {
 			"responses": map[string]any{"200": map[string]any{"description": "Command state and optional result"}, "404": map[string]any{"description": "Not found"}},
 		}},
 		"/api/openapi.json": map[string]any{"get": map[string]any{
-			"operationId": "openapi", "summary": "This document", "responses": map[string]any{"200": map[string]any{"description": "OpenAPI 3.1 JSON"}},
+			"operationId": "openapi", "summary": "This document", "security": []any{}, "responses": map[string]any{"200": map[string]any{"description": "OpenAPI 3.1 JSON"}},
 		}},
 		"/mcp": map[string]any{"post": map[string]any{
 			"operationId": "mcp", "summary": "MCP Streamable HTTP endpoint (JSON-RPC 2.0, Basic or session auth)",
@@ -119,18 +119,19 @@ func (s *Server) apiOpenAPI(c fiber.Ctx) error {
 		"paths": paths,
 		"components": fiber.Map{
 			"securitySchemes": fiber.Map{
-				"bearerAuth": fiber.Map{"type": "http", "scheme": "bearer"},
+				"basicAuth": fiber.Map{"type": "http", "scheme": "basic"},
+				"sessionCSRF": fiber.Map{
+					"type": "apiKey", "in": "header", "name": csrfHeader,
+					"description": "Session-cookie authentication also needs X-CSRF-Token matching the CSRF cookie (__Host-awgc_csrf over HTTPS, awgc_csrf on plain HTTP) on POST/PUT/DELETE.",
+				},
 			},
 			"schemas": fiber.Map{
-				"Error": fiber.Map{"type": "object", "properties": fiber.Map{
-					"error": fiber.Map{"type": "object", "properties": fiber.Map{
-						"code":    fiber.Map{"type": "string"},
-						"message": fiber.Map{"type": "string"},
-					}},
+				"Error": fiber.Map{"type": "object", "required": []string{"error"}, "properties": fiber.Map{
+					"error": fiber.Map{"type": "string"},
 				}},
 			},
 		},
-		"security":     []any{map[string]any{"bearerAuth": []string{}}},
+		"security":     []any{map[string]any{"basicAuth": []string{}}},
 		"x-operations": opNames,
 	})
 }

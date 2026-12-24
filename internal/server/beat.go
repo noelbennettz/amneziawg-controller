@@ -122,8 +122,9 @@ type throttle struct {
 	last map[string]time.Time
 }
 
-// throttledEvent writes a beat-refused event unless this source produced one
-// inside the window.
+// throttledEvent writes a beat-refused or login-failed event unless the same
+// source produced the same kind inside the window. Login and beat failures share
+// the rule because both are unauthenticated surfaces an attacker can flood.
 func (s *Server) throttledEvent(source string, event store.Event) {
 	if s.refusals == nil {
 		return

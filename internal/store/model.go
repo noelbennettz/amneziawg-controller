@@ -47,6 +47,7 @@ type state struct {
 type Operator struct {
 	User           string  `json:"user"`
 	PasswordHash   string  `json:"password_hash"`
+	SessionVersion uint64  `json:"session_version,omitempty"`
 	UpdatedAt      float64 `json:"updated_at"`
 	SetupExpires   float64 `json:"setup_expires,omitempty"`
 	SetupTokenHash string  `json:"setup_token_sha256,omitempty"`
@@ -109,7 +110,11 @@ type JoinKey struct {
 	ExpiresAt float64 `json:"expires_at"`
 	MaxUses   int     `json:"max_uses"`
 	Uses      int     `json:"uses"`
-	RevokedAt float64 `json:"revoked_at,omitempty"`
+	// BoundInstance, when set, is the installation this key may enrol or
+	// rotate. It keeps a rotation key issued from a scoped installation from
+	// becoming a fleet-wide join key.
+	BoundInstance string  `json:"bound_instance,omitempty"`
+	RevokedAt     float64 `json:"revoked_at,omitempty"`
 	// Installations names the instance_ids this key enrolled. Use counting is
 	// per newly bound instance_id, so the same box re-enrolling from a restored
 	// volume does not burn a second use - and a used key stays dead for

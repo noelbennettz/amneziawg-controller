@@ -42,6 +42,18 @@ func HashPassword(password string) (string, error) {
 		base64.RawStdEncoding.EncodeToString(key)), nil
 }
 
+// verifyPassword is the one path to argon2id verification inside a request. A
+// small semaphore bounds how many 19 MiB derivations can run at once, so a burst
+// of concurrent login attempts cannot exhaust memory while the limiter catches
+// up.
+func (s *Server) verifyPassword(stored, password string) (bool, error) {
+	if s.verifySem != nil {
+		s.verifySem <- struct{}{}
+		defer func() { <-s.verifySem }()
+	}
+	return VerifyPassword(stored, password)
+}
+
 // VerifyPassword checks a password against a stored PHC string, refusing a hash
 // whose parameters exceed the ceilings above.
 func VerifyPassword(stored, password string) (bool, error) {

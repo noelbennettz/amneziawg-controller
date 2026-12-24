@@ -8,7 +8,8 @@ func (s *Store) EventsFor(rowID string, limit int) []Event {
 	defer s.mu.Unlock()
 
 	out := make([]Event, 0, limit)
-	for i := len(s.data.Events) - 1; i >= 0 && len(out) < limit; i-- {
+	// s.data.Events is newest-first; keep that order and stop at limit.
+	for i := 0; i < len(s.data.Events) && len(out) < limit; i++ {
 		event := s.data.Events[i]
 		if event.Installation != rowID {
 			continue

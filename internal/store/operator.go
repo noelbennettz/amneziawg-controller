@@ -14,8 +14,19 @@ func (s *Store) SetOperatorPassword(user, hash string) {
 	defer s.mu.Unlock()
 	s.data.Operator.User = user
 	s.data.Operator.PasswordHash = hash
+	s.data.Operator.SessionVersion++
 	s.data.Operator.SetupExpires = 0
 	s.data.Operator.SetupTokenHash = ""
+	s.data.Operator.UpdatedAt = s.clock()
+	s.touch()
+}
+
+// EndOperatorSessions advances the operator's session version so every signed
+// cookie issued for the built-in login stops verifying.
+func (s *Store) EndOperatorSessions() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.data.Operator.SessionVersion++
 	s.data.Operator.UpdatedAt = s.clock()
 	s.touch()
 }
@@ -64,6 +75,7 @@ func (s *Store) ResetPassword(hash string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.data.Operator.PasswordHash = hash
+	s.data.Operator.SessionVersion++
 	s.data.Operator.SetupTokenHash = ""
 	s.data.Operator.SetupExpires = 0
 	s.data.Operator.UpdatedAt = s.clock()

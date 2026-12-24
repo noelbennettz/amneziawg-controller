@@ -30,6 +30,12 @@ func (s *Server) queueOp(c fiber.Ctx, row store.Installation, opName, sid, cid, 
 	if op.HasClient() && cid == "" {
 		return store.Command{}, fail(fiber.StatusBadRequest, "%s needs a client", op.Label)
 	}
+	if op.HasServer() && !validPathID(sid) {
+		return store.Command{}, fail(fiber.StatusBadRequest, "%q is not a valid server id", sid)
+	}
+	if op.HasClient() && !validPathID(cid) {
+		return store.Command{}, fail(fiber.StatusBadRequest, "%q is not a valid client id", cid)
+	}
 	if !hasScope(row.Scopes, op.Scope) {
 		return store.Command{}, fail(fiber.StatusForbidden,
 			"%s's credential does not reach %q (it has %s)", row.Name, op.Scope, joinStrings(row.Scopes))
@@ -44,6 +50,26 @@ func (s *Server) queueOp(c fiber.Ctx, row store.Installation, opName, sid, cid, 
 	}
 	s.reg.Notify(row.ID)
 	return cmd, nil
+}
+
+// validPathID keeps an id a single URL path segment. The path builder
+// substitutes it unchanged into the installation's route, so a slash, query,
+// fragment, percent escape or control character would let one operation reach
+// another route.
+func validPathID(id string) bool {
+	if id == "" || id == "." || len(id) > 256 || strings.Contains(id, "..") {
+		return false
+	}
+	for i := 0; i < len(id); i++ {
+		c := id[i]
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9':
+		case c == '-', c == '_', c == '.', c == '~':
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 // guarded wraps the three checks every page action makes: a session, the CSRF

@@ -2,7 +2,7 @@ name: Build and Push Docker Image
 
 # Runs on every push to the default branch and publishes two tags: `latest`,
 # which always points at the newest commit on main, and the date the build was
-# made (`2026.12.09`), which does not move again. Pinning the dated tag is how an
+# made (`2026.12.24`), which does not move again. Pinning the dated tag is how an
 # upgrade becomes a decision instead of a restart.
 on:
   push:

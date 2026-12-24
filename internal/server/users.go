@@ -355,9 +355,15 @@ func (s *Server) changeOwnPassword(c fiber.Ctx) error {
 	if !ok {
 		return fail(fiber.StatusUnauthorized, "sign in first")
 	}
-	if verified, err := VerifyPassword(user.PasswordHash, c.FormValue("current_password")); err != nil || !verified {
+	budget := passwordBudgetKey(s.clientIP(c), user.ID)
+	if !s.limiter.allowed(budget) {
+		return fail(fiber.StatusTooManyRequests, "too many failed attempts; try again later")
+	}
+	if verified, err := s.verifyPassword(user.PasswordHash, c.FormValue("current_password")); err != nil || !verified {
+		s.limiter.failed(budget)
 		return fail(fiber.StatusForbidden, "the current password is incorrect")
 	}
+	s.limiter.succeeded(budget)
 	password := c.FormValue("new_password")
 	if err := accounts.ValidatePassword(password); err != nil {
 		return fail(fiber.StatusBadRequest, "%s", err.Error())
@@ -399,22 +405,27 @@ func (s *Server) verifyLogin(username, password string) (accounts.Principal, boo
 		if operator.PasswordHash == "" {
 			return accounts.Principal{}, false
 		}
-		if verified, err := VerifyPassword(operator.PasswordHash, password); err == nil && verified {
-			return accounts.BuiltinPrincipal(username), true
+		if verified, err := s.verifyPassword(operator.PasswordHash, password); err == nil && verified {
+			principal := accounts.BuiltinPrincipal(username)
+			principal.SessionVersion = operator.SessionVersion
+			return principal, true
 		}
 		return accounts.Principal{}, false
 	}
 	if user, ok := s.store.AccountByName(username); ok {
-		verified, err := VerifyPassword(user.PasswordHash, password)
+		verified, err := s.verifyPassword(user.PasswordHash, password)
 		if err != nil || !verified || user.Disabled {
 			return accounts.Principal{}, false
 		}
 		return user.Principal(), true
 	}
-	// Unknown names still spend one derivation against the built-in hash, so
-	// response time does not tell a guesser which managed names exist.
-	if operator.PasswordHash != "" {
-		_, _ = VerifyPassword(operator.PasswordHash, password)
+	// Unknown names still spend one standard-cost derivation against a dummy
+	// hash, so response time matches a managed account and does not tell a
+	// guesser which names exist.
+	if s.dummyHash != "" {
+		_, _ = s.verifyPassword(s.dummyHash, password)
+	} else if operator.PasswordHash != "" {
+		_, _ = s.verifyPassword(operator.PasswordHash, password)
 	}
 	return accounts.Principal{}, false
 }

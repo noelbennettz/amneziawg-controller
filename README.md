@@ -160,7 +160,6 @@ volume, and with it every installation row, join key and credential.
 | [CONTRACT.md](CONTRACT.md) | the wire protocol as the installations speak it today (`api_version` 4) |
 | [SECURITY.md](SECURITY.md) | what this service is trusted with, and the rules that keep that trust earned |
 | [AGENTS.md](AGENTS.md) | the conventions an implementation follows, and the stack carried over |
-| [PROGRESS.md](PROGRESS.md) | where the work stands today, and the exact next step |
 
 ## Licence
 

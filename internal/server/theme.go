@@ -59,10 +59,16 @@ func (s *Server) toggleTheme(c fiber.Ctx) error {
 
 // safeBack keeps a return path on this site. A form that carries its own
 // destination is a redirect an attacker would otherwise get to choose: an
-// absolute URL or a protocol-relative one leaves the panel entirely.
+// absolute URL, a protocol-relative one or a control character a browser strips
+// to one leaves the panel entirely.
 func safeBack(raw, fallback string) string {
 	if !strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") || strings.Contains(raw, "\\") {
 		return fallback
+	}
+	for i := 0; i < len(raw); i++ {
+		if raw[i] < 0x20 || raw[i] == 0x7f {
+			return fallback
+		}
 	}
 	return raw
 }

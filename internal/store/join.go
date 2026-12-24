@@ -72,6 +72,43 @@ func (s *Store) IssueJoinKeys(count int, label string, maxUses int, lifetimeSeco
 	return issued, nil
 }
 
+// IssueRotationKey issues one single-use key bound to the installation with
+// instanceID. Unlike a batch join key it cannot enrol a different box, so a
+// scoped account that may rotate its own installation cannot mint a fleet-wide
+// key through that route.
+func (s *Store) IssueRotationKey(instanceID, label string, lifetimeSeconds float64, actor string) (IssuedKey, error) {
+	if instanceID == "" {
+		return IssuedKey{}, errors.New("this installation has not reported an instance_id yet; issue a join key from Keys instead")
+	}
+	if label == "" {
+		label = "key"
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.clock()
+	token := NewToken(JoinKeyPrefix)
+	key := &JoinKey{
+		ID:            NewID(),
+		Name:          label,
+		Hash:          HashToken(token),
+		Prefix:        PrefixOf(token),
+		CreatedAt:     now,
+		ExpiresAt:     now + lifetimeSeconds,
+		MaxUses:       1,
+		BoundInstance: instanceID,
+	}
+	s.data.JoinKeys[key.ID] = key
+	s.touch()
+	s.addEventLocked(Event{
+		At: now, Kind: EventJoinKeyIssued, Actor: actor,
+		Detail: "1 key(s) labelled " + label,
+	})
+	return IssuedKey{
+		ID: key.ID, Name: key.Name, Token: token, Prefix: key.Prefix,
+		ExpiresAt: key.ExpiresAt, MaxUses: key.MaxUses,
+	}, nil
+}
+
 // JoinKeys returns every key, newest first. Revoked keys stay in the list: the
 // audit trail is why they are marked rather than deleted.
 func (s *Store) JoinKeys() []JoinKey {
@@ -112,6 +149,9 @@ func (s *Store) redeemableKeyLocked(tokenHash, instanceID string) (string, *Join
 			continue
 		}
 		if key.RevokedAt > 0 || (key.ExpiresAt > 0 && now > key.ExpiresAt) {
+			return "", nil, false
+		}
+		if key.BoundInstance != "" && key.BoundInstance != instanceID {
 			return "", nil, false
 		}
 		for _, bound := range key.Installations {

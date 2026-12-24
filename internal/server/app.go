@@ -35,11 +35,11 @@ func (s *Server) App() *fiber.App {
 		c.Set("Referrer-Policy", "no-referrer")
 		c.Set("Content-Security-Policy",
 			"default-src 'none'; style-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+		// Authenticated pages and config downloads carry addresses and tunnel
+		// configs; the static assets override this with their own cache rule.
+		c.Set("Cache-Control", "no-store")
 		if s.secure(c) {
 			c.Set("Strict-Transport-Security", "max-age=31536000")
-		}
-		if strings.HasPrefix(c.Path(), "/api/") || c.Path() == "/mcp" {
-			c.Set("Cache-Control", "no-store")
 		}
 		// A panel with no operator password is closed except for its health,
 		// the setup page and the route an installation enrols on. A navigation
@@ -200,14 +200,15 @@ func (s *Server) secure(c fiber.Ctx) bool {
 		return true
 	}
 	if s.cfg.TrustProxy {
-		return strings.EqualFold(c.Get("X-Forwarded-Proto"), "https")
+		return strings.EqualFold(lastForwardedValue(c.Get("X-Forwarded-Proto")), "https")
 	}
 	return c.Protocol() == "https"
 }
 
 // clientIP is the address a throttle counts and an event names. It is the peer
-// address unless a proxy in front is trusted, in which case the first forwarded
-// hop is - otherwise every installation looks like the proxy and the throttle
+// address unless a proxy in front is trusted, in which case the last forwarded
+// hop is - the value the trusted proxy appended, not a client-supplied leftmost
+// entry - otherwise every installation looks like the proxy and the throttle
 // becomes a way to evade itself.
 //
 // The result is cloned: fiber and fasthttp hand out strings that alias the
@@ -215,11 +216,32 @@ func (s *Server) secure(c fiber.Ctx) bool {
 // bytes.
 func (s *Server) clientIP(c fiber.Ctx) string {
 	if s.cfg.TrustProxy {
-		if forwarded := c.Get("X-Forwarded-For"); forwarded != "" {
-			if first := strings.TrimSpace(strings.Split(forwarded, ",")[0]); first != "" {
-				return strings.Clone(first)
-			}
+		if forwarded := lastForwardedValue(c.Get("X-Forwarded-For")); forwarded != "" {
+			return boundClientIP(forwarded)
 		}
 	}
-	return strings.Clone(c.IP())
+	return boundClientIP(c.IP())
+}
+
+// lastForwardedValue takes the rightmost non-empty hop. A proxy appends the
+// address it saw, so the last entry is the one it vouches for; the leftmost
+// entries can be supplied by the client.
+func lastForwardedValue(header string) string {
+	parts := strings.Split(header, ",")
+	for i := len(parts) - 1; i >= 0; i-- {
+		if value := strings.TrimSpace(parts[i]); value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+// boundClientIP keeps a forwarded or peer address to a sane length: a spoofed
+// X-Forwarded-For must not be able to make event rows or limiter keys huge.
+func boundClientIP(ip string) string {
+	ip = strings.Clone(ip)
+	if len(ip) > 64 {
+		ip = ip[:64]
+	}
+	return ip
 }

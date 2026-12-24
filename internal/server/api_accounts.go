@@ -51,14 +51,20 @@ func userAPIView(u accounts.User) fiber.Map {
 	}
 }
 
-func (s *Server) changePasswordFor(principal accounts.Principal, current, next string) (fiber.Map, error) {
+func (s *Server) changePasswordFor(c fiber.Ctx, principal accounts.Principal, current, next string) (fiber.Map, error) {
 	user, ok := s.store.Account(principal.UserID)
 	if !ok {
 		return nil, fail(fiber.StatusUnauthorized, "authentication required")
 	}
-	if verified, err := VerifyPassword(user.PasswordHash, current); err != nil || !verified {
+	budget := passwordBudgetKey(s.clientIP(c), user.ID)
+	if !s.limiter.allowed(budget) {
+		return nil, fail(fiber.StatusTooManyRequests, "too many failed attempts; try again later")
+	}
+	if verified, err := s.verifyPassword(user.PasswordHash, current); err != nil || !verified {
+		s.limiter.failed(budget)
 		return nil, fail(fiber.StatusForbidden, "the current password is incorrect")
 	}
+	s.limiter.succeeded(budget)
 	if err := accounts.ValidatePassword(next); err != nil {
 		return nil, fail(fiber.StatusBadRequest, "%s", err.Error())
 	}
@@ -84,7 +90,7 @@ func (s *Server) apiChangeOwnPassword(c fiber.Ctx) error {
 	if err := decodeAPIJSON(c.Body(), &req); err != nil {
 		return err
 	}
-	payload, err := s.changePasswordFor(principal, req.CurrentPassword, req.NewPassword)
+	payload, err := s.changePasswordFor(c, principal, req.CurrentPassword, req.NewPassword)
 	if err != nil {
 		return err
 	}

@@ -102,6 +102,23 @@ func TestAJoinKeyIsSingleUsePerInstance(t *testing.T) {
 	}
 }
 
+func TestRotationKeyIsBoundToItsInstance(t *testing.T) {
+	st := newStore(t)
+	bound, err := st.IssueRotationKey("inst-a", "edge", 3600, "test")
+	if err != nil {
+		t.Fatalf("issue rotation key: %v", err)
+	}
+	if got := st.ApplyBeat(beatOf("inst-b", contract.APIVersion), HashToken(bound.Token), "10.0.0.2"); got.Outcome != BeatRefused {
+		t.Errorf("a rotation key for inst-a enrolled inst-b: %v, want refused", got.Outcome)
+	}
+	if got := st.ApplyBeat(beatOf("inst-a", contract.APIVersion), HashToken(bound.Token), "10.0.0.1"); got.Outcome != BeatEnrolled {
+		t.Errorf("a rotation key for inst-a did not enrol inst-a: %v, want enrolled", got.Outcome)
+	}
+	if _, err := st.IssueRotationKey("", "edge", 3600, "test"); err == nil {
+		t.Error("a rotation key without an instance_id was accepted")
+	}
+}
+
 func TestAnExpiredKeyEnrolsNothing(t *testing.T) {
 	st := newStore(t)
 	now := time.Unix(1_800_000_000, 0)

@@ -2,10 +2,13 @@ package server
 
 import (
 	"crypto/subtle"
+	"errors"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
 
+	"amneziawg-controller/internal/accounts"
 	"amneziawg-controller/internal/contract"
 	"amneziawg-controller/internal/store"
 )
@@ -90,31 +93,43 @@ func (s *Server) loginSubmit(c fiber.Ctx) error {
 	data := s.baseView(c)
 	data.Title = "Sign in"
 	data.Content = "login"
+	user := strings.Clone(c.FormValue("user"))
+	budget := loginBudgetKey(source, user)
+	sourceBudget := sourceBudgetKey(source)
 
-	if !s.limiter.allowed(source) {
-		s.store.AddEvent(store.Event{Kind: store.EventLoginFailed, IP: source, Detail: "blocked by the login budget"})
+	if !s.limiter.allowed(budget) || !s.sourceLimiter.allowed(sourceBudget) {
+		s.throttledEvent(source, store.Event{Kind: store.EventLoginFailed, IP: source, Detail: "blocked by the login budget"})
 		data.Error = "Too many attempts from this address. Try again later."
 		return c.Status(fiber.StatusTooManyRequests).Type("html").SendString(s.render(data))
 	}
 
-	principal, ok := s.verifyLogin(c.FormValue("user"), c.FormValue("password"))
+	principal, ok := s.verifyLogin(user, c.FormValue("password"))
 	if !ok {
-		s.limiter.failed(source)
-		s.store.AddEvent(store.Event{Kind: store.EventLoginFailed, IP: source})
+		s.limiter.failed(budget)
+		s.sourceLimiter.failed(sourceBudget)
+		s.throttledEvent(source, store.Event{Kind: store.EventLoginFailed, IP: source})
 		data.Error = "Wrong user name or password."
 		return c.Status(fiber.StatusUnauthorized).Type("html").SendString(s.render(data))
 	}
 
-	s.limiter.succeeded(source)
+	s.limiter.succeeded(budget)
 	s.issueSession(c, principal)
 	s.store.AddEvent(store.Event{Kind: store.EventLogin, Actor: principal.Username, IP: source})
 	return c.Redirect().Status(fiber.StatusSeeOther).To("/")
 }
 
-// logout drops the cookie and the CSRF token with it.
+// logout drops the cookie and advances the account's session version, so a
+// copied cookie stops verifying everywhere.
 func (s *Server) logout(c fiber.Ctx) error {
 	if err := s.checkCSRF(c); err != nil {
 		return err
+	}
+	if principal, ok := s.sessionPrincipal(c); ok {
+		if principal.Builtin {
+			s.store.EndOperatorSessions()
+		} else if _, err := s.store.UpdateAccount(principal.UserID, store.AccountUpdate{}, principal.Username); err != nil && !errors.Is(err, accounts.ErrNotFound) {
+			return err
+		}
 	}
 	s.clearSession(c)
 	return c.Redirect().Status(fiber.StatusSeeOther).To("/login")

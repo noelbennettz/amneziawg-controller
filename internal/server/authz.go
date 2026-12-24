@@ -169,6 +169,11 @@ func (s *Server) enforceAccess(c fiber.Ctx, principal accounts.Principal) error 
 }
 
 func matchAccess(method, path string) (accessRule, map[string]string, bool) {
+	// Fiber answers HEAD through the GET route; the allow list must treat it
+	// as that GET so a HEAD request cannot skip the permission and scope check.
+	if method == fiber.MethodHead {
+		method = fiber.MethodGet
+	}
 	for _, candidate := range accessRules {
 		if candidate.method != method {
 			continue

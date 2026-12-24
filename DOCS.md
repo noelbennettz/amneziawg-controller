@@ -1,6 +1,6 @@
 # AmneziaWG Controller — operator handbook
 
-This document describes AmneziaWG Controller **2026.12.23** and the wire it
+This document describes AmneziaWG Controller **2026.12.24** and the wire it
 speaks, `api_version` 4. `README.md` is the two-minute version; this is the one
 to come back to.
 
@@ -36,12 +36,13 @@ One JSON document, `/var/lib/awg-controller/state.json`, holding five things:
 | installations | one row per enrolled box: its name, its `instance_id`, a `sha256` of its credential and its first eight characters, the last beat's counts and inventory, and when that beat arrived |
 | accounts | the additional panel accounts beside the built-in operator: username, argon2id hash, role, permissions, installation scope, disabled flag and session version |
 | join keys | `sha256` of each key, its first eight characters, its label, its expiry and its use count |
-| commands | every request queued for a box, its state, and the result once it comes back |
+| commands | every request queued for a box, its method/path, state and result metadata; request and result bodies are held in memory only and are **never written to `state.json`** |
 | events | a ring of 5000 lines: enrolments, refusals, commands, logins, account changes, revocations |
 
-The volume is a credential store. It holds no credential in the clear and no
-config, but a copy of it is enough to impersonate this controller to an operator,
-and restoring an older copy revokes every installation enrolled since.
+The volume is a credential store. It holds no credential in the clear, no
+config and no command body, but a copy of it is enough to impersonate this
+controller to an operator, and restoring an older copy revokes every
+installation enrolled since.
 
 ## How an installation enrols
 
@@ -344,11 +345,14 @@ A command's states are `pending`, `offered`, `acked`, `failed` and `expired`:
 - **offered** — carried by a reply. Not done: if the installation comes back
   without an answer, the same command is offered again, with the same id.
 - **acked** — a 2xx came back. A `download` link appears when the reply carried a
-  body, which is how a client's `.conf` leaves this panel; it is served from
-  memory, never written to the volume.
+  body, which is how a client's `.conf` leaves this panel; request and result
+  bodies are served from memory and never written to the volume. Logging out
+  ends every session of the signed-in account, including copied cookies.
 - **failed** — a non-2xx, or an `error` in the result (an expired command, a body
   that is not base64). **A failed command is never retried**: the installation ran
-  it, and the failure is an answer.
+  it, and the failure is an answer. Because request and result bodies are
+  memory-only, a restart retires or expires a command whose body could not be
+  carried instead of replaying an empty request.
 - **expired** — nobody came back before its life ran out. Its life is three times
   the expected interval, between one minute and fifteen.
 
@@ -370,14 +374,29 @@ installation beat, and `/mcp`, needs either:
   the built-in operator or any enabled managed account works, and disabling,
   deleting or changing an account's password ends its cached Basic credential;
 - or a session cookie, with `X-CSRF-Token` matching the session's CSRF cookie on
-  every state-changing request (POST/PUT/DELETE).
+  every state-changing request (POST/PUT/DELETE). Over TLS (or when
+  `CONTROLLER_SECURE_COOKIE=true`) the cookie names carry the `__Host-` prefix
+  (`__Host-awgc_session`, `__Host-awgc_csrf`), which makes the browser reject a
+  sibling subdomain's Domain cookie of the same name; plain HTTP keeps the
+  unprefixed names.
 
 Credentials carry the account's live role, permissions and installation scope.
 A token-style JSON `error` is not returned: every failure uses one shape,
 `{"error":"sentence"}`, with `400` malformed body/value, `401` missing or wrong
 credentials, `403` permission/scope/CSRF refusal, `404` missing object, `409`
-state conflict and `503` host capability unavailable. Every `/api/*` and `/mcp`
-response sets `Cache-Control: no-store`.
+state conflict and `503` host capability unavailable. Every response defaults
+to `Cache-Control: no-store` (only the two static assets opt into caching),
+covering pages, config downloads, `/api/*` and `/mcp`. Failed credentials are
+budgeted per source address and account name: five wrong passwords block that
+pair for fifteen minutes, and thirty wrong passwords from one address across any
+accounts block that address for fifteen minutes; signing in with a different
+account does not reset another account's budget. The same per-account budget
+covers current-password checks on the Account page and `/api/me/password`.
+Trust `X-Forwarded-For` only behind a proxy (`CONTROLLER_TRUST_PROXY=true`);
+the controller takes the rightmost hop, the one the proxy appended, so a
+client-supplied leftmost entry cannot spoof the source address or
+`X-Forwarded-Proto`. Unknown usernames verify a standard-cost dummy hash so
+login timing matches a known managed account.
 
 | Method and route | What it does |
 |---|---|
@@ -411,7 +430,9 @@ with its parameters. The request envelope is:
 ```
 
 `server_id` is required for server/client operations and `client_id` for client
-operations. Unknown parameters are refused; `i_settings` is a map of `i1`–`i5`.
+operations; both must be a single safe path segment (letters, digits, `-`, `_`,
+`.`, `~`; no `/`, `?`, `#`, `%` or `..`), otherwise the request is refused with
+`400` before queueing. Unknown parameters are refused; `i_settings` is a map of `i1`–`i5`.
 `server.delete` requires `params.confirm` equal to the server's current name.
 Writes queue an ordinary command and return `202` with `command_id`, `state`,
 `expires_at` and `status_url`; a dry run returns `200` with the validated
@@ -426,7 +447,8 @@ pass `wait` up to 25 seconds).
 **MCP.** `POST /mcp` is a stateless Streamable HTTP JSON-RPC 2.0 endpoint behind
 the same account credentials and CSRF rule. It supports `initialize`,
 `notifications/initialized`, `ping`, `tools/list`, `tools/call` and JSON-RPC
-batches; `GET`/`DELETE /mcp` answer `405` with `Allow: POST`; protocol revisions
+batches; `GET`/`DELETE /mcp` answer `405` with `Allow: POST`; a batch carries at most 100
+calls. Protocol revisions
 served are `2025-11-25`, `2025-06-18`, `2025-03-26` and `2024-11-05` (an unknown
 revision gets the newest), and `initialize` carries instructions. Each tool is
 derived from the same route/operation table, with `tools/list` JSON Schemas and
@@ -442,9 +464,14 @@ matches: `list_servers`, `create_server`, `import_server`, `update_server`,
 `create_user`, `update_user`, `delete_user`, `get_version`. Arguments are
 flattened (installation_id, server_id, client_id, operation parameters,
 optional `dry_run`); a missing required or unexpected argument and an unknown
-tool are JSON-RPC `-32602`. A successful tool call returns the same payload as
-the REST call in `structuredContent` plus JSON text content; a REST refusal is
-returned as `isError: true` text with the same `{"error":"sentence"}` body.
+tool are JSON-RPC `-32602`. Every tool enforces its route's access rule before
+dispatch: the operation tools use their operation permission and installation
+scope, and the account tools (`list_users`, `create_user`, `update_user`,
+`delete_user`) require `users.manage`, so a viewer or other non-super
+administrator cannot call them through `/mcp`. A successful tool call returns
+the same payload as the REST call in `structuredContent` plus JSON text
+content; a REST refusal is returned as `isError: true` text with the same
+`{"error":"sentence"}` body.
 `server.config`, `client.config`, `instance.info` and
 `server.config.download` are REST-only operations (no MCP tool).
 
@@ -454,7 +481,7 @@ returned as `isError: true` text with the same `{"error":"sentence"}` body.
 hand it a new credential:
 
 1. Detail page → **Issue a rotation key**. A single-use key labelled with the
-   box's name appears; copy it.
+   box's name appears and is bound to that installation's `instance_id`; copy it.
 2. Put it in that box's `WEB_UI_CONTROLLER_TOKEN` and restart the container.
 3. The box notices its environment changed, sends the key, and receives a new
    credential. The old one stops working the moment the new one is used, because
@@ -475,7 +502,7 @@ join key. Restore the volume and the fleet together, or not at all.
 |---|---|---|
 | `CONTROLLER_PORT` | `8443` | listen port |
 | `CONTROLLER_DATA_DIR` | `/var/lib/awg-controller` | where `state.json` and `secret.key` live |
-| `CONTROLLER_USER` | the name chosen on the first run, else `admin` | the built-in first super administrator's login name; set, the setup page leaves the field out. Additional accounts have their own usernames in `state.json` |
+| `CONTROLLER_USER` | the name chosen on the first run, else `admin` | the built-in first super administrator's login name; set, the setup page leaves the field out. Validated like a managed username: 1–64 characters, no whitespace, colon, vertical bar or control characters. Additional accounts have their own usernames in `state.json` |
 | `CONTROLLER_PASSWORD` | unset | the built-in first super administrator's password: twelve characters at least, `changeme` refused; hashed on start and replaced when it differs. A value beginning `$argon2id$` is taken as a hash (`hash-password` prints one). Unset, the first run is finished on a one-time link. See [The first run](#the-first-run-and-the-four-ways-a-password-changes) |
 | `CONTROLLER_SESSION_HOURS` | `12` | how long a login lasts |
 | `CONTROLLER_TLS_MODE` | `off` | `off`, `cert` or `acme`: plain HTTP behind a proxy, a PEM pair on disk, or a Let's Encrypt certificate this process obtains and renews. `CONTROLLER_TLS_CERT` and `CONTROLLER_TLS_KEY` alone still mean `cert` |
@@ -483,8 +510,8 @@ join key. Restore the volume and the fleet together, or not at all.
 | `CONTROLLER_TLS_DOMAIN` | — | the name the ACME certificate is issued for; `acme` only |
 | `CONTROLLER_TLS_CACHE` | `<data dir>/acme` | where an ACME deployment caches its certificate and account key; keep it on the volume |
 | `CONTROLLER_TLS_MIN_VERSION` | `1.2` | `1.2` or `1.3` |
-| `CONTROLLER_SECURE_COOKIE` | `false` | mark the session cookie `Secure` without owning a certificate, for a proxy that terminates TLS |
-| `CONTROLLER_TRUST_PROXY` | `false` | read the client address from `X-Forwarded-For`; only behind a proxy that appends it |
+| `CONTROLLER_SECURE_COOKIE` | `false` | mark cookies `Secure` and use the `__Host-` names without owning a certificate, for a proxy that terminates TLS |
+| `CONTROLLER_TRUST_PROXY` | `false` | read the client address and scheme from the rightmost `X-Forwarded-For` / `X-Forwarded-Proto` hop; only behind a proxy that appends them |
 | `CONTROLLER_INSECURE_HTTP` | `false` | development only: start without TLS. Refused unless on, refused beside a TLS mode, and warns on every start |
 | `CONTROLLER_ENROL_DEFAULT_USES` | `1` | default use count for a new join key |
 | `CONTROLLER_ENROL_HOURS` | `24` | default join-key lifetime |
@@ -625,7 +652,8 @@ The panel holds a beat for up to 25 seconds waiting for work, and the installati
 waits 40. A proxy that cuts at 15 turns every idle beat into a reconnect: nothing
 breaks, but a command then waits for the next beat. With the proxy terminating
 TLS, set `CONTROLLER_SECURE_COOKIE=true`, and `CONTROLLER_TRUST_PROXY=true` if it
-appends `X-Forwarded-For`.
+appends `X-Forwarded-For` and `X-Forwarded-Proto`; the controller reads the last
+hop those headers carry.
 
 ## Limits
 
@@ -637,7 +665,8 @@ appends `X-Forwarded-For`.
 | a command's life | `3 × interval`, 60 s to 15 min | under the installation's one-hour memory of executed ids |
 | result body | 256 KiB | the installation's cap; longer arrives marked truncated |
 | events ring | 5000 lines | not history; if it is not enough, that is a different feature |
-| command history | 24 h, 200 per installation | settled commands only |
+| command history | 24 h, 200 per installation | settled commands only; request/result bodies are memory-only |
+| login failures | 5 per source+account per 15 min | another account's success does not reset it |
 | managed accounts | 256 | additional accounts in `state.json`; the built-in operator is separate |
 | account password | 12–4096 bytes | same floor as the built-in operator; `changeme` refused |
 

@@ -55,6 +55,15 @@ type Server struct {
 
 	started time.Time
 	limiter *limiter
+	// sourceLimiter caps all failed sign-ins from one address, so trying a
+	// different username each time cannot buy an unlimited stream of argon2id
+	// derivations.
+	sourceLimiter *limiter
+	// verifySem bounds concurrent argon2id verifications; each allocates 19 MiB.
+	verifySem chan struct{}
+	// dummyHash is verified for an unknown username so the derivation cost
+	// matches a known managed account regardless of the operator's hash params.
+	dummyHash string
 	// refusals throttles the beat-refused event per source: a revoked box
 	// beats forever, and one event per beat would fill the ring.
 	refusals *throttle
@@ -72,6 +81,10 @@ func New(cfg Config, st *store.Store, reg *registry.Registry) (*Server, error) {
 	if err != nil {
 		return nil, fmt.Errorf("translations: %w", err)
 	}
+	dummyHash, err := HashPassword("controller-dummy-password")
+	if err != nil {
+		return nil, fmt.Errorf("dummy hash: %w", err)
+	}
 	tmpls := make(map[string]*template.Template, len(i18n.Languages))
 	for _, lang := range i18n.Languages {
 		funcs := templateFuncs()
@@ -84,14 +97,17 @@ func New(cfg Config, st *store.Store, reg *registry.Registry) (*Server, error) {
 		tmpls[lang] = parsed
 	}
 	return &Server{
-		cfg:        cfg,
-		store:      st,
-		reg:        reg,
-		tmpls:      tmpls,
-		catalog:    catalog,
-		started:    time.Now(),
-		limiter:    newLimiter(5, 15*time.Minute),
-		refusals:   &throttle{last: map[string]time.Time{}},
-		basicCache: map[string]basicCacheEntry{},
+		cfg:           cfg,
+		store:         st,
+		reg:           reg,
+		tmpls:         tmpls,
+		catalog:       catalog,
+		started:       time.Now(),
+		limiter:       newLimiter(5, 15*time.Minute),
+		sourceLimiter: newLimiter(30, 15*time.Minute),
+		verifySem:     make(chan struct{}, 4),
+		dummyHash:     dummyHash,
+		refusals:      &throttle{last: map[string]time.Time{}},
+		basicCache:    map[string]basicCacheEntry{},
 	}, nil
 }

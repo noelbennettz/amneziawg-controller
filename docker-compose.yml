@@ -18,7 +18,7 @@
 services:
   app:
     # Pin a dated build and nothing moves until you edit this line:
-    # image: ghcr.io/noelbennettz/amneziawg-controller:2026.12.09
+    # image: ghcr.io/noelbennettz/amneziawg-controller:2026.12.24
     image: ghcr.io/noelbennettz/amneziawg-controller:latest
     container_name: awg-controller
     restart: unless-stopped

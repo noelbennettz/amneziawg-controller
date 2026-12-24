@@ -9,6 +9,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
+	"amneziawg-controller/internal/accounts"
 	"amneziawg-controller/internal/store"
 )
 
@@ -86,9 +87,10 @@ func (s *Server) submitSetup(c fiber.Ctx) error {
 	}
 	source := s.clientIP(c)
 	data := s.setupView(c)
+	budget := setupBudgetKey(source)
 
-	if !s.limiter.allowed(source) {
-		s.store.AddEvent(store.Event{Kind: store.EventLoginFailed, IP: source, Detail: "setup blocked by the login budget"})
+	if !s.limiter.allowed(budget) {
+		s.throttledEvent(source, store.Event{Kind: store.EventLoginFailed, IP: source, Detail: "setup blocked by the login budget"})
 		data.SetupProblem = s.text(data.Lang, "Too many failed attempts. Try again later.")
 		return c.Status(fiber.StatusTooManyRequests).Type("html").SendString(s.render(data))
 	}
@@ -99,8 +101,8 @@ func (s *Server) submitSetup(c fiber.Ctx) error {
 
 	token := c.FormValue("token")
 	if !s.setupTokenValid(token) {
-		s.limiter.failed(source)
-		s.store.AddEvent(store.Event{Kind: store.EventLoginFailed, IP: source, Detail: "setup token refused"})
+		s.limiter.failed(budget)
+		s.throttledEvent(source, store.Event{Kind: store.EventLoginFailed, IP: source, Detail: "setup token refused"})
 		data.SetupExpired = true
 		return c.Status(fiber.StatusForbidden).Type("html").SendString(s.render(data))
 	}
@@ -139,7 +141,7 @@ func (s *Server) submitSetup(c fiber.Ctx) error {
 		return err
 	}
 	s.store.CompleteSetup(name, hash)
-	s.limiter.succeeded(source)
+	s.limiter.succeeded(budget)
 	s.store.AddEvent(store.Event{Kind: store.EventSetup, Actor: name, IP: source})
 	return c.Redirect().Status(fiber.StatusSeeOther).To("/login")
 }
@@ -157,17 +159,13 @@ func (s *Server) setupView(c fiber.Ctx) view {
 	return data
 }
 
-// validOperatorName checks a name typed on the first-run page: 1 to 64
-// characters, no spaces, no colon. The colon separates the session payload and
-// the space is what a copy-paste adds.
+// validOperatorName checks a name typed on the first-run page with the same
+// rule as a managed account: no whitespace, colon, vertical bar or control
+// characters (the session payload encodes it, and the pipe rule carries over
+// from the old payload).
 func validOperatorName(name string) error {
-	switch {
-	case name == "":
-		return fail(fiber.StatusBadRequest, "a name is required")
-	case len(name) > 64:
-		return fail(fiber.StatusBadRequest, "a name is at most 64 characters")
-	case strings.ContainsAny(name, " :"):
-		return fail(fiber.StatusBadRequest, "a name carries no spaces or colon")
+	if err := accounts.ValidateUsername(name); err != nil {
+		return fail(fiber.StatusBadRequest, "%s", err.Error())
 	}
 	return nil
 }

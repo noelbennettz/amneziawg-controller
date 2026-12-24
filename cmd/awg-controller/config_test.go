@@ -111,6 +111,23 @@ func TestAnEnvironmentPasswordBeatsAPendingSetup(t *testing.T) {
 	}
 }
 
+func TestMalformedControllerUserIsRefused(t *testing.T) {
+	for _, bad := range []string{"bad|name", "bad name", "v2|x", "a:b", strings.Repeat("a", 65)} {
+		t.Setenv("CONTROLLER_USER", bad)
+		if _, err := fromEnv(); err == nil || !strings.Contains(err.Error(), "CONTROLLER_USER") {
+			t.Errorf("CONTROLLER_USER %q = %v, want a CONTROLLER_USER error", bad, err)
+		}
+	}
+	t.Setenv("CONTROLLER_USER", "ops")
+	cfg, err := fromEnv()
+	if err != nil {
+		t.Fatalf("valid CONTROLLER_USER: %v", err)
+	}
+	if cfg.User != "ops" {
+		t.Errorf("cfg.User = %q, want ops", cfg.User)
+	}
+}
+
 // TestTheEnvironmentPasswordFloor: the same floor the setup page applies.
 func TestTheEnvironmentPasswordFloor(t *testing.T) {
 	dir := t.TempDir()

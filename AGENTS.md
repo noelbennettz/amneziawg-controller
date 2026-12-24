@@ -237,18 +237,39 @@ or `/api/me/password`.
   short credential cache keyed by hash and tied to the live account/session
   version) or the session cookie, with `X-CSRF-Token` matching the CSRF cookie
   on cookie writes. Errors are `{"error":"sentence"}` with 400/401/403/404/409/
-  503 semantics, and every `/api/*` and `/mcp` response is `Cache-Control:
-  no-store`. `/api/users` and `/api/me/password` share their helpers with the MCP
-  user tools. `/mcp` is stateless JSON-RPC 2.0: `initialize` (known protocol
+  503 semantics. Every response defaults to `Cache-Control: no-store`; only the
+  two static assets opt into caching. `/api/users` and `/api/me/password` share
+  their helpers with the MCP user tools, and every MCP tool enforces its route's
+  access rule (including `users.manage` for account tools) before dispatch;
+  batches are capped at 100 calls.
+  `/mcp` is stateless JSON-RPC 2.0: `initialize` (known protocol
   versions 2025-11-25/2025-06-18/2025-03-26/2024-11-05), `ping`, `tools/list`
   (31 tools with JSON Schemas and readOnly/destructive annotations),
   `tools/call` (flattened args; unknown/missing/unexpected -> -32602; REST refusal
   -> isError true text), batches accepted and GET/DELETE answer 405.
-- Session cookies: built-in legacy `user|expiry`; managed `v2|base64url(user)|expiry|version|id`.
-  Any store `UpdateAccount` deletes/edits/password-change bumps the persisted
+- Operation server/client ids must be a single safe path segment (`validPathID`):
+  slashes, query/fragment characters, percent escapes and `..` are refused before
+  queueing. Rotation keys are bound to their installation's `instance_id`, so a
+  scoped `keys.issue` account rotating its own box cannot mint a fleet-wide
+  join key, and a rotation response lists no other key for a scoped account.
+- Session cookies: built-in `v3|base64url(user)|expiry|version`; managed
+  `v2|base64url(user)|expiry|version|id`; names are `__Host-awgc_session` and
+  `__Host-awgc_csrf` when secure (TLS or `CONTROLLER_SECURE_COOKIE`), legacy
+  names on plain HTTP. Trusted-proxy headers use their rightmost hop. Logout advances the account's session
+  version and ends every session of that account; any store `UpdateAccount`
+  deletes/edits/password-change bumps the persisted
   `account_generation`/`session_version`, so old cookies fail on the next
-  request; `reset-password` rotating `secret.key` ends every session. Usernames
-  for managed accounts forbid whitespace, colon and `|`.
+  request; a changed operator password also bumps the operator session version;
+  `reset-password` rotating `secret.key` ends every session. Usernames forbid
+  whitespace, colon, `|` and control characters, for the built-in operator too.
+- Authorization follows GET for HEAD; login failures are also capped by a
+  per-source aggregate budget (30 per 15 min) and argon2id verification runs
+  through a four-slot semaphore.
+- Command request and result bodies are memory-only (`json:"-"`), never written
+  to `state.json`; opening an older document schedules one rewrite that drops
+  any legacy body fields. A restart expires a pending/offered command whose body
+  was memory-only rather than replaying it empty, and marks a result whose body
+  was dropped as needing a fresh read.
 - Templates receive only flags (`scopeFlags`, `fillPermissionFlags`), never a
   role check; a control the middleware would refuse is not rendered.
 
@@ -272,7 +293,7 @@ or `/api/me/password`.
 |----------|---------|---------|
 | `CONTROLLER_PORT` | `8443` | listen port |
 | `CONTROLLER_DATA_DIR` | `/var/lib/awg-controller` | `state.json`, `secret.key` |
-| `CONTROLLER_USER` | chosen on the first run, else `admin` | the built-in first super administrator's login name; set, the setup page leaves the field out. Managed accounts have their own usernames in `state.json` |
+| `CONTROLLER_USER` | chosen on the first run, else `admin` | the built-in first super administrator's login name; set, the setup page leaves the field out; validated 1–64 chars with no whitespace, colon, `|` or control chars. Managed accounts have their own usernames in `state.json` |
 | `CONTROLLER_PASSWORD` | unset | the built-in first super administrator's password: at least 12 characters, `changeme` refused; hashed on start and replaced when the environment differs. A value beginning `$argon2id$` is a hash (`hash-password` prints one) and is stored as given, after `ValidHash` checks the format and the parameter ceilings and refuses a hash of `changeme`. Never generated: a first start with no password prints a one-time `/setup?token=` link instead, and the panel serves only `/status`, `/api/register` and that page until one is chosen |
 | `CONTROLLER_SESSION_HOURS` | `12` | session lifetime |
 | `CONTROLLER_TLS_MODE` | `off` | `off`, `cert` or `acme`. The pair alone still means `cert` |
@@ -364,7 +385,6 @@ is not the standard library, not later.
 | `CONTRACT.md` | the copied wire protocol and the conformance list |
 | `SECURITY.md` | the trust model and the rules that keep it |
 | `AGENTS.md` | this file: stack, layout, conventions, CI |
-| `PROGRESS.md` | where the work stands and where the next session starts |
 
 The installation's `DOCS.md` stays authoritative for the protocol itself. When
 the two disagree, the installation is right and this repository is behind.

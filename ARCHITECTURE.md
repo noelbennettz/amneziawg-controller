@@ -167,13 +167,14 @@ measured gap, falling back to what this service asked for, then to a minute.
 | `id` | string | also the installation's dedup key; never regenerated |
 | `installation` | string | row id |
 | `method`, `path` | string | the request |
-| `body` | string | base64 |
+| `has_body` | bool | whether a memory-only body belonged to the request; lets a restart expire it instead of replaying empty |
+| `body` | string | base64; **memory only, never written to `state.json`** |
 | `label` | string | what the operator called it; the download's filename |
 | `created_at` | float64 | |
 | `expires_at` | float64 | `now + 3 × interval`, clamped to 60 s … 15 min |
 | `state` | string | `pending`, `offered`, `acked`, `failed`, `expired` |
 | `attempts` | int | how many times offered |
-| `result` | object | `{status, body, truncated, error, at}` |
+| `result` | object | `{status, body, truncated, error, at}`; `body` is **memory only**; `body_present` records that a body existed across a restart |
 
 ### accounts
 
@@ -203,6 +204,7 @@ Managed accounts beside the built-in operator; the built-in record stays in
 | `hash`, `prefix` | string | stored the same way as credentials |
 | `created_at`, `expires_at` | float64 | 24 h default |
 | `max_uses`, `uses` | int | 1 by default, counted per newly bound `instance_id` |
+| `bound_instance` | string | set for a rotation key: only this `instance_id` may redeem it |
 | `installations` | []string | the `instance_id`s this key enrolled |
 | `revoked_at` | float64 | set instead of deleted, so the audit trail survives |
 
@@ -222,7 +224,7 @@ Kinds: `enrolled`, `rotated`, `beat-refused`, `contract-too-new`, `conflict`,
 | `POST /api/register` | Bearer (credential or join key) | the beat; long-polls for work |
 | `GET /status` | none | uptime and counts, for `HEALTHCHECK`; no credential |
 | `GET /login`, `POST /login` | none + CSRF on the POST | the way in |
-| `POST /logout` | session + CSRF | the way out |
+| `POST /logout` | session + CSRF | ends every session of the signed-in account |
 | `GET /` | session | the fleet table |
 | `GET /installations/{id}` | session | one installation: its summary |
 | `GET /installations/{id}/{section}` | session | `instance`, `activity`, `diagnostics`, `danger` |
@@ -265,29 +267,35 @@ The controller's centralized JSON API lives under `/api/*` and `/mcp`. Every
 REST route is declared in `api_routes.go` (method, pattern, handler, access rule,
 optional MCP tool); registration, authorization and `tools/list` all use that
 table. `api_auth.go` accepts `Authorization: Basic` (CSRF-exempt) or a session
-cookie, requiring `X-CSRF-Token` on cookie writes, and `Cache-Control: no-store`
-is set on every `/api/*` and `/mcp` response. Errors are
+cookie, requiring `X-CSRF-Token` on cookie writes; secure responses use
+`__Host-` cookie names. Sensitive responses default
+to `Cache-Control: no-store` (only the static CSS and icon opt into caching),
+covering every page, config download, `/api/*` and `/mcp`. Errors are
 `{"error":"sentence"}`. Every contract operation is one entry in
 `operationSpecs`; `forms.go` builds its request body for both the HTML form and
 `POST /api/operations/{name}` (literal paths in the route table), and `queueOp`
-is the final gate to the command queue. `/api/commands/{id}?wait=` polls the
+is the final gate to the command queue. Server and client ids are validated as
+single path segments before they enter an operation path. `/api/commands/{id}?wait=` polls the
 command store for up to 25 seconds; `/mcp` exposes the same operations as
 flattened MCP tools with annotations, JSON-RPC batches and the installation
 panel's tool names, and returns the same payloads. HTML mutations still use
 session cookies plus CSRF and are unchanged.
 
 Every non-public route passes `Server.authorize` before its handler. Session
-routes go through the cookie path; `/api/*` and `/mcp` go through `authorizeAPI`
-and never accept a session cookie. Page/form routes use `enforceAccess` and the
+routes go through the cookie path; `/api/*` and `/mcp` go through `authorizeAPI`,
+which accepts Basic or the session cookie with CSRF on cookie writes. Page/form
+routes use `enforceAccess` and the
 allow list in `internal/server/authz.go`; `/api/*` routes use the access rule in
-`api_routes.go`. `/mcp` admits any authenticated account and each tool checks
-its own route's permission and scope inside the shared operation handler. The handler then reads the account from request locals;
+`api_routes.go`. `/mcp` admits any authenticated account, then applies the
+tool's own route access rule (including `users.manage` for account tools), and
+operation tools re-check permission and installation scope in the shared
+operation handler. The handler then reads the account from request locals;
 `scopeFlags` turns the same permissions into the template's button flags, so a
 page never offers a form the middleware would refuse. `commandBody` resolves the
 command's installation for its scope check; the fleet, API and events handlers
 filter by `visibleInstallations` and `filterEventViews`; `fillCountsFor` counts
-only the installations in scope. API auth/validation errors use
-`{"error":{"code","message"}}`; the beat keeps its original error shape.
+only the installations in scope. API auth/validation errors use the simple
+`{"error":"sentence"}` shape; the beat keeps its original error shape.
 
 ## The beat pipeline
 
@@ -434,7 +442,7 @@ command like any other, answered on the next beat.
    │                        └─ command GET /api/servers/s9/info
    │                                   │
    │                                   ▼   next beat
-   │                        result body, base64
+   │                        result body, base64 (memory only)
    │                                   │
    └──── page renders ────────────────►│  json.Indent if it is JSON,
         the newest command with        │  as-is if it is a .conf or a link,

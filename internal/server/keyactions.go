@@ -6,6 +6,7 @@ import (
 
 	"github.com/gofiber/fiber/v3"
 
+	"amneziawg-controller/internal/accounts"
 	"amneziawg-controller/internal/store"
 )
 
@@ -24,11 +25,14 @@ func (s *Server) rotateInstallation(c fiber.Ctx) error {
 	if !ok {
 		return fail(fiber.StatusNotFound, "no such installation")
 	}
-	issued, err := s.store.IssueJoinKeys(1, row.Name, 1, float64(s.cfg.EnrolHours)*3600, principal.Username)
+	if row.InstanceID == "" {
+		return fail(fiber.StatusBadRequest, "this installation has not reported an instance_id yet; issue a join key from Keys instead")
+	}
+	issued, err := s.store.IssueRotationKey(row.InstanceID, row.Name, float64(s.cfg.EnrolHours)*3600, principal.Username)
 	if err != nil {
 		return fail(fiber.StatusBadRequest, "%s", err.Error())
 	}
-	return s.renderKeys(c, issued, "Put this key in "+row.Name+"'s WEB_UI_CONTROLLER_TOKEN and restart it. Its old credential keeps working until the new key is used, and stops working the moment it is.")
+	return s.renderKeys(c, []store.IssuedKey{issued}, "Put this key in "+row.Name+"'s WEB_UI_CONTROLLER_TOKEN and restart it. Its old credential keeps working until the new key is used, and stops working the moment it is.")
 }
 
 // issueKeys creates a batch in one action, which is the whole point: a batch is
@@ -91,18 +95,20 @@ func (s *Server) renderKeys(c fiber.Ctx, issued []store.IssuedKey, flash string)
 	data.DefHours = s.cfg.EnrolHours
 	data.Issued = issued
 	data.Flash = flash
-	for _, key := range s.store.JoinKeys() {
-		data.Keys = append(data.Keys, keyView{
-			ID:      key.ID,
-			Name:    key.Name,
-			Prefix:  key.Prefix,
-			Created: key.CreatedAt,
-			Expires: key.ExpiresAt,
-			Uses:    key.Uses,
-			MaxUses: key.MaxUses,
-			Revoked: key.RevokedAt > 0,
-			Bound:   len(key.Installations),
-		})
+	if principal, ok := s.principal(c); ok && principal.AllInstallations() && principal.Has(accounts.PermKeysView) {
+		for _, key := range s.store.JoinKeys() {
+			data.Keys = append(data.Keys, keyView{
+				ID:      key.ID,
+				Name:    key.Name,
+				Prefix:  key.Prefix,
+				Created: key.CreatedAt,
+				Expires: key.ExpiresAt,
+				Uses:    key.Uses,
+				MaxUses: key.MaxUses,
+				Revoked: key.RevokedAt > 0,
+				Bound:   len(key.Installations),
+			})
+		}
 	}
 	return c.Type("html").SendString(s.render(data))
 }

@@ -65,6 +65,12 @@ func Open(path string) (*Store, error) {
 	if s.data.Schema > schemaVersion {
 		return nil, fmt.Errorf("%s was written by schema %d, this build speaks %d", path, s.data.Schema, schemaVersion)
 	}
+	if s.data.Operator.SessionVersion == 0 {
+		s.data.Operator.SessionVersion = 1
+	}
+	// Bodies are memory-only now, so an existing document may still carry
+	// them from an older build; one flush rewrites it without them.
+	s.dirty = true
 	// Accounts are validated rather than dropped: a bad role or scope in the
 	// volume is a document to fix, not a reason to silently lock people out.
 	generation, err := accounts.ValidateUsers(s.data.Accounts)
@@ -83,6 +89,45 @@ func Open(path string) (*Store, error) {
 	}
 	if s.data.Commands == nil {
 		s.data.Commands = map[string]*Command{}
+	}
+	// Older documents carried request and result bodies under the public
+	// "body" keys. Recover just the fact that they existed so the loop below
+	// can settle those commands instead of replaying an empty request.
+	var legacy struct {
+		Commands map[string]struct {
+			Body   string `json:"body"`
+			Result *struct {
+				Body string `json:"body"`
+			} `json:"result"`
+		} `json:"commands"`
+	}
+	if json.Unmarshal(raw, &legacy) == nil {
+		for id, old := range legacy.Commands {
+			cmd := s.data.Commands[id]
+			if cmd == nil {
+				continue
+			}
+			if old.Body != "" {
+				cmd.HasBody = true
+			}
+			if old.Result != nil && old.Result.Body != "" && cmd.Result != nil {
+				cmd.Result.BodyPresent = true
+			}
+		}
+	}
+	// Bodies are memory-only, so a command whose body was to move across this
+	// restart or whose result body was kept only in memory cannot be replayed
+	// or downloaded honestly; settle it as expired rather than send an empty
+	// body or show a stale answer.
+	for _, cmd := range s.data.Commands {
+		if (cmd.State == StatePending || cmd.State == StateOffered) && cmd.HasBody && cmd.Body == "" {
+			cmd.State = StateExpired
+			cmd.Result = &Result{Error: "the restart dropped the request body; queue the action again", At: s.clock()}
+		}
+		if cmd.Result != nil && cmd.Result.BodyPresent && cmd.Result.Body == "" {
+			cmd.State = StateExpired
+			cmd.Result = &Result{Status: cmd.Result.Status, Error: "the restart dropped the result body; read it again", At: cmd.Result.At}
+		}
 	}
 	// The index is derived, so it is rebuilt rather than trusted.
 	s.data.InstanceIndex = map[string]string{}

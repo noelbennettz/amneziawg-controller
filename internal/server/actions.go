@@ -19,10 +19,11 @@ func (s *Server) renameInstallation(c fiber.Ctx) error {
 	if name == "" {
 		return fail(fiber.StatusBadRequest, "a name is not empty")
 	}
-	if !s.store.Rename(c.Params("id"), name, principal.Username) {
+	id := strings.Clone(c.Params("id"))
+	if !s.store.Rename(id, name, principal.Username) {
 		return fail(fiber.StatusNotFound, "no such installation")
 	}
-	return c.Redirect().Status(fiber.StatusSeeOther).To("/installations/" + c.Params("id"))
+	return c.Redirect().Status(fiber.StatusSeeOther).To("/installations/" + id)
 }
 
 // deleteInstallation is revocation: the row is dropped and the next beat is
@@ -35,7 +36,7 @@ func (s *Server) deleteInstallation(c fiber.Ctx) error {
 	if err := s.checkCSRF(c); err != nil {
 		return err
 	}
-	if !s.store.DeleteInstallation(c.Params("id"), principal.Username) {
+	if !s.store.DeleteInstallation(strings.Clone(c.Params("id")), principal.Username) {
 		return fail(fiber.StatusNotFound, "no such installation")
 	}
 	return c.Redirect().Status(fiber.StatusSeeOther).To("/")

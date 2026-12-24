@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"amneziawg-controller/internal/accounts"
 	"amneziawg-controller/internal/server"
 	"amneziawg-controller/internal/store"
 )
@@ -45,6 +46,11 @@ func fromEnv() (settings, error) {
 	}
 	if v := strings.TrimSpace(os.Getenv("CONTROLLER_USER")); v != "" {
 		cfg.User = v
+	}
+	if cfg.User != "" {
+		if err := accounts.ValidateUsername(cfg.User); err != nil {
+			return cfg, fmt.Errorf("CONTROLLER_USER: %w", err)
+		}
 	}
 
 	var err error

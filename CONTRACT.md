@@ -278,7 +278,9 @@ offered with its reason. The client editor's single `PUT` carries allowed IPs,
 I-settings, expiry and the counter reset; instance info and the inventory-backed
 lists come from the beat. The free-form request console was removed; the
 controller's own centralized JSON API (`/api/*`) and MCP endpoint (`/mcp`) use
-the same operation catalogue and only expose the form/read operations above.
+the same operation catalogue: all twenty-eight contract operations are exposed,
+and the surface field says which of them the HTML panel offers as forms or
+named reads.
 
 **Outside every scope, by the installation's decision:** `GET/PUT /api/settings`,
 `POST /api/settings/webhook/test`, `GET /api/system/audit-log`,
@@ -291,5 +293,5 @@ each box's admin password, which is exactly what the scopes exist to avoid.
 
 So "everything the box's own panel can do" is reachable in three ways, and the
 third is a limit worth stating once: the inventory on every beat (servers,
-clients, counters, expiry), the thirty routes above, and the box's own panel for
+clients, counters, expiry), the twenty-eight routes above, and the box's own panel for
 the installation's settings, audit log and backup.

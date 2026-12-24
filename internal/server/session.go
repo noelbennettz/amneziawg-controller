@@ -20,34 +20,58 @@ import (
 // server-side session table, so a restart keeps operators logged in and losing
 // secret.key logs them out.
 const (
-	sessionCookie = "awgc_session"
-	csrfCookie    = "awgc_csrf"
+	sessionCookie      = "awgc_session"
+	csrfCookie         = "awgc_csrf"
+	secureCookiePrefix = "__Host-"
 )
+
+// sessionCookieName and csrfCookieName use the __Host- prefix whenever the
+// answer travels over TLS (or a trusted proxy says so): the prefix makes the
+// browser reject a sibling subdomain's Domain cookie of the same name. Plain
+// HTTP has no Secure cookies, so it keeps the legacy names.
+func (s *Server) sessionCookieName(c fiber.Ctx) string {
+	if s.secure(c) {
+		return secureCookiePrefix + sessionCookie
+	}
+	return sessionCookie
+}
+
+func (s *Server) csrfCookieName(c fiber.Ctx) string {
+	if s.secure(c) {
+		return secureCookiePrefix + csrfCookie
+	}
+	return csrfCookie
+}
 
 // principalLocalKey is where the authorization middleware leaves the signed-in
 // account for handlers and templates to read.
 const principalLocalKey = "auth.principal"
 
-// sessionV2 prefixes a managed account's session payload. The built-in
-// operator keeps the historical user|expiry shape so cookies issued before
-// accounts existed still verify.
-const sessionV2 = "v2|"
+// session payload prefixes. The built-in operator carries its user, expiry and
+// session version; a managed account's payload carries its encoded username,
+// expiry, session version and account id, so an edit, disable, delete, logout
+// or recreated username cannot inherit an old cookie.
+const (
+	sessionV2 = "v2|"
+	sessionV3 = "v3|"
+)
 
 // issueSession writes the signed session cookie for the authenticated
-// principal. The built-in operator keeps the legacy payload; a managed
-// account's payload carries its encoded username, expiry, session version and
-// account id, so an edit, disable, delete or recreated username cannot inherit
-// an old cookie.
+// principal.
 func (s *Server) issueSession(c fiber.Ctx, principal accounts.Principal) {
 	expiry := strconv.FormatInt(time.Now().Add(s.cfg.SessionTTL).Unix(), 10)
-	payload := principal.Username + "|" + expiry
-	if !principal.Builtin {
+	var payload string
+	if principal.Builtin {
+		payload = sessionV3 +
+			base64.RawURLEncoding.EncodeToString([]byte(principal.Username)) + "|" +
+			expiry + "|" + strconv.FormatUint(principal.SessionVersion, 10)
+	} else {
 		payload = sessionV2 +
 			base64.RawURLEncoding.EncodeToString([]byte(principal.Username)) + "|" +
 			expiry + "|" + strconv.FormatUint(principal.SessionVersion, 10) + "|" + principal.UserID
 	}
 	c.Cookie(&fiber.Cookie{
-		Name:     sessionCookie,
+		Name:     s.sessionCookieName(c),
 		Value:    s.sign(payload),
 		Path:     "/",
 		MaxAge:   int(s.cfg.SessionTTL.Seconds()),
@@ -62,12 +86,34 @@ func (s *Server) issueSession(c fiber.Ctx, principal accounts.Principal) {
 // whether a browser is already signed in; everything else reads the principal
 // the middleware attached.
 func (s *Server) sessionPrincipal(c fiber.Ctx) (accounts.Principal, bool) {
-	value := c.Cookies(sessionCookie)
+	value := c.Cookies(s.sessionCookieName(c))
 	if value == "" {
 		return accounts.Principal{}, false
 	}
 	payload, ok := s.unsign(value)
 	if !ok {
+		return accounts.Principal{}, false
+	}
+	if strings.HasPrefix(payload, sessionV3) {
+		parts := strings.Split(payload, "|")
+		if len(parts) == 4 {
+			nameBytes, nameErr := base64.RawURLEncoding.DecodeString(parts[1])
+			expiry, expiryErr := strconv.ParseInt(parts[2], 10, 64)
+			version, versionErr := strconv.ParseUint(parts[3], 10, 64)
+			if nameErr == nil && expiryErr == nil && versionErr == nil {
+				if time.Now().Unix() > expiry {
+					return accounts.Principal{}, false
+				}
+				operator := s.store.Operator()
+				if subtle.ConstantTimeCompare(nameBytes, []byte(s.userName())) != 1 ||
+					operator.PasswordHash == "" || operator.SessionVersion != version {
+					return accounts.Principal{}, false
+				}
+				principal := accounts.BuiltinPrincipal(string(nameBytes))
+				principal.SessionVersion = version
+				return principal, true
+			}
+		}
 		return accounts.Principal{}, false
 	}
 	if strings.HasPrefix(payload, sessionV2) {
@@ -87,22 +133,11 @@ func (s *Server) sessionPrincipal(c fiber.Ctx) (accounts.Principal, bool) {
 				return account.Principal(), true
 			}
 		}
-		// A built-in operator whose own name starts with "v2|" keeps the
-		// legacy payload and falls through below.
-	}
-
-	user, expiryText, ok := strings.Cut(payload, "|")
-	if !ok {
 		return accounts.Principal{}, false
 	}
-	expiry, err := strconv.ParseInt(expiryText, 10, 64)
-	if err != nil || time.Now().Unix() > expiry {
-		return accounts.Principal{}, false
-	}
-	if subtle.ConstantTimeCompare([]byte(user), []byte(s.userName())) != 1 {
-		return accounts.Principal{}, false
-	}
-	return accounts.BuiltinPrincipal(user), true
+	// Legacy unsigned-version cookies are no longer accepted: a logout or
+	// password change has to be able to end them.
+	return accounts.Principal{}, false
 }
 
 // principal returns the account the authorization middleware attached. Every
@@ -121,7 +156,9 @@ func (s *Server) actor(c fiber.Ctx) string {
 }
 
 func (s *Server) clearSession(c fiber.Ctx) {
-	c.ClearCookie(sessionCookie, csrfCookie)
+	// Clear both the prefixed and legacy names so a scheme change or an old
+	// cookie from before the upgrade cannot linger.
+	c.ClearCookie(secureCookiePrefix+sessionCookie, sessionCookie, secureCookiePrefix+csrfCookie, csrfCookie)
 }
 
 // sign returns base64(payload).base64(hmac). The comparison on the way back is
@@ -157,7 +194,7 @@ func (s *Server) unsign(value string) (string, bool) {
 // csrfToken reads the double-submit cookie, creating it when this is the first
 // page a browser sees. The value never reaches a log.
 func (s *Server) csrfToken(c fiber.Ctx) string {
-	if token := c.Cookies(csrfCookie); token != "" {
+	if token := c.Cookies(s.csrfCookieName(c)); token != "" {
 		return token
 	}
 	buf := make([]byte, 32)
@@ -166,7 +203,7 @@ func (s *Server) csrfToken(c fiber.Ctx) string {
 	}
 	token := base64.RawURLEncoding.EncodeToString(buf)
 	c.Cookie(&fiber.Cookie{
-		Name:     csrfCookie,
+		Name:     s.csrfCookieName(c),
 		Value:    token,
 		Path:     "/",
 		HTTPOnly: true,
@@ -179,7 +216,7 @@ func (s *Server) csrfToken(c fiber.Ctx) string {
 // checkCSRF is the guard on every state-changing form. The beat is exempt: it
 // carries no cookie and needs none.
 func (s *Server) checkCSRF(c fiber.Ctx) error {
-	want := c.Cookies(csrfCookie)
+	want := c.Cookies(s.csrfCookieName(c))
 	got := c.FormValue("csrf")
 	if want == "" || got == "" || subtle.ConstantTimeCompare([]byte(want), []byte(got)) != 1 {
 		return fail(fiber.StatusForbidden, "that form was not sent by this panel; reload the page and try again")
@@ -187,9 +224,30 @@ func (s *Server) checkCSRF(c fiber.Ctx) error {
 	return nil
 }
 
-// limiter is a per-source failure budget for the login form: five wrong
-// passwords from one address inside the window block that address until the
-// window passes.
+// loginBudgetKey keys the failure budget by source and account name, with both
+// hashed so an oversized submitted name cannot turn the limiter's map into a
+// memory sink. A successful sign-in by one account never clears guesses against
+// another.
+func budgetDigest(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return base64.RawURLEncoding.EncodeToString(sum[:])
+}
+
+func loginBudgetKey(source, username string) string {
+	return "login\x00" + budgetDigest(strings.ToLower(strings.TrimSpace(username))) + "\x00" + budgetDigest(source)
+}
+
+func setupBudgetKey(source string) string { return "setup\x00" + budgetDigest(source) }
+
+func sourceBudgetKey(source string) string { return "source\x00" + budgetDigest(source) }
+
+func passwordBudgetKey(source, userID string) string {
+	return "password\x00" + budgetDigest(source) + "\x00" + budgetDigest(userID)
+}
+
+// limiter is a per-source, per-account failure budget: five wrong passwords
+// inside the window block further guesses for that pair until the window
+// passes.
 type limiter struct {
 	mu      sync.Mutex
 	fails   int
@@ -223,9 +281,18 @@ func (l *limiter) failed(source string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if len(l.entries) > 10000 {
-		// A coarse bound: a botnet with ten thousand addresses is past what
+		// Drop entries whose window has already passed before falling back to
+		// a full reset; a botnet with ten thousand live addresses is past what
 		// this budget can do, and the map must not grow without one.
-		l.entries = map[string]*budget{}
+		now := l.now()
+		for key, entry := range l.entries {
+			if now.After(entry.until) {
+				delete(l.entries, key)
+			}
+		}
+		if len(l.entries) > 10000 {
+			l.entries = map[string]*budget{}
+		}
 	}
 	entry, ok := l.entries[source]
 	if !ok || l.now().After(entry.until) {
