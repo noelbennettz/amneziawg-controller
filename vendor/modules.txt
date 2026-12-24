@@ -1,4 +1,4 @@
-# github.com/gofiber/fiber/v3 v3.7.0
+# github.com/gofiber/fiber/v3 v3.8.0
 ## explicit; go 1.26.0
 github.com/gofiber/fiber/v3
 github.com/gofiber/fiber/v3/binder
@@ -11,22 +11,29 @@ github.com/gofiber/fiber/v3/internal/cookie
 github.com/gofiber/fiber/v3/internal/errorreplay
 github.com/gofiber/fiber/v3/internal/etag
 github.com/gofiber/fiber/v3/internal/fieldname
+github.com/gofiber/fiber/v3/internal/filestream
+github.com/gofiber/fiber/v3/internal/freshness
 github.com/gofiber/fiber/v3/internal/headerlist
 github.com/gofiber/fiber/v3/internal/hostname
 github.com/gofiber/fiber/v3/internal/ipv6host
 github.com/gofiber/fiber/v3/internal/logtemplate
 github.com/gofiber/fiber/v3/internal/mediatype
+github.com/gofiber/fiber/v3/internal/memconn
 github.com/gofiber/fiber/v3/internal/nilerror
 github.com/gofiber/fiber/v3/internal/paramdelim
+github.com/gofiber/fiber/v3/internal/precondition
 github.com/gofiber/fiber/v3/internal/quotedstring
+github.com/gofiber/fiber/v3/internal/requesthold
 github.com/gofiber/fiber/v3/internal/schemehost
+github.com/gofiber/fiber/v3/internal/sizedstream
+github.com/gofiber/fiber/v3/internal/unsent
 github.com/gofiber/fiber/v3/internal/urlnorm
 github.com/gofiber/fiber/v3/internal/wiretarget
 github.com/gofiber/fiber/v3/log
-# github.com/gofiber/schema v1.9.3
+# github.com/gofiber/schema v1.11.2
 ## explicit; go 1.26.0
 github.com/gofiber/schema
-# github.com/gofiber/utils/v2 v2.6.4
+# github.com/gofiber/utils/v2 v2.6.6
 ## explicit; go 1.26.0
 github.com/gofiber/utils/v2
 github.com/gofiber/utils/v2/bytes
@@ -38,7 +45,7 @@ github.com/gofiber/utils/v2/swar
 # github.com/google/uuid v1.6.0
 ## explicit
 github.com/google/uuid
-# github.com/klauspost/compress v1.20.3
+# github.com/klauspost/compress v1.20.5
 ## explicit; go 1.25
 github.com/klauspost/compress
 github.com/klauspost/compress/flate
@@ -58,7 +65,7 @@ github.com/mattn/go-colorable
 # github.com/mattn/go-isatty v0.0.24
 ## explicit; go 1.20
 github.com/mattn/go-isatty
-# github.com/molecule-man/go-brrr v1.3.1
+# github.com/molecule-man/go-brrr v1.3.2-0.20261101111244-7f3bd1ff320b
 ## explicit; go 1.22.0
 github.com/molecule-man/go-brrr
 github.com/molecule-man/go-brrr/internal/core
@@ -77,7 +84,7 @@ github.com/tinylib/msgp/msgp
 # github.com/valyala/bytebufferpool v1.0.0
 ## explicit
 github.com/valyala/bytebufferpool
-# github.com/valyala/fasthttp v1.78.0
+# github.com/valyala/fasthttp v1.83.0
 ## explicit; go 1.26.0
 github.com/valyala/fasthttp
 github.com/valyala/fasthttp/fasthttpadaptor
@@ -86,22 +93,22 @@ github.com/valyala/fasthttp/prefork
 github.com/valyala/fasthttp/reuseport
 github.com/valyala/fasthttp/stackless
 github.com/valyala/fasthttp/tcplisten
-# golang.org/x/crypto v0.58.0
+# golang.org/x/crypto v0.61.0
 ## explicit; go 1.26.0
 golang.org/x/crypto/acme
 golang.org/x/crypto/acme/autocert
 golang.org/x/crypto/argon2
 golang.org/x/crypto/blake2b
-# golang.org/x/net v0.62.0
+# golang.org/x/net v0.65.0
 ## explicit; go 1.26.0
 golang.org/x/net/http/httpguts
 golang.org/x/net/idna
-# golang.org/x/sys v0.49.0
+# golang.org/x/sys v0.51.0
 ## explicit; go 1.26.0
 golang.org/x/sys/cpu
 golang.org/x/sys/unix
 golang.org/x/sys/windows
-# golang.org/x/text v0.43.0
+# golang.org/x/text v0.45.0
 ## explicit; go 1.26.0
 golang.org/x/text/secure/bidirule
 golang.org/x/text/transform
