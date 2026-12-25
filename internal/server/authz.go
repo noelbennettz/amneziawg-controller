@@ -155,7 +155,7 @@ func (s *Server) enforceAccess(c fiber.Ctx, principal accounts.Principal) error 
 		return fail(fiber.StatusForbidden, "this account is limited to selected installations and may not call %s %s", c.Method(), c.Path())
 	}
 	if rule.scoped {
-		id, _ := params["id"]
+		id := params["id"]
 		if !principal.CanAccessInstallation(id) {
 			return fail(fiber.StatusForbidden, "this account may not access installation %s", id)
 		}

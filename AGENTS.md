@@ -44,6 +44,7 @@ operator running both should not have to learn two sets of behaviours.
 |---|---|
 | shell, tokens, components | `amneziawg-ui`'s `internal/panel/assets/app.css`: a fixed 232px sidebar, a 52px top bar, cards with a head and a body, one `table.data`, badges, 30/26px buttons, `#4f7cff` as the only accent, near-black in the dark theme and paper in the light one |
 | the two schemes | the same file's `:root` and `[data-theme="light"]` blocks, copied value for value |
+| brand mark | `amneziawg-ui`'s blue A (`#4f7cff` → `#7c5cff` rounded square, white A), not AW; the signed-in sidebar shows the mark and `AmneziaWG` with no subtitle and its foot carries only the account and Sign out (no build or contract line) |
 
 The two panels are read side by side, so a colour or a component is changed in the
 installation first and copied here second. What is *not* copied is the mechanism:

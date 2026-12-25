@@ -3,6 +3,7 @@ package server
 import (
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -33,5 +34,25 @@ func TestTheTwoStaticFilesAreServedWithTheirType(t *testing.T) {
 		if len(body) < 100 {
 			t.Errorf("%s is %d bytes, which is not the file", c.path, len(body))
 		}
+	}
+}
+
+// TestTheSignedInShellLeavesOutTheSubtitleAndBuildLine: the brand in the
+// sidebar is the mark and the product name, like amneziawg-ui's own panel, and
+// the foot stops at Sign out instead of repeating the build and the contract.
+func TestTheSignedInShellLeavesOutTheSubtitleAndBuildLine(t *testing.T) {
+	_, _, _, raw := newPanel(t)
+	client, jar := browser(t, raw)
+	signIn(t, client, jar)
+
+	_, _, body := get(t, client, "/")
+	if !strings.Contains(body, `class="brand"`) {
+		t.Fatal("the signed-in shell has no brand")
+	}
+	if strings.Contains(body, `class="brand-sub"`) {
+		t.Error("the signed-in brand still carries a subtitle")
+	}
+	if strings.Contains(body, `class="build"`) || strings.Contains(body, "api_version 4") {
+		t.Error("the signed-in sidebar still carries the build and contract line")
 	}
 }

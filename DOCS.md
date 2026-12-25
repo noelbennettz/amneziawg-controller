@@ -1,6 +1,6 @@
 # AmneziaWG Controller — operator handbook
 
-This document describes AmneziaWG Controller **2026.12.24** and the wire it
+This document describes AmneziaWG Controller **2026.12.25** and the wire it
 speaks, `api_version` 4. `README.md` is the two-minute version; this is the one
 to come back to.
 
@@ -83,12 +83,15 @@ The panel is seventeen pages drawn on the server — fifteen behind the login,
 plus `/login` and the first run's `/setup` — and it contains no script: every
 control is a form, a link or a native element, so it works with scripting off and
 there is nothing to load before the first pixel. Its shell, its components and its
-colours are the ones `amneziawg-ui`'s own panel uses — a fixed sidebar carrying the
-fleet's counts, a top bar with the page's name and a light/dark switch, cards,
-badges and one data table on a near-black page (paper in the light scheme) — so the
-two panels read as one product. The two things a script would normally do are the
-only things this panel does differently: the theme is a cookie the switch writes,
-and the phone's sidebar is a checkbox behind the hamburger.
+colours are the ones `amneziawg-ui`'s own panel uses — the same blue A mark and
+product name, a fixed sidebar carrying the fleet's counts, a top bar with the
+page's name and a light/dark switch, cards, badges and one data table on a
+near-black page (paper in the light scheme) — so the two panels read as one
+product. The sidebar foot names the signed-in account above Sign out; the build
+and contract version are shown on the fleet row, an installation's Summary and
+`/status`, not repeated in the sidebar. The two things a script would normally do
+are the only things this panel does differently: the theme is a cookie the switch
+writes, and the phone's sidebar is a checkbox behind the hamburger.
 
 ![The sign-in page: the same shell in the dark scheme, asking for the operator name and password](docs/login.png)
 

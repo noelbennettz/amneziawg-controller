@@ -247,7 +247,6 @@ code { font-family: var(--mono); font-size: var(--size-sm); color: var(--fg-mute
   border-top: 1px solid var(--border);
 }
 .sidebar-foot .who { font-size: var(--size-sm); color: var(--fg-muted); padding: 0 var(--space-2); }
-.sidebar-foot .build { font-size: var(--size-xs); color: var(--fg-dim); padding: var(--space-1) var(--space-2) 0; }
 
 .content { display: flex; flex-direction: column; min-width: 0; }
 

@@ -20,12 +20,11 @@ type view struct {
 	Content string // the template to run inside the layout
 	// Body is the rendered page, inserted into the layout. It is our own
 	// template output, which is why it may be trusted as HTML.
-	Body    template.HTML
-	User    string
-	CSRF    string
-	Version string
-	Flash   string
-	Error   string
+	Body  template.HTML
+	User  string
+	CSRF  string
+	Flash string
+	Error string
 	// Lang is the language this page is drawn in, resolved from the request's
 	// Accept-Language header, and set on <html lang>.
 	Lang string
@@ -289,14 +288,12 @@ type eventView struct {
 }
 
 // baseView is what every page has: who is looking, the CSRF token its forms
-// need, the build it is looking at, the scheme it is drawn in, and the numbers
-// the sidebar carries.
+// need, the scheme it is drawn in, and the numbers the sidebar carries.
 func (s *Server) baseView(c fiber.Ctx) view {
 	theme := s.themeOf(c)
 	lang := s.catalog.Resolve(c.Get(fiber.HeaderAcceptLanguage))
 	data := view{
 		CSRF:       s.csrfToken(c),
-		Version:    s.cfg.Version,
 		Theme:      theme,
 		ThemeColor: themeColor(theme),
 		Path:       c.Path(),
