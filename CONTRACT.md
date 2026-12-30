@@ -5,12 +5,11 @@ Copied from `noelbennettz/amneziawg-ui` at commit `f16f617` (unchanged since
 `web-ui/api/controller.go` and `web-ui/api/types.go`, where `ControllerAPIVersion`
 is **4**. The installation's `DOCS.md` (section *Central control panel*) is the
 authoritative prose; this file is the receiver's copy of the shapes, kept here so
-that the controller can be read without the other repository open.
+that the controller can be read without opening the installation repository.
 
 When the installation bumps `ControllerAPIVersion`, re-copy this file and record
-the new commit at the top. That is the whole update procedure, and it is
-deliberate: two implementations that share a struct cannot discover that the
-contract is underspecified; a receiver that copies it can.
+the new commit at the top. Sharing a struct would hide gaps in the contract; a
+copy makes them visible.
 
 ## One installation's document
 
@@ -30,8 +29,8 @@ beat is the same struct flattened, plus a few fields.
 | `inventory` | object | servers and clients; **only** in a beat, never in `GET /api/instance` |
 
 `capabilities` describes the build; `controller.scopes` describes the credential.
-They are different questions and the controller must not treat one as the other:
-a box with no token still advertises every capability it serves.
+The controller must not treat one as the other: a box with no token still
+advertises every capability it serves.
 
 ## controller
 
@@ -44,13 +43,12 @@ a box with no token still advertises every capability it serves.
 | `rpc` | bool | whether the reply to a beat is executed |
 | `scopes` | []string | `instance`, `servers`, `clients`, `traffic`, `diagnostics` |
 
-`mode` is what tells the controller whether a call-in is possible at all. In
-`push` mode there is no inbound surface, so the controller never dials — see
-[DESIGN.md](DESIGN.md).
+`mode` tells the controller whether a call-in is possible. In `push` mode there
+is no inbound surface, so the controller never dials (see [DESIGN.md](DESIGN.md)).
 
 The inventory is a snapshot of names, addresses, statuses, counters and expiry
-times. It has nowhere to put a private key, a preshared key or a `.conf`, which
-is what keeps every receiver from becoming a credential store.
+times. It has no field for a private key, a preshared key or a `.conf`, so a
+receiver does not store tunnel credentials.
 
 ## The beat
 
@@ -62,8 +60,8 @@ is what keeps every receiver from becoming a credential store.
 | `wait_seconds` | int | how long the installation will hold the request; the controller caps at 25 |
 | `results` | array | answers to the previous reply's commands, sent until taken |
 
-Body limit on the controller's side: 1 MiB. A beat that exceeds it is refused
-with `413`, which is a sign the cap needs raising, not one to accept anything.
+Body limit on the controller's side: 1 MiB. A beat above the cap is refused with
+`413`; raise the cap if a larger body is required.
 
 ## The reply
 
@@ -97,7 +95,7 @@ An empty reply is `204`. A reply with `token` or `commands` is `200`.
 
 ## What a credential reaches
 
-The installation keeps one table — `httpapi.ControllerAllowed` — and it decides
+The installation keeps one table, `httpapi.ControllerAllowed`, and it decides
 both pull calls and command execution. Copied from `internal/httpapi/instance.go`:
 
 | Scope | Routes |
@@ -108,10 +106,10 @@ both pull calls and command execution. Copied from `internal/httpapi/instance.go
 | `traffic` | `GET /api/traffic` |
 | `diagnostics` | `GET /api/system/status`, `GET /api/system/diagnostics` |
 
-Not in any scope, and therefore out of reach for a command as well: the
-installation's settings, its audit log, backup and restore, `/api/version`,
-`refresh-ip` and the default i-settings. The list is an allowlist: a route added
-later is closed until it is added, on purpose.
+Not in any scope, and therefore out of reach for a command: the installation's
+settings, its audit log, backup and restore, `/api/version`, `refresh-ip` and
+the default i-settings. The list is an allowlist; a route added later is closed
+until it is added.
 
 ## Answers the controller must produce
 
@@ -124,9 +122,8 @@ later is closed until it is added, on purpose.
 | nothing to say | `204` | — |
 | work, or a credential being issued | `200` | `enrolled`, `command-queued` |
 
-`401` never distinguishes "no such credential" from "malformed": the installation
-logs one line and retries either way, and the difference is not the
-installation's business.
+`401` does not distinguish "no such credential" from "malformed". The
+installation logs one line and retries either way.
 
 ## Rules the controller must not break
 
@@ -137,15 +134,15 @@ installation's business.
 - **Bind `instance_id` once.** It is the primary key for everything after the
   first beat; a row whose `instance_id` changes is a conflict, not an update.
 - **Issue a credential only in the enrolling reply**, never in a later one: a
-  later reply carrying `token` replaces the stored credential without asking,
-  which is a rotation nobody requested.
+  later reply carrying `token` replaces the stored credential without request,
+  which is an unrequested rotation.
 - **Never trust `timestamp` for staleness.** Use the controller's own clock.
 - **Never log a credential, in either direction.** Prefixes only, and only where
   the operator needs to tell two rows apart.
 - **Keep the re-offer inside an hour.** The installation remembers executed ids
   for one hour and the last 128 of them; past that a re-delivered command runs
-  again. `expires` (at most 15 minutes) is what keeps a re-offer inside the
-  window, so the two limits have to be reasoned about together.
+  again. `expires` (at most 15 minutes) keeps a re-offer inside the window; the
+  two limits must be considered together.
 
 ## Limits the installation enforces
 
@@ -172,8 +169,8 @@ installation's business.
 
 ## What the receiver relies on, and what the wire does not say
 
-These are the places where the shape of the document is thinner than a receiver
-would like. Each was read out of the installation's source, not out of its prose.
+These are gaps in the document that a receiver must handle. Each was read from
+the installation's source.
 
 **`controller.heartbeat` means "push mode is on", not "the beats repeat".**
 `internal/httpapi/instance.go` fills it from `Controller.Pushes()`, which stays
@@ -197,7 +194,7 @@ issues is `prefix + 32 characters of base64url` = 36–37 characters.
 `internal/controllerlink/beat.go` posts to `WEB_UI_CONTROLLER_URL` as given, so the
 operator has to write this panel's route in full
 (`https://panel.example.com/api/register`). The installation's own
-`docker-compose.example.yml` shows `/instances/register`, which is an example of a
+`docker-compose.example.yml` shows `/instances/register`; that is an example
 path, not the path this service serves.
 
 **`id` and `expires` are required in practice, and both are `omitempty`.**
@@ -226,15 +223,15 @@ that took longer, even an empty `204`, sends the installation straight back.
 | a route outside the scopes is refused | `internal/server/pages_test.go`, `scripts/e2e.sh` (400 before it is queued) |
 | a revoked credential is `401` | `internal/server/pipeline_test.go`, `scripts/e2e.sh` |
 | `api_version` 5 is `426` and the row is untouched | `internal/store/store_test.go`, `internal/server/pipeline_test.go`, `scripts/e2e.sh` |
-| an installation with heartbeat `0` appears once | not provable from the wire — see above; it appears and keeps beating |
+| an installation with heartbeat `0` appears once | not provable from the wire (see above); it appears and keeps beating |
 
 ## The allow list, verbatim
 
 A controller credential is not an administrator of the installation: it reaches
 the tunnels and nothing else. The installation keeps that list by hand
 (`internal/httpapi/instance.go`, `controllerRoutes`) and the controller keeps a
-copy of it in `internal/contract/ops.go`. These are the twenty-eight entries, which is
-also the exact ceiling of what a panel button or named read can do:
+copy of it in `internal/contract/ops.go`. These are the twenty-eight entries;
+this is the exact ceiling of what a panel button or named read can do:
 
 | Scope | Method | Route |
 |---|---|---|
@@ -276,22 +273,21 @@ The controller does not render a button or form for every entry above:
 `internal/server/operations.go` names each route as a form, a named read, or not
 offered with its reason. The client editor's single `PUT` carries allowed IPs,
 I-settings, expiry and the counter reset; instance info and the inventory-backed
-lists come from the beat. The free-form request console was removed; the
-controller's own centralized JSON API (`/api/*`) and MCP endpoint (`/mcp`) use
-the same operation catalogue: all twenty-eight contract operations are exposed,
-and the surface field says which of them the HTML panel offers as forms or
-named reads.
+lists come from the beat. The panel has no free-form request console. The
+controller's centralized JSON API (`/api/*`) and MCP endpoint (`/mcp`) use the
+same operation catalogue: all twenty-eight contract operations are exposed, and
+the surface field says which of them the HTML panel offers as forms or named
+reads.
 
 **Outside every scope, by the installation's decision:** `GET/PUT /api/settings`,
 `POST /api/settings/webhook/test`, `GET /api/system/audit-log`,
 `POST /api/system/refresh-ip`, `GET /api/system/iptables-test`, `GET /api/version`,
 `GET /api/default-i-settings`, `POST /api/backup`, `POST /api/backup/restore`.
-That comment in the installation's source says it plainly: a controller token is a
-second administrator *for the tunnels*, not for the installation. The panel
-inherits the boundary rather than working around it — the alternative is storing
-each box's admin password, which is exactly what the scopes exist to avoid.
+The installation's source states that a controller token is a second
+administrator *for the tunnels*, not for the installation. The panel keeps that
+boundary; going beyond it would require storing each box's admin password, which
+the scopes exist to avoid.
 
-So "everything the box's own panel can do" is reachable in three ways, and the
-third is a limit worth stating once: the inventory on every beat (servers,
-clients, counters, expiry), the twenty-eight routes above, and the box's own panel for
-the installation's settings, audit log and backup.
+The full capability set is available through the inventory on every beat
+(servers, clients, counters, expiry), the twenty-eight routes above, and the
+box's own panel for the installation's settings, audit log and backup.

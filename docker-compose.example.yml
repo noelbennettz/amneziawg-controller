@@ -4,13 +4,13 @@
 #
 # Nothing here is required: `docker compose up -d` with the repository's
 # docker-compose.yml already works, and every line below repeats a default the
-# image carries. The point of this file is to show the choices in one place.
+# image carries. This file shows the available choices in one place.
 # What each key means is in DOCS.md, section "docker compose parameters"; the
 # environment variables are in "Environment variables".
 
 services:
   app:
-    # Pin a dated build and nothing moves until you edit this line:
+    # Pin a dated build; the tag does not move until this line is edited:
     # image: ghcr.io/noelbennettz/amneziawg-controller:2026.12.25
     image: ghcr.io/noelbennettz/amneziawg-controller:latest
     container_name: awg-controller
@@ -72,7 +72,7 @@ services:
       # Neither TLS here nor a proxy: development only. Refused unless it is on,
       # refused beside a TLS mode, and it logs a warning on every start.
       CONTROLLER_INSECURE_HTTP: "true"
-      # What a new join key gets: one use, a day.
+      # Defaults for a new join key: one use, one day.
       # CONTROLLER_ENROL_DEFAULT_USES: "1"
       # CONTROLLER_ENROL_HOURS: "24"
 
@@ -81,7 +81,7 @@ services:
       # restoring an older copy revokes every installation enrolled since (see
       # SECURITY.md).
       - data:/var/lib/awg-controller
-      # A host directory works the same way and is easier to copy:
+      # A host directory works the same way:
       # - /srv/awg-controller:/var/lib/awg-controller
 
     # Nothing else is needed: no NET_ADMIN, no /dev/net/tun, no capability, no

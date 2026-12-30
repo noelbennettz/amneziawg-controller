@@ -118,10 +118,10 @@ internal/harness/              a scripted installation, for tests only
 | `accounts` | role/permission catalogue, principal, account validation | disk, HTTP, the store |
 | `harness` | a scripted installation: beat in, work out | being imported by non-test code |
 
-`internal/` throughout: there is no exported API here, because nothing imports
-this module. The wire types are copied rather than shared (see
-[DESIGN.md](DESIGN.md)), so `internal/contract` exists to make the copy obvious
-and its provenance greppable.
+`internal/` throughout: there is no exported API, because nothing imports this
+module. The wire types are copied rather than shared (see
+[DESIGN.md](DESIGN.md)), so `internal/contract` makes the copy and its provenance
+traceable.
 
 ## Data model
 
@@ -153,8 +153,8 @@ and held in memory.
 | `inventory` | object | servers and clients from the last beat |
 | `conflict` | string | set when an identity check fails, for a human |
 
-`last_seen` is the controller's clock on purpose: a box's clock is not something
-this service can verify, and staleness is a statement about arrival.
+`last_seen` uses the controller's clock: a box's clock cannot be verified, and
+staleness is a statement about arrival.
 
 `observed_interval` exists because the contract has no field for the
 installation's heartbeat interval. Staleness and command expiry are sized by the
@@ -268,18 +268,17 @@ REST route is declared in `api_routes.go` (method, pattern, handler, access rule
 optional MCP tool); registration, authorization and `tools/list` all use that
 table. `api_auth.go` accepts `Authorization: Basic` (CSRF-exempt) or a session
 cookie, requiring `X-CSRF-Token` on cookie writes; secure responses use
-`__Host-` cookie names. Sensitive responses default
-to `Cache-Control: no-store` (only the static CSS and icon opt into caching),
-covering every page, config download, `/api/*` and `/mcp`. Errors are
-`{"error":"sentence"}`. Every contract operation is one entry in
-`operationSpecs`; `forms.go` builds its request body for both the HTML form and
-`POST /api/operations/{name}` (literal paths in the route table), and `queueOp`
-is the final gate to the command queue. Server and client ids are validated as
-single path segments before they enter an operation path. `/api/commands/{id}?wait=` polls the
-command store for up to 25 seconds; `/mcp` exposes the same operations as
-flattened MCP tools with annotations, JSON-RPC batches and the installation
-panel's tool names, and returns the same payloads. HTML mutations still use
-session cookies plus CSRF and are unchanged.
+`__Host-` cookie names. Sensitive responses default to `Cache-Control: no-store`
+(only the static CSS and icon opt into caching), covering every page, config
+download, `/api/*` and `/mcp`. Errors are `{"error":"sentence"}`. Every contract
+operation is one entry in `operationSpecs`; `forms.go` builds its request body
+for both the HTML form and `POST /api/operations/{name}` (literal paths in the
+route table), and `queueOp` is the final gate to the command queue. Server and
+client ids are validated as single path segments before they enter an operation
+path. `/api/commands/{id}?wait=` polls the command store for up to 25 seconds;
+`/mcp` exposes the same operations as flattened MCP tools with annotations,
+JSON-RPC batches and the installation panel's tool names, and returns the same
+payloads. HTML mutations use session cookies plus CSRF.
 
 Every non-public route passes `Server.authorize` before its handler. Session
 routes go through the cookie path; `/api/*` and `/mcp` go through `authorizeAPI`,
@@ -313,7 +312,7 @@ only the installations in scope. API auth/validation errors use the simple
    join key for an `instance_id` that already has a row is a rotation: the row is
    reused and its hash replaced.
 5. **Upsert.** Counts, mode, scopes, inventory, uptime and `reported_at` are
-   replaced wholesale — a beat is a snapshot, never a patch. `last_seen` comes from
+   replaced wholesale: a beat is a snapshot, never a patch. `last_seen` comes from
    the controller's clock, `observed_interval` from the gap since the last beat.
 6. **Enrolment.** A join key is exchanged for a fresh `awgn_…`: its hash is
    stored on the row, the key's use count moves, and the plaintext travels in
@@ -348,23 +347,23 @@ only the installations in scope. API auth/validation errors use the simple
                           └─────────┘     confirmation        ┌─────────▼┐
                                ▲                              │  failed  │
                                │                              └──────────┘
-                        (nobody ever comes back)
+                        (no result before expiry)
 ```
 
 `expired` is reached two ways: a sweep every 30 s settles commands past
 `expires_at`, or a result arrives after expiry, in which case it is recorded and
-ignored. A command in `offered` that is never confirmed returns to the queue — the
+ignored. A command in `offered` that is never confirmed returns to the queue: the
 same `id` is offered again, and the installation answers from its memory of that
 id: it runs once and re-sends the answer it gave. That memory holds 128 ids for
 an hour, which is why `expires_at` is capped at 15 minutes: a re-offer always
 falls inside the window, so a command cannot be run twice by being retried late.
 A duplicate result for an id already settled is ignored. A failed command is
-never retried: the installation ran it, and the failure is an answer.
+never retried: the installation ran it, and the failure is a result.
 
 A second beat from the same installation releases the first, which answers with
-`retry_after_seconds: 5` rather than a bare `204` — a `204` in a millisecond is
-what makes the installation fall back to its interval, and a duplicate process
-would then idle for a minute instead of five seconds.
+`retry_after_seconds: 5` rather than a bare `204`: a `204` in a millisecond makes
+the installation fall back to its interval, and a duplicate process would then
+idle for a minute instead of five seconds.
 
 ## Durability
 
@@ -372,8 +371,8 @@ would then idle for a minute instead of five seconds.
   on every change, and a writer goroutine flushes at most once a second with
   write-temp-and-rename, `0600`.
 - A flush failure (read-only volume, full disk) is logged once per cause and the
-  service keeps serving from memory. Refusing requests because the disk is full
-  would take the fleet view down for a reason unrelated to the fleet.
+  service keeps serving from memory; a full disk does not take the fleet view
+  down.
 - `state.json` that cannot be parsed stops the process instead of starting empty:
   a fresh file would revoke every installation in the fleet (see
   [DESIGN.md](DESIGN.md), D5).
@@ -384,9 +383,9 @@ would then idle for a minute instead of five seconds.
 
 ## Deployment
 
-One container, one volume, one port. TLS is terminated by the process — a PEM
-pair on disk (`CONTROLLER_TLS_MODE=cert`), or a Let's Encrypt certificate it
-obtains and renews itself over TLS-ALPN-01 (`CONTROLLER_TLS_MODE=acme`) — or by a
+One container, one volume, one port. TLS is terminated by the process (a PEM
+pair on disk, `CONTROLLER_TLS_MODE=cert`, or a Let's Encrypt certificate it
+obtains and renews itself over TLS-ALPN-01, `CONTROLLER_TLS_MODE=acme`) or by a
 reverse proxy in front of it, with `CONTROLLER_TRUST_PROXY` set so the client
 address comes from the forwarded header, and `CONTROLLER_SECURE_COOKIE` when the
 proxy terminates TLS and this build cannot see it.
@@ -398,8 +397,7 @@ proxy terminates TLS and this build cannot see it.
 ```
 
 The proxy's read timeout must exceed 30 s (nginx: `proxy_read_timeout 75s`). A
-proxy that cuts at 15 s turns every idle beat into a reconnect and is the one
-deployment mistake this service cannot work around.
+proxy that cuts at 15 s turns every idle beat into a reconnect.
 
 There is no `NET_ADMIN`, no `/dev/net/tun`, no privileged port and no host
 network. The image runs as uid 65532 on a static binary; its only executables are
@@ -424,14 +422,14 @@ busybox (the base image's) and this program.
 | `internal/harness` | a scripted installation: beat in, work out, an id runs once, an expired command is not run |
 | `scripts/e2e.sh` | the real image over TCP: enrol, beat, every refusal, queue, acknowledge, revoke, and the page showing it settled |
 
-The harness is the only way a test talks to an installation; a test that needs
-the outside world is a test that needs a fake. `scripts/e2e.sh` is the only place
-a port is opened, and it cleans up after itself.
+The harness is the only way a test talks to an installation; tests that need the
+outside world use a fake. `scripts/e2e.sh` is the only place a port is opened,
+and it cleans up after itself.
 
 
-## Reads: how a page shows something it has not been told
+## Reads
 
-The beat carries an inventory - servers, clients, counters, expiry - and nothing
+The beat carries an inventory (servers, clients, counters, expiry) and nothing
 else. Everything a page needs beyond that is a *read*: a named GET, queued as a
 command like any other, answered on the next beat.
 
@@ -452,48 +450,44 @@ command like any other, answered on the next beat.
 `LatestCommandsByLabel` is the whole lookup: a page calls it once for the row
 and gets the newest command per label, so every read card and every client on
 that page shares one locked pass instead of scanning the store per card. The
-label *is* the key, and a fresh read replaces the one before it. That is why no
-new collection was needed for reads - they are commands that happen to carry a
-body someone wants to look at. The installation instance page and the server
-pages that do not draw read cards skip the lookup entirely.
+label is the key, and a fresh read replaces the previous one. Reads use the
+existing command collection; they are commands that carry a body to display.
+The installation instance page and the server pages that do not draw read cards
+skip the lookup entirely.
 
-Replacing the read with a stored answer would have been wrong twice: it would be
-a cache with no invalidation (the box changes its own state), and it would grow
-the state file with copies of configs that carry private keys.
+A stored answer would be a cache with no invalidation, because the box changes
+its own state, and it would grow the state file with copies of configs that
+carry private keys.
 
-## Why the pages know so little
+## Operation catalogue
 
-Every action the panel offers is one entry in `contract.Ops` - copied from the
+Every action the panel offers is one entry in `contract.Ops`, copied from the
 installation's `controllerRoutes`. A page names an operation (`server.start`),
-`queueOp` looks it up, checks the scope, substitutes the ids and queues it. There
-is no second list of endpoints in the templates and no route built from strings in
-a handler, so "what may a button do" is answerable by reading one table.
+`queueOp` looks it up, checks the scope, substitutes the ids and queues it.
+Templates hold no second endpoint list, and handlers build no route from strings,
+so the allowed button actions come from one table.
 `internal/server/operations.go` is the companion table for the contract: every
 operation is a form, a named read, or explicitly not offered, with its permission
 and API parameters, and `queueOp` refuses anything outside it. Forms, `/api/*`
 and `/mcp` all consume this one catalogue and the shared builders in `forms.go`.
-`commands.run` was retired with the free-form console; stored feature accounts
-carrying it are normalised to `commands.read`.
+The free-form console is not part of the panel; stored feature accounts
+carrying `commands.run` are normalised to `commands.read`.
 
 
-## Five pages per object, not one long page
+## Page layout
 
-One installation and one server each answer five different questions - is it
-healthy, what does it hold, what was asked, what does the API say, how do I remove
-it - and each answer is a route of its own. The row of links under the title is a
-set of pages, the current one marked `aria-current`.
+One installation and one server each answer five questions (health, contents,
+activity, diagnostics, removal), each on a route of its own. The row of links
+under the title lists the pages, with the current one marked `aria-current`.
 
-Tabs were the first attempt and a single long page the second. A tab hides a
-section from everybody who does not already know it is there; one long page keeps
-four sections of noise under the one that was asked for, and cannot be linked to.
-The person this panel is for opens it twice a month. The same reasoning moves the readers - the
-`GET`s the panel cannot make on its own - below the content they describe and
-labels them **Read** / **Read again**, and it turns a queued command into a sentence
-(`internal/server/activity.go`: "Stop hk-01 · done · 2m ago") rather than a
-method, a path and the word `acked`.
+Tabs hide a section from readers who do not know it is there, and one long page
+mixes unrelated sections and cannot be linked. Each section therefore has its
+own route. Readers (the `GET`s the panel cannot make on its own) sit below the
+content they describe and are labelled **Read** / **Read again**. A queued
+command is rendered as a sentence (`internal/server/activity.go`:
+"Stop hk-01 · done · 2m ago") rather than a method, path and `acked`.
 
 A page with a pending command carries a `meta http-equiv=refresh` built in Go
-(`refreshFor`): it reloads every four seconds and comes back to the same page,
-so pressing **Config** ends with the file one press away instead of with an
-operator guessing when to reload. The tag is emitted only while something is
-pending, which is what keeps it from fighting somebody who is typing.
+(`refreshFor`): it reloads every four seconds and returns to the same page, so
+pressing **Config** ends with the file one press away. The tag is emitted only
+while something is pending.

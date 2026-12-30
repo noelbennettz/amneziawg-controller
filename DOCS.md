@@ -1,12 +1,11 @@
-# AmneziaWG Controller — operator handbook
+# AmneziaWG Controller: operator handbook
 
 This document describes AmneziaWG Controller **2026.12.25** and the wire it
-speaks, `api_version` 4. `README.md` is the two-minute version; this is the one
-to come back to.
+speaks, `api_version` 4. `README.md` covers installation and first use.
 
 The controller is not a VPN and holds no keys. It receives a beat from each
 installation, answers with work, and shows the operator what the fleet holds.
-When this document says "installation", it means an
+In this document, "installation" means an
 [AmneziaWG Web UI](https://github.com/noelbennettz/amneziawg-ui) container with
 `WEB_UI_CONTROLLER_PUSH` on.
 
@@ -46,10 +45,11 @@ installation enrolled since.
 
 ## How an installation enrols
 
-1. **Join keys → Issue a batch.** One action, any number of keys. The table that
-   answers is the only time the plaintext keys exist: the panel stores hashes.
-   Copy it.
-2. **On each installation**, four lines in its environment, then restart:
+1. **Join keys → Issue a batch.** One action, any number of keys. The response
+   table is the only place the plaintext keys appear; the panel stores hashes.
+   Copy the keys from it.
+2. **On each installation**, add these four lines to its environment and
+   restart:
 
    ```yaml
    environment:
@@ -61,7 +61,7 @@ installation enrolled since.
 
    `WEB_UI_CONTROLLER_URL` is this panel's route spelled out in full; the
    installation posts to exactly that URL. The key must be at least 32
-   characters — every key this panel issues is 36 — or the installation refuses
+   characters (every key this panel issues is 36), or the installation refuses
    to start.
 
 3. **The first beat** carries the join key. The panel answers with a credential
@@ -74,30 +74,29 @@ page; the box in the fleet table within one heartbeat; `enrolled` and then
 `rotated` or nothing further on the Events page; and in the installation's log,
 `controller link: enrolled with https://panel/api/register`.
 
-The join key is single use **per box**: the same box may enrol again with it — a
-restored volume, a deliberate rotation — but no other box can.
+The join key is single use **per box**: the same box may enrol again with it (a
+restored volume, a deliberate rotation), but no other box can.
 
 ## The pages
 
-The panel is seventeen pages drawn on the server — fifteen behind the login,
-plus `/login` and the first run's `/setup` — and it contains no script: every
-control is a form, a link or a native element, so it works with scripting off and
-there is nothing to load before the first pixel. Its shell, its components and its
-colours are the ones `amneziawg-ui`'s own panel uses — the same blue A mark and
-product name, a fixed sidebar carrying the fleet's counts, a top bar with the
-page's name and a light/dark switch, cards, badges and one data table on a
-near-black page (paper in the light scheme) — so the two panels read as one
-product. The sidebar foot names the signed-in account above Sign out; the build
-and contract version are shown on the fleet row, an installation's Summary and
-`/status`, not repeated in the sidebar. The two things a script would normally do
-are the only things this panel does differently: the theme is a cookie the switch
-writes, and the phone's sidebar is a checkbox behind the hamburger.
+The panel has seventeen server-rendered pages: fifteen behind the login, plus
+`/login` and the first run's `/setup`. It contains no script. Every control is a
+form, a link or a native element, so it works with scripting off and has nothing
+to load before the first paint. The shell, components and colours follow the
+installation panel: the blue A mark and product name, a fixed sidebar with fleet
+counts, a top bar with the page name and a light/dark switch, cards, badges and
+one data table on a near-black page (paper in the light scheme). The sidebar
+foot names the signed-in account above Sign out. The build and contract version
+appear on the fleet row, an installation's Summary and `/status`, not in the
+sidebar. Two behaviours that would normally use a script use native controls:
+the theme is a cookie the switch writes, and the phone sidebar is a checkbox
+behind the hamburger.
 
 ![The sign-in page: the same shell in the dark scheme, asking for the operator name and password](docs/login.png)
 
 
-**Fleet** (`/`) opens with four figures — installations and how many are live,
-servers running, clients on them, join keys still usable — then the table: one row
+**Fleet** (`/`) opens with four figures (installations and how many are live,
+servers running, clients on them, join keys still usable), then the table: one row
 per installation with its standing, how long ago its last beat arrived, what it
 holds, its build and the address it beats from. Standing is measured from arrival:
 **live** inside two of the box's own intervals, **stale** to five, **silent**
@@ -105,7 +104,7 @@ beyond.
 
 **Installation** is five pages under `/installations/{id}`, with a row of links
 between them: **Summary** (`/`), **Instance** (`/instance`, the document the last
-beat carried and its servers — open one for its clients), **Activity**
+beat carried and its servers; open one for its clients), **Activity**
 (`/activity`, what was asked and what the box reported), **Diagnostics**
 (`/diagnostics`, the three named readers), **Danger** (`/danger`, rotate or
 revoke).
@@ -117,13 +116,13 @@ that decide what a client's config says about DNS and obfuscation.
 - **DNS for the clients.** *The server answers it* is the default: the box becomes
   the clients' resolver, their configs carry its tunnel address, and it forwards
   their queries to the resolver the container already has. *This list* writes the
-  addresses beside it into the configs instead — the list is shown only under that
+  addresses beside it into the configs instead; the list is shown only under that
   choice, and is not sent while the server answers, so the operator's list
   survives under the switch.
 - **Obfuscation.** *Installation default* leaves the box's own setting in charge.
   *On* shows **Use your own obfuscation parameters**: an empty block means the box
-  generates the whole set — Jc/Jmin/Jmax, four separate paddings, four headers,
-  random trailers, no cookies — with a header protection key of its own. Filling
+  generates the whole set (Jc/Jmin/Jmax, four separate paddings, four headers,
+  random trailers, no cookies) with a header protection key of its own. Filling
   the block means all eleven numbers are required: a half-filled one is refused
   here, before anything is queued, because the installation's answer would name a
   number nobody typed. *Off* hides the block again and the set is not sent. The key
@@ -146,38 +145,36 @@ rest of a server's settings change in place.
 | `/diagnostics` | the three readers about this server: details, config and the clients as the box reports them |
 | `/danger` | delete the server, behind typing its name |
 
-One page shows one thing. A section that shares a page with four others cannot be
-linked to, keeps a laptop screen showing content nobody asked for, and puts the
-thing an operator wants below the thing they do not.
+One page covers one subject, so each section has its own URL and can be linked
+directly.
 
 Under a phone the sidebar folds behind the hamburger, the section links wrap
-instead of scrolling sideways, and a table drops its side columns — and the row
-actions that will not fit are carried by the page they belong to, so nothing is
+instead of scrolling sideways, and a table drops its side columns. Row actions
+that will not fit are carried by the page they belong to, so nothing is
 reachable only by dragging a table sideways.
 
 ### The panel speaks six languages
 
-English, Russian, French, Spanish, Simplified and Traditional Chinese, chosen by
-the browser's `Accept-Language` header — there is no switch, and no page carries a
-script to change one. The dictionaries are embedded in the binary and keyed by the
-English sentence the templates are written in, the same shape
+The panel speaks six languages: English, Russian, French, Spanish, Simplified
+and Traditional Chinese. The browser's `Accept-Language` header selects one;
+there is no language switch. The dictionaries are embedded in the binary and
+keyed by the English sentence the templates are written in, the same shape
 [`amneziawg-ui`](https://github.com/noelbennettz/amneziawg-ui) uses, so a wording
-change in one panel is a one-line change in the other.
+change applies as one line in each panel.
 
-A message that names a value the operator typed — a port that is not a number, a
-size in the wrong unit — stays in English: the dictionary holds sentences, not
+A message that names a value the operator typed (a port that is not a number, a
+size in the wrong unit) stays in English: the dictionary holds sentences, not
 format strings.
 
 ![A server's summary: what the last beat said about it, and the two things to do about it](docs/server.png)
 
-Its clients page is the same idea one level down — the address and the state on
-the row, the rest a press away:
+Its clients page applies the same layout one level down: the address and the
+state on the row, the rest a press away:
 
 ![The clients page: one row per client, its config and state on the row, the rest one press away](docs/clients.png)
 
-The panel under a client carries what an operator reaches for once the address is
-right — the both-configs and `vpn://` readers, the editor with its I-settings
-controls, the counter reset and delete:
+A client's panel contains the both-configs and `vpn://` readers, the editor with
+its I-settings controls, the counter reset and delete:
 
 ![A client's panel, open under its row](docs/client-more.png)
 
@@ -203,21 +200,20 @@ page says why. The built-in operator's page explains that its password belongs t
 
 ### Accounts, roles and installation scope
 
-The built-in first operator — `CONTROLLER_USER` or the name chosen on the first
-run — is always a super administrator with every permission and every
+The built-in first operator, `CONTROLLER_USER` or the name chosen on the first
+run, is always a super administrator with every permission and every
 installation. `/users` adds managed accounts beside it, stored as argon2id hashes
-in `state.json` (no plaintext, no separate file). Five roles cover the shapes the
-panel offers:
+in `state.json` (no plaintext, no separate file). Five roles are available:
 
 | Role | Permissions | Default scope |
 |---|---|---|
 | Super administrator (`super_admin`) | everything, including `/users`, join keys and events | all installations |
-| Selected functions (`feature`) | exactly the permissions ticked in the form: fleet view, installation rename/remove, server create/update/delete, client manage, read commands, key view/issue/revoke, events — never `users.manage`; `fleet.view` and the keys page are added when a function needs them | all, or the checked installations |
+| Selected functions (`feature`) | exactly the permissions ticked in the form: fleet view, installation rename/remove, server create/update/delete, client manage, read commands, key view/issue/revoke, events; never `users.manage`; `fleet.view` and the keys page are added when a function needs them | all, or the checked installations |
 | Server administrator (`server_admin`) | rename/revoke installations; create, import, start, stop, edit and delete servers; manage clients and queue named reads. No join keys, events or accounts | all, or the checked installations |
-| Selected server configurations (`server_config`) | edit/start/stop servers, manage clients and queue named reads — only on the selected installations. Cannot create/delete servers or installations, rotate credentials, touch join keys, events or accounts | at least one chosen installation |
+| Selected server configurations (`server_config`) | edit/start/stop servers, manage clients and queue named reads, only on the selected installations. Cannot create/delete servers or installations, rotate credentials, touch join keys, events or accounts | at least one chosen installation |
 | View only (`viewer`) | read the fleet, installation/server pages, configs via named reads, join keys and events; no write, no key issue/revoke, no account management | all, or the checked installations |
 
-The rules that make the split hold:
+Authorization rules:
 
 - **Authorization is an allow list.** Every non-public route is checked before
   its handler runs, against the account's current role, permissions and
@@ -234,8 +230,8 @@ The rules that make the split hold:
   no free-form path field or second endpoint list. A form or API call carries
   the operation's permission (`servers.delete` to delete, `servers.update` to
   edit or start, `clients.manage` for clients, `commands.read` for named reads).
-  The retired `commands.run` permission is accepted in stored feature accounts
-  and normalised to `commands.read`.
+  Stored feature accounts carrying `commands.run` are accepted and normalised
+  to `commands.read`.
 - **Account edits end that account's sessions.** A managed account's cookie
   carries its account id and session version; every edit, disable, delete or
   password change advances the version (a persisted monotonic counter, so a
@@ -251,56 +247,54 @@ and client configurations, including a client's `.conf`; scope it to the
 installations that should be visible, or leave `commands.read` off a custom
 account, when that matters.
 
-### Reads are one beat old, and the page says so
+### Named reads
 
 The panel cannot call in (D1), so anything not already in the last beat's
-inventory is a *read*: a named GET queued as a command, answered on the next beat,
-shown on the card with its age. There are nine: traffic, system status and
-diagnostics on an installation's Diagnostics page; server details, the server
-config and the client list on a server's Diagnostics page; and the `.conf`, both
-`.conf` files and the `vpn://` link on a client row. What the tables already show
-is not a read.
+inventory is a *read*: a named GET queued as a command, answered on the next
+beat, and shown on the card with its age. There are nine: traffic, system status
+and diagnostics on an installation's Diagnostics page; server details, the
+server config and the client list on a server's Diagnostics page; and the
+`.conf`, both `.conf` files and the `vpn://` link on a client row. Data the
+tables already show is not a read.
 
-The instance document is *not* one of them, because the beat is that document: the
-installation page renders it from what the box last said. `GET /api/instance`
-answers 403 unless the box's own pull switch is on, so asking for it would have
-been a button that always fails.
+The instance document is not one of them, because the beat carries that
+document: the installation page renders it from the last beat.
+`GET /api/instance` answers 403 unless the box's own pull switch is on, so the
+panel does not offer it.
 
-While work is in flight the page reloads itself every four seconds and comes back
+While work is in flight the page reloads itself every four seconds and returns
 to the same page, so **Config** is one press: the client row returns with a
-**Download** button on it. That is a `meta http-equiv=refresh` the server emits
-only while a command is pending - still no script.
+**Download** button. The server emits a `meta http-equiv=refresh` only while a
+command is pending; no script is involved.
 
 The set is closed. A card queues a name, the name maps to one route of the
 installation's allow list, and a path outside that list is refused before it is
-queued — see [CONTRACT.md](CONTRACT.md#the-allow-list-verbatim). The operation
+queued; see [CONTRACT.md](CONTRACT.md#the-allow-list-verbatim). The operation
 map in `internal/server/operations.go` names which operations are forms, which
 are reads, which are not offered, and each one's permission and API parameters;
 a test keeps it in step with the contract's allow list and the read table.
 
-### Feedback where the action was pressed
+### Work status and activity
 
 Every installation and server page opens with a status strip for the newest
 work: the sentence, the state (`queued`, `sent`, `done`, `failed` or `expired`),
 the box's error or HTTP status once answered, and the age. Pending work says it
 is waiting for the box's next beat, and stays visible until it settles. A form
 returns to its own page, so the strip is already there on the first paint; while
-work is in flight the page reloads itself as described below. The Activity page
+work is in flight the page reloads itself as described above. The Activity page
 keeps the complete trail and the request behind each line.
 
-### What the panel cannot do, and why
+### Out-of-scope installation settings
 
 The installation's own settings, its audit log, its IP refresh and its
 backup/restore are outside every scope a controller credential has, by a decision
-recorded in that repository. The panel therefore does not offer them: reaching
-them would mean storing each box's admin password, which is the thing the scopes
-exist to prevent. Use the box's own panel for those four, and the fleet view for
-everything else.
+recorded in that repository. The panel does not offer them: reaching them would
+require storing each box's admin password, which the scopes prevent. Use the
+box's own panel for those four, and the fleet view for everything else.
 
 ### Standing
 
-The panel has no field for "is this box alive" — the wire does not carry one — so
-it measures arrival:
+The wire has no "is this box alive" field, so the panel measures arrival:
 
 | Standing | Meaning |
 |---|---|
@@ -317,8 +311,8 @@ it appears `live`; there is no state for "registered and deliberately quiet".
 
 Every button queues an ordinary request against the installation's own API. The
 panel checks the route against the allow list and against the scopes the box
-reported before anything is queued: a route outside them is refused with the form
-rather than failing a minute later.
+reported before anything is queued: a route outside them is refused when the
+form is submitted rather than failing on a later beat.
 
 | Where | Button | Request |
 |---|---|---|
@@ -344,19 +338,19 @@ capabilities that also exist as separate routes (`allowed-ips`, `i-settings`,
 
 A command's states are `pending`, `offered`, `acked`, `failed` and `expired`:
 
-- **pending** — queued, not yet handed to a beat.
-- **offered** — carried by a reply. Not done: if the installation comes back
+- **pending**: queued, not yet handed to a beat.
+- **offered**: carried by a reply. Not done: if the installation comes back
   without an answer, the same command is offered again, with the same id.
-- **acked** — a 2xx came back. A `download` link appears when the reply carried a
+- **acked**: a 2xx came back. A `download` link appears when the reply carried a
   body, which is how a client's `.conf` leaves this panel; request and result
   bodies are served from memory and never written to the volume. Logging out
   ends every session of the signed-in account, including copied cookies.
-- **failed** — a non-2xx, or an `error` in the result (an expired command, a body
-  that is not base64). **A failed command is never retried**: the installation ran
-  it, and the failure is an answer. Because request and result bodies are
+- **failed**: a non-2xx, or an `error` in the result (an expired command, a body
+  that is not base64). **A failed command is never retried.** The installation
+  ran it, and the failure is a result. Because request and result bodies are
   memory-only, a restart retires or expires a command whose body could not be
-  carried instead of replaying an empty request.
-- **expired** — nobody came back before its life ran out. Its life is three times
+  carried instead of replaying it empty.
+- **expired**: no result arrived before its life ran out. Its life is three times
   the expected interval, between one minute and fifteen.
 
 A command id is executed once by the installation, and the panel ignores a result
@@ -366,9 +360,8 @@ for a command it has already settled.
 
 The controller has one JSON API under `/api/*` and one MCP endpoint at `/mcp`;
 the HTML pages use the same operation catalogue and request builders, so a
-behaviour change applies to both or to neither. `/api/register` remains the
-installation beat's own credential route and `/status` remains the public health
-check.
+behaviour change applies to both or to neither. `/api/register` is the
+installation beat's credential route and `/status` is the public health check.
 
 **Authentication.** Every `/api/*` route except `GET /api/openapi.json` and the
 installation beat, and `/mcp`, needs either:
@@ -491,13 +484,13 @@ hand it a new credential:
    the row's hash is replaced rather than a second row added.
 
 **Revocation** is deletion: the row is dropped, the box's next beat is refused
-with `401`, and it does not fall back to its join key — that key was spent at
+with `401`, and it does not fall back to its join key; that key was spent at
 enrolment. The box keeps trying, at its interval, forever; the panel writes one
 `beat-refused` event per source per five minutes, not one per beat.
 
 **Restoring an older `state.json`** revokes every installation enrolled after that
 copy, because their credentials' hashes are not in it. Each box then needs a fresh
-join key. Restore the volume and the fleet together, or not at all.
+join key. Restore the volume and the fleet together.
 
 ## Environment variables
 
@@ -530,10 +523,10 @@ a working deployment whose refusal throttle counts the proxy's address.
 The built-in first operator is a super administrator. Its login name is
 `CONTROLLER_USER` when the environment sets one, otherwise the name chosen on the
 first-run page, otherwise `admin`. Its password is stored in the volume as an
-argon2id hash (19 MiB, t=2, p=1). Nothing is ever stored in the clear, and the
-panel never invents a password: a credential a server generated and wrote to a log
-is a credential in a log that outlives the container. Additional accounts created
-on `/users` live beside it in the same document (see [Accounts, roles and
+argon2id hash (19 MiB, t=2, p=1). Nothing is stored in the clear, and the panel
+never generates a password and writes it to a log; such a credential would
+outlive the container. Additional accounts created on `/users` live beside it in
+the same document (see [Accounts, roles and
 installation scope](#accounts-roles-and-installation-scope)); `CONTROLLER_USER`,
 `CONTROLLER_PASSWORD` and `reset-password` manage the built-in operator only.
 
@@ -543,7 +536,7 @@ installation scope](#accounts-roles-and-installation-scope)); `CONTROLLER_USER`,
 |---|---|
 | a hash in the volume, `CONTROLLER_PASSWORD` unset | nothing: the operator signs in. A leftover first run is closed |
 | `CONTROLLER_PASSWORD` set, twelve characters or more | hashes it and stores it, or replaces a hash it does not match. This is how a password is chosen *and* changed from the environment. A value that begins `$argon2id$` is stored as given, so the plaintext need not be in the file |
-| no hash, `CONTROLLER_PASSWORD` unset | mints a setup token, prints `/setup?token=…` once, and answers nothing but `/status`, `/api/register` and that page until an operator chooses a password there. The token is good for an hour and every start mints a new one — the old link stops working rather than the operator being locked out |
+| no hash, `CONTROLLER_PASSWORD` unset | mints a setup token, prints `/setup?token=…` once, and answers nothing but `/status`, `/api/register` and that page until an operator chooses a password there. The token is good for an hour and every start mints a new one; the old link stops working rather than the operator being locked out |
 | `reset-password` on the container | replaces the hash with a generated password, prints it once, and rotates the session key so every session ends |
 
 `reset-password` is run with the panel stopped: a running one holds its copy of
@@ -559,9 +552,9 @@ It refuses when `CONTROLLER_PASSWORD` is set, because the next start would repla
 what it wrote.
 
 A hash made elsewhere is accepted too, which is how a compose file avoids holding
-the plaintext. The hash is checked before it is trusted — the format, the argon2id
-parameters (a hash asking for 4 GiB is refused rather than run on every login) and
-that it is not a hash of `changeme` — and it is stored byte for byte:
+the plaintext. The hash is checked before it is trusted: format, argon2id
+parameters (a hash asking for 4 GiB is refused rather than run on every login),
+and that it is not a hash of `changeme`. It is stored byte for byte:
 
 ```sh
 printf '%s' 'twelve characters or more' | docker run --rm -i amneziawg-controller hash-password
@@ -571,10 +564,10 @@ Every `$` in a compose file is an interpolation, so the pasted value writes each
 one as `$$`. The first-run page is the one write reachable without a session, so
 a wrong token there counts against the address exactly as a wrong password does.
 
-Two consequences an operator should know before the first start: the setup link
-sits in the container log for up to an hour (only its digest is on the volume), and
-a copy of the volume is a copy of the hash — a restored `state.json` restores the
-password it had.
+Two consequences before the first start: the setup link sits in the container
+log for up to an hour (only its digest is on the volume), and a copy of the
+volume is a copy of the hash; a restored `state.json` restores the password it
+had.
 
 ## docker compose parameters
 
@@ -593,8 +586,8 @@ password it had.
 
 Every image is signed keylessly with cosign by the workflow that built it, and an
 SPDX software bill of materials rides along as an attestation. Both are bound to
-the digest rather than the tag. cosign v3 is what reads them — a v2 binary reports
-"no signatures found", because the bundle is a v3 OCI index:
+the digest rather than the tag. cosign v3 is required: a v2 binary reports
+"no signatures found" because the bundle is a v3 OCI index:
 
 ```sh
 IMG=ghcr.io/noelbennettz/amneziawg-controller:latest
@@ -610,42 +603,41 @@ cosign verify-attestation --type spdxjson "$IMG" \
 ```
 
 The first prints the claims and the digest they were made over; the second prints
-the SBOM inside the attestation. A digest — from `docker buildx imagetools
-inspect`, or the one a compose file pins — verifies the same way in place of the
+the SBOM inside the attestation. A digest from `docker buildx imagetools
+inspect`, or the one a compose file pins, verifies the same way in place of the
 tag.
 
 ## TLS and the reverse proxy
 
-**Three ways to serve it.** `CONTROLLER_TLS_MODE=off` is the default: plain
-HTTP, with a proxy in front of it or a firewall that keeps the port private.
-`cert` serves a PEM pair from disk and re-reads it when either file's
-modification time moves, so a certbot renewal takes effect on the next handshake
-instead of the next restart; a half-written PEM keeps the certificate already
-loaded. `acme` obtains and renews a Let's Encrypt certificate for
-`CONTROLLER_TLS_DOMAIN` by itself.
+`CONTROLLER_TLS_MODE=off` is the default: plain HTTP, with a proxy in front of
+it or a firewall that keeps the port private. `cert` serves a PEM pair from disk
+and re-reads it when either file's modification time changes, so a certbot
+renewal takes effect on the next handshake rather than the next restart; a
+half-written PEM keeps the certificate already loaded. `acme` obtains and renews
+a Let's Encrypt certificate for `CONTROLLER_TLS_DOMAIN` by itself.
 
-**ACME needs three things.** A public name resolving to the host; the panel's
-port published as **443**, because the TLS-ALPN-01 challenge arrives there
+ACME requires: a public name resolving to the host; the panel's port published
+as **443**, because the TLS-ALPN-01 challenge arrives there
 (`"443:8443/tcp"` in compose); and outbound HTTPS to Let's Encrypt. No port 80
-and no proxy: the answer is given during the TLS handshake on this listener. The
-certificate and the account key are cached in `<data dir>/acme` on the volume,
-created `0700` at startup — a cache on the container's scratch layer would
-request a new certificate on every restart, which is how a deployment reaches
-Let's Encrypt's rate limits. The cache is part of the volume, so a copy of the
-volume is a copy of the account key.
+and no proxy are needed: the answer is given during the TLS handshake on this
+listener. The certificate and the account key are cached in `<data dir>/acme` on
+the volume, created `0700` at startup. A cache on the container's scratch layer
+would request a new certificate on every restart, which leads to Let's Encrypt's
+rate limits. The cache is part of the volume, so a copy of the volume is a copy
+of the account key.
 
 `CONTROLLER_TLS_MIN_VERSION` is `1.2` (default) or `1.3`. HSTS goes out on any
 TLS answer, and the session cookie is marked `Secure` whenever the process
 terminates TLS itself.
 
-**The health check** is the image's own `healthcheck` subcommand, not a `wget`
-line: it asks `/status` over loopback with the scheme the process serves, the
-certificate unverified (the connection never leaves the container), and, under
-ACME, the certificate's own name as SNI — autocert refuses a hello without one,
-so a name-less check would mark every ACME container unhealthy.
+The health check is the image's own `healthcheck` subcommand, not a `wget`
+line. It asks `/status` over loopback with the scheme the process serves, with
+the certificate unverified (the connection never leaves the container), and,
+under ACME, with the certificate's own name as SNI: autocert refuses a hello
+without one, so a name-less check would mark every ACME container unhealthy.
 
-**In front.** Any proxy that passes a request body and does not time out early.
-The one setting that matters:
+A reverse proxy must pass a request body and not time out early. With nginx, the
+setting that matters is:
 
 ```nginx
 proxy_read_timeout 75s;
@@ -667,7 +659,7 @@ hop those headers carry.
 | commands per reply | 4 | the installation runs them in order |
 | a command's life | `3 × interval`, 60 s to 15 min | under the installation's one-hour memory of executed ids |
 | result body | 256 KiB | the installation's cap; longer arrives marked truncated |
-| events ring | 5000 lines | not history; if it is not enough, that is a different feature |
+| events ring | 5000 lines | not a history store; a different feature if that is insufficient |
 | command history | 24 h, 200 per installation | settled commands only; request/result bodies are memory-only |
 | login failures | 5 per source+account per 15 min | another account's success does not reset it |
 | managed accounts | 256 | additional accounts in `state.json`; the built-in operator is separate |
@@ -684,7 +676,7 @@ characters (the container refuses to start and says so).
 **`401` on every beat.** The box's credential is not in this panel's `state.json`:
 its row was deleted, or an older `state.json` was restored. Issue a fresh key, put
 it in `WEB_UI_CONTROLLER_TOKEN` and restart the box. Leaving the old key there does
-nothing — it was spent at enrolment.
+nothing; it was spent at enrolment.
 
 **`426` on every beat.** The installation speaks a newer contract than this build.
 Upgrade the panel; the row is left untouched in the meantime.
@@ -694,19 +686,19 @@ Upgrade the panel; the row is left untouched in the meantime.
 marked and not rewritten; delete the copy, or enrol it with its own key.
 
 **A row flaps between two addresses.** Two boxes share one credential and one
-`instance_id` — a volume restored onto a second host. The panel cannot tell which
+`instance_id`: a volume restored onto a second host. The panel cannot tell which
 is which; it shows the last address that beat. Delete the row and re-enrol one of
 them with a fresh key.
 
 **A command sits at `pending`.** No beat is arriving: check the standing column. If
 it is `live` and the command still does not leave, a proxy in front is cutting the
-hold — see [TLS and the reverse proxy](#tls-and-the-reverse-proxy).
+hold; see [TLS and the reverse proxy](#tls-and-the-reverse-proxy).
 
 **`docker compose ps` says `unhealthy`.** The image's health check asks loopback
 `/status` with the scheme the process serves. Under `acme` it also triggers the
 first certificate order if none is cached, so an unhealthy container that serves
 nothing is usually a name that does not resolve to the host, port 443 not
-published, or no outbound HTTPS to Let's Encrypt — `docker logs app` has the ACME
+published, or no outbound HTTPS to Let's Encrypt; `docker logs app` has the ACME
 error. With `cert`, check that uid 65532 can read both files.
 
 **The start says `no TLS`.** No certificate, no ACME name and no proxy:
@@ -733,8 +725,8 @@ a new one.
 
 Removing the panel does not touch the installations: they keep beating into a
 closed port, log one line per failure every five minutes, and keep serving their
-own operator. Nothing on a box has to change to stop using a controller except
-`WEB_UI_CONTROLLER_PUSH`, which can be set to `false`.
+own operator. To stop using a controller, set `WEB_UI_CONTROLLER_PUSH` to
+`false` on the box; nothing else on the box changes.
 
 ## The wire
 

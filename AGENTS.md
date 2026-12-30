@@ -1,24 +1,22 @@
 # Conventions for the implementation
 
-Nothing here is code yet: this file is what the first commit is measured
-against.
+This file records the conventions the implementation follows.
 
 ## Where the project came from
 
-The contract is the one `noelbennettz/amneziawg-ui` already speaks
-(`api_version` 4, see [CONTRACT.md](CONTRACT.md)). This service is a separate
-repository on purpose: it releases on its own schedule, its image is a different
-size, and it has no tunnel. The two are deployed independently — the only thing
-they share is the wire, and the wire is copied, not imported.
+The contract is the one `noelbennettz/amneziawg-ui` speaks (`api_version` 4,
+see [CONTRACT.md](CONTRACT.md)). This service is a separate repository: it
+releases independently, its image has a different size, and it has no tunnel.
+The two are deployed independently and share only the wire, which is copied,
+not imported.
 
-That means: **do not import anything from the installation's module.** Not
-`internal/`, not `web-ui/api`. Copy the shapes into `internal/contract` with a
-provenance header and keep the copy honest with the conformance e2e.
+**Do not import anything from the installation's module**, including `internal/`
+and `web-ui/api`. Copy the shapes into `internal/contract` with a provenance
+header and keep the copy aligned with the conformance e2e.
 
-## Stack, carried over
+## Stack
 
-Same choices as the installation unless a line says otherwise, because an
-operator running both should not have to learn two sets of behaviours.
+The stack matches the installation's unless a line below says otherwise.
 
 | Concern | Choice |
 |---------|--------|
@@ -28,7 +26,7 @@ operator running both should not have to learn two sets of behaviours.
 | Storage | one JSON file, write-temp-and-rename, debounced |
 | Dependencies | vendored: `vendor/` is committed, the image builds with `-mod=vendor`, and a dependency bump is `go get` + `go mod tidy` + `go mod vendor` in one commit |
 | Password | argon2id, RFC 9106's second recommended option: 19 MiB, t=2, p=1, 16-byte salt, 32-byte key |
-| Password ceilings | refuse to hash or verify above 256 MiB, t=10, p=8 — a hash string can be attacker-supplied |
+| Password ceilings | refuse to hash or verify above 256 MiB, t=10, p=8; a hash string can be attacker-supplied |
 | Legacy hashes | `base64(sha256)` is refused, not migrated |
 | Sessions | `HttpOnly`, `SameSite=Lax`, `Secure` when TLS, signed with `secret.key` |
 | CSRF | double-submit cookie on every state-changing route that is not the beat |
@@ -37,8 +35,8 @@ operator running both should not have to learn two sets of behaviours.
 | Audit | JSON lines per event, never a request body, never a credential |
 | Version | `-X` injected `Version`, `Commit`, `BuildTime`, defaults `dev` / `unknown` |
 
-**One deliberate divergence:** there is no script at all, and the look is
-`amneziawg-ui`'s own panel, not an interpretation of it:
+**Divergence from the installation:** the panel uses no script and matches the
+installation's panel directly:
 
 | What | From |
 |---|---|
@@ -46,10 +44,9 @@ operator running both should not have to learn two sets of behaviours.
 | the two schemes | the same file's `:root` and `[data-theme="light"]` blocks, copied value for value |
 | brand mark | `amneziawg-ui`'s blue A (`#4f7cff` → `#7c5cff` rounded square, white A), not AW; the signed-in sidebar shows the mark and `AmneziaWG` with no subtitle and its foot carries only the account and Sign out (no build or contract line) |
 
-The two panels are read side by side, so a colour or a component is changed in the
-installation first and copied here second. What is *not* copied is the mechanism:
-that panel is drawn by JavaScript modules, and this one is server-rendered. The
-gap is closed without a script:
+A colour or component is changed in the installation first and copied here.
+The mechanism is not copied: the installation panel is drawn by JavaScript
+modules; this panel is server-rendered without a script:
 
 - **the theme** is a cookie (`awgc_theme`) written by a POST from the switch in
   the top bar, read while the page is rendered. The first paint is already the
@@ -64,52 +61,50 @@ gap is closed without a script:
   `TestEveryPageIsDrawnInTheShellAndWithoutAScript` fails if a `<script>` ever
   appears in a template.
 
-The rules that keep it from turning back into a pile:
+UI rules:
 
 - depth is a border and one tonal step, never a shadow except over a floating
   layer
 - hierarchy is size and weight; nothing is coloured that is not a state
 - **a state is coloured in Go, not in the template.** `toneOf` maps a state word
   to `ok`/`warn`/`bad`/`accent`/`neutral`; a template writes `class="badge
-  {{.Tone}}"` and never `class="badge {{.Kind}}"`. A class is global, and the day
-  an event kind shares a name with a page class the browser says nothing and the
-  page is wrong.
+  {{.Tone}}"` and never `class="badge {{.Kind}}"`. A class is global; if an event
+  kind shares a name with a page class, the element inherits the wrong styles
+  with no error.
 - a page describes itself in one line and explains itself in a `<details>`
 - an object is five pages (summary, instance/clients, activity/settings,
   diagnostics, danger), each a route, never one long scroll and never tabs
 - a form that opens in place is a `:target` panel, a page with work in flight
   reloads with a `meta refresh` that returns to the page it was on, and a field is
   a native control; `.target-panel` carries a `scroll-margin-top` so the sticky
-  bar does not eat its heading
+  bar does not cover its heading
 
-**Looking at the UI.** Never judge it from the HTML. This machine has Chrome
-(`/usr/bin/google-chrome`) and node (`tools/node/bin`); `puppeteer-core` drives it
-against the running container, logs in, and saves screenshots that are then read
-as images. `docs/*.png` come from a live demo, not from an empty panel: issue four
-join keys through the panel with the labels you want, then beat scripted documents
-at `/api/register` with a throwaway `main` under `internal/harness/cmd/` (it is the
-only importer of the internal harness), spacing the beats five seconds apart so
-the row's observed interval is five, and let the boxes you want stale or silent go
-quiet — `live` is two intervals, `stale` five, `silent` beyond. Delete the throwaway
-after the pictures; the recipe is here because it took three attempts to line the
-states up. Things that only a screenshot shows:
+**Looking at the UI.** Check the rendered page, not the HTML. This machine has
+Chrome (`/usr/bin/google-chrome`) and node (`tools/node/bin`); `puppeteer-core`
+drives it against the running container, logs in, and saves screenshots that are
+then read as images. `docs/*.png` come from a live demo, not an empty panel:
+issue four join keys through the panel with the labels you want, then beat
+scripted documents at `/api/register` with a throwaway `main` under
+`internal/harness/cmd/` (the only importer of the internal harness), spacing the
+beats five seconds apart so the row's observed interval is five, and let the
+boxes you want stale or silent go quiet: `live` is two intervals, `stale` five,
+`silent` beyond. Delete the throwaway after the pictures. This procedure
+produces the screenshot states. Things that only a screenshot shows:
 
 - the CSP is `style-src 'self'`, so a `style=` attribute in a template is **dead
   code** - the browser drops it silently. Styling lives in `app.css`, spacing
   included (`mt-2`, `mb-3`, `form-grid three`).
-- "a section that renders" and "a section that reads" are different results; the
-  first has been true of pages that were unusable.
-- a class name is global. `.login` was the sign-in card's, and an event kind is
-  also called `login`: every event row inherited the card's margins and grew by
-  160px. Measure rows with `getBoundingClientRect` when a table looks wrong, and
-  keep page-level class names away from data values.
-- a layout rule can lose to a later one at equal specificity: `.hamburger {
-  display: none }` came before `.btn { display: inline-flex }`, so a hamburger sat
-  in the desktop top bar. Name the element the rule is about (`.btn.hamburger`).
+- a section can render and still be unreadable; check both results.
+- page-level class names must not match data values. `.login` is the sign-in
+  card class, and an event kind named `login` inherits the card's margins (160px
+  in the rows). Measure rows with `getBoundingClientRect` when a table looks
+  wrong.
+- at equal specificity a later rule wins: `.hamburger { display: none }` before
+  `.btn { display: inline-flex }` shows a hamburger in the desktop top bar. Name
+  the element the rule is about (`.btn.hamburger`).
 - the top bar carries a form (the theme switch) on **every** page, so a
   `page.click('button[type="submit"]')` presses it and not the form under the
-  cursor: address a form by its action. It cost two sessions, once on the login
-  page and once on the first-run page.
+  cursor: address a form by its action.
 - a `:target` panel scrolled into view lands under the sticky bar unless it
   carries a `scroll-margin-top`; the panel's own heading and Cancel disappear.
 - at 390px a table's action column is the first thing to fall off the right edge,
@@ -124,20 +119,20 @@ states up. Things that only a screenshot shows:
   gets; every pressable thing has an `:active` state and
   `touch-action: manipulation`.
 - `Input.synthesizeScrollGesture` does nothing in this Chrome (headless 2026);
-  a scroll is proven by a real thumb — `Input.dispatchTouchEvent` with a
+  a scroll is proven by a real thumb: `Input.dispatchTouchEvent` with a
   touchStart, ten touchMoves and a touchEnd.
 - a **full-page** screenshot resolves `position: sticky` at the scroll offset, so
-  the top bar appears in the middle of a picture of a scrolled page. That is the
-  capture, not the layout: take a viewport shot when the picture is the point.
+  the top bar appears in the middle of a picture of a scrolled page. Take a
+  viewport shot when the picture is the point.
 - the panel has no script, so a control that only applies under one choice is
   shown by CSS `:has()` (`form:has(input[name="dns_via_server"][value="false"]:checked)
   .dns-list`) and **hidden** otherwise. A hidden input is still submitted: the
   handler gates on the switch and drops the field, or a value the operator could
   not see ends up in the request.
 - the global `input, select, textarea { width: 100% }` reaches every input. The
-  exception named only `checkbox`, so a radio took the whole line and squeezed
-  its own label into four narrow ones; every non-text input belongs there, and so
-  does the phone's `min-height` rule.
+  exception names every non-text input, not only `checkbox`, so radios do not
+  take the whole line and squeeze their labels; the phone's `min-height` rule
+  exempts them too.
 
 **Performance.** A page is rendered per request, so its cost is the store read
 plus the template. Two rules keep the first part small:
@@ -156,12 +151,10 @@ pages through the router at 10, 100 and 1000 installations, and `go test
 ./internal/store -bench 'Counts|Snapshot'` is the count pass against the copy it
 replaced. A page reads command labels once (`LatestCommandsByLabel`) and builds
 read cards only on the sections that draw them. Measure on an idle machine, or
-read the best of three: this laptop moves 30% between runs.
+read the best of three; this laptop varies by about 30% between runs.
 
-
-The password rule is not a starting point to tune later: 19 MiB / t=2 / p=1 is
-what the ecosystem settled on, and a fleet panel that hashes cheaply is a fleet
-panel that has been attacked.
+**Password hashing:** use argon2id at 19 MiB / t=2 / p=1. Do not lower these
+parameters.
 
 ## Module layout
 
@@ -200,8 +193,8 @@ internal/harness/       a scripted installation, for tests only
 
 Dependencies point one way: `server → registry`, `server → store`,
 `server → accounts`, `store → accounts`, and `registry` imports no server code.
-`contract`, `accounts` and `harness` depend on nothing above them. A package
-that needs to import upwards is a package that is doing two things.
+`contract`, `accounts` and `harness` depend on nothing above them. Packages
+must not import upwards.
 
 ## Accounts and permissions
 
@@ -230,9 +223,8 @@ or `/api/me/password`.
   `tools/list`. `queueOp` refuses anything outside the catalogue, and
   `surfaces_test.go` keeps it in step with `contract.Ops` and `readViews`.
   HTML forms, `/api/*` and `/mcp` all use the shared builders in `forms.go`.
-  The retired `commands.run` permission is accepted from stored feature
-  accounts and normalised to `commands.read`; it is not in the catalogue or
-  role presets.
+  Stored feature accounts carrying `commands.run` are accepted and normalised
+  to `commands.read`; `commands.run` is not in the catalogue or role presets.
 - `/api/*` (except public `/api/openapi.json` and the beat `/api/register`) and
   `/mcp` authenticate with `Authorization: Basic` (CSRF-exempt, verified with a
   short credential cache keyed by hash and tied to the live account/session
@@ -285,10 +277,10 @@ or `/api/me/password`.
 - No credential, no session value, no `.conf` body in a log line, in an event or
   in an error string.
 - Times are epoch seconds in the JSON and formatted for humans only in templates.
-- A test that needs the outside world is a test that needs a fake: `harness` is
-  the only way a test talks to an installation.
+- Tests must not depend on the outside world; `harness` is the only way a test
+  talks to an installation.
 
-## Configuration to implement
+## Configuration
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
@@ -309,15 +301,15 @@ or `/api/me/password`.
 | `CONTROLLER_ENROL_HOURS` | `24` | default join-key lifetime |
 
 Two rules on these: a value that changes what the service trusts (TLS, proxy)
-is refused if malformed rather than ignored, and no credential is ever invented
-and written to a log - the first run prints a link, and `reset-password` prints
-a password once, on the machine that asked for it.
+is refused if malformed rather than ignored; and no credential is generated and
+written to a log. The first run prints a link, and `reset-password` prints a
+password once, on the machine that asked for it.
 
 ## Serving TLS
 
 The three modes are the installation's (`WEB_UI_TLS_MODE` there,
 `CONTROLLER_TLS_MODE` here), and `cmd/awg-controller/tls.go` is where they turn
-into a `fiber.ListenConfig`. Four things are load-bearing:
+into a `fiber.ListenConfig`. Four requirements:
 
 - **ACME is TLS-ALPN-01 through `autocert`**, not HTTP-01: no port 80, and the
   cache is `autocert.DirCache` under the data directory because a cache on the
@@ -338,10 +330,9 @@ A TLS mode beside `CONTROLLER_INSECURE_HTTP=true` is refused rather than
 ignored: the switch would only suppress a warning the deployment no longer
 earns.
 
-## CI to add with the first code
+## CI
 
-Six workflows, the installation's five plus one for the code itself, so that
-contributing feels the same in both repositories:
+Six workflows: the installation's five plus one for the code.
 
 | Workflow | Runs on | Does |
 |----------|---------|------|
@@ -352,15 +343,11 @@ contributing feels the same in both repositories:
 | `e2e.yml` | push to `main`, PRs | builds both images, runs the conformance suite |
 | `docker.yml` | push to `main` | multi-arch image, SBOM, cosign keyless signature, `latest` plus a dated tag |
 
-All six keep only the newest three runs of themselves (`scripts/prune-runs.sh 3`),
-because a workflow that keeps every run spends the repository's Actions budget
-on history.
+All six keep only the newest three runs (`scripts/prune-runs.sh 3`) to stay
+within the repository's Actions budget.
 
-`quality.yml` exists apart from `e2e.yml` because nearly everything that breaks
-here breaks on a laptop: an unused import, a template that reads a field a
-handler stopped setting, a script whose quoting only shellcheck notices. A
-failure there reads "fix the code" and takes 90 seconds; the same mistake found
-by the conformance run reads "fix the container" and takes five minutes.
+`quality.yml` runs format, static checks and unit tests without building
+containers; `e2e.yml` builds both images and runs the conformance suite.
 
 The licence workflow needs the allowlist script from the first dependency that
 is not the standard library, not later.
@@ -373,8 +360,7 @@ is not the standard library, not later.
 - Tag pattern `YYYY.MM.DD` for images, matching the installation; the contract
   version lives in `internal/contract`, not in the tag.
 - Dependabot for the Go module and the Actions pins.
-- Secret scanning and push protection on: the one thing this repository must
-  never carry is a real credential.
+- Secret scanning and push protection on; never commit a real credential.
 
 ## Documentation map
 
@@ -387,8 +373,8 @@ is not the standard library, not later.
 | `SECURITY.md` | the trust model and the rules that keep it |
 | `AGENTS.md` | this file: stack, layout, conventions, CI |
 
-The installation's `DOCS.md` stays authoritative for the protocol itself. When
-the two disagree, the installation is right and this repository is behind.
+The installation's `DOCS.md` is authoritative for the protocol. If they
+disagree, the installation is correct.
 
 ## Definition of done for a release
 
@@ -403,5 +389,4 @@ the two disagree, the installation is right and this repository is behind.
 - `internal/harness` enrols, receives work and reports it, all in process.
 - `scripts/check-licences.sh` passes: no dependency outside the allowlist, and no
   exception list unless one is written down with its reason.
-- docs updated in the same commit as the behaviour: this repository's rule is that
-  a behaviour change without its documentation is an unfinished change.
+- docs updated in the same commit as the behaviour.

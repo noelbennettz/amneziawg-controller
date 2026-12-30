@@ -3,57 +3,57 @@
 ## Reporting a vulnerability
 
 Open a private report with GitHub's *Report a vulnerability* button on this
-repository's Security tab. That is a draft security advisory: it reaches the
-maintainer, stays private until a fix is out, and gives you a place to attach a
-proof of concept. If that form is not available, open an issue whose title is
-exactly `Security contact request` and whose body says nothing about the
-technical details.
+repository's Security tab. This creates a draft security advisory that reaches
+the maintainer, stays private until a fix is released, and provides a place to
+attach a proof of concept. If that form is not available, open an issue with the
+exact title `Security contact request` and a body that contains no technical
+details.
 
-Please do not open a public issue for anything that lets someone in without the
-password, that lets one installation act on another, or that makes a credential
+Do not open a public issue for anything that lets someone in without the
+password, lets one installation act on another, or makes a credential
 recoverable from the volume.
 
-There is no response-time guarantee: this is a one-person project maintained
-alongside a full-time job. The advisory is where the timetable lives.
+There is no response-time guarantee. This is a one-person project maintained
+alongside a full-time job; the advisory carries the schedule and status.
 
 ## What this service is trusted with
 
 The controller is the operations entry point for every installation enrolled
-with it. Concretely, an attacker who has a super administrator's password (the
-built-in operator or a managed account with that role) can:
+with it. An attacker with a super administrator's password (the built-in
+operator or a managed account with that role) can:
 
 - see every installation's servers and clients by name and address;
-- start and stop servers, add and remove clients, read a client's `.conf` and
-  its `vpn://` link — which is to say, hand themselves a working tunnel;
-- revoke an installation, which is denial of service for its operator.
+- start and stop servers, add and remove clients, and read a client's `.conf`
+  and `vpn://` link, which gives them a working tunnel;
+- revoke an installation, which denies service to its operator.
 
 An account's REST and MCP requests use the same credentials as the panel
 (`Authorization: Basic` for scripts, or a session cookie with `X-CSRF-Token` on
-writes) and carry its live role, permissions and scope; disabling or deleting
-the account, or changing its password, invalidates its sessions and cached Basic
-credentials. Every `/api/*` and `/mcp` answer is `Cache-Control: no-store`.
+writes) and carry its live role, permissions and scope. Disabling or deleting
+the account, or changing its password, invalidates its sessions and cached
+Basic credentials. Every `/api/*` and `/mcp` answer uses `Cache-Control: no-store`.
 
-That is the same authority the installation's own panel gives, multiplied by the
-number of boxes. It is the reason for the rules below, not a reason to soften
-them. A managed account with a narrower role reaches only its permissions and,
-when scoped, only its installations: `users.manage` is reserved to super
-administrators, join keys are fleet-wide and closed to scoped accounts, and a
-`commands.read` account can queue the named reads (including client `.conf`
-bodies) for its own installations, so that permission is the one to leave off a
-custom account that should not see configs. Every authenticated page and download
-answers `Cache-Control: no-store`; only the two static assets are cacheable.
+This is the same authority the installation's own panel gives, multiplied by the
+number of boxes. It is the reason for the rules below. A managed account with a
+narrower role reaches only its permissions and, when scoped, only its
+installations: `users.manage` is reserved to super administrators, join keys
+are fleet-wide and closed to scoped accounts, and a `commands.read` account can
+queue the named reads (including client `.conf` bodies) for its own
+installations. Leave that permission off a custom account that should not see
+configs. Every authenticated page and download answers `Cache-Control: no-store`;
+only the two static assets are cacheable.
 
 What the service is **not** trusted with, by construction:
 
 - **Tunnel keys at rest.** A `.conf` travels through a command request or result
   body that lives in memory only and is never written to the volume
-  (`state.json` omits both bodies). The inventory in a beat has nowhere to put a
-  private key or a preshared key — the types have no such field.
+  (`state.json` omits both bodies). The inventory in a beat has no field for a
+  private key or a preshared key.
 - **Installation credentials in the clear.** Only `sha256` and an eight-character
-  prefix are stored. A stolen volume yields a list of boxes and a hash each.
+  prefix are stored. A stolen volume yields a list of boxes and one hash each.
 - **Installation settings, audit logs, backups.** No scope reaches them, and a
   command cannot name a route outside the scopes. Restoring an installation from
-  a backup through this service is not possible, by design.
+  a backup through this service is not possible.
 
 ## Threat model
 
@@ -73,11 +73,11 @@ response they are given.
 | Session theft | `HttpOnly`, `SameSite=Lax`, `Secure` over TLS with `__Host-` cookie names on HTTPS, signed with `secret.key`, 12-hour lifetime; a managed cookie also carries the account id and session version, the built-in cookie carries the operator session version, so logout ends every session of that account, a changed operator password ends the operator's sessions, editing, disabling or deleting an account ends its cookies from the next request, and recreating a username cannot revive an old one |
 | Body-flood on the beat | 1 MiB limit, `413`, one event |
 | A stolen volume | join-key/credential hashes, account argon2id hashes, account roles/scopes and inventory (names and addresses, no tunnel keys, no command bodies) |
-| A CSRF request against `/api/*` or `/mcp` | cookie-authenticated writes require the `X-CSRF-Token` echo header; Basic credentials are non-ambient and exempt, as in the installation panel; forms keep the double-submit CSRF field |
+| A CSRF request against `/api/*` or `/mcp` | cookie-authenticated writes require the `X-CSRF-Token` echo header; Basic credentials are non-ambient and exempt; forms keep the double-submit CSRF field |
 | A stolen cookie / leaked Basic credential | `HttpOnly`, `SameSite=Lax`, `__Host-` names on HTTPS, signed session cookie; session version invalidation on account edit; Basic verification is cached only briefly and the cached principal is tied to the live account/session version |
 | Replaying a command | the installation runs an id once; the controller's re-offer is deliberate and harmless |
 | One installation impersonating another | the credential maps to one row and one `instance_id`; a mismatch is `409`, not an update |
-| Summoning an unknown box | there is nothing to summon: the controller never dials |
+| Reaching an unenrolled box | the controller never dials out |
 
 ## Rules the implementation must keep
 
@@ -104,17 +104,18 @@ response they are given.
    and result bodies (which can carry `.conf` private keys) stay in memory and
    are excluded from serialization.
 9. **A string from the HTTP layer is copied before it is stored.** fiber and
-   fasthttp hand out strings that alias the connection's buffer; a queued
-   command whose path was not copied was rewritten by the next request on that
-   connection, which is a bug this project shipped once and then fixed. Submitted
-   login names and path ids written into events are copied for the same reason.
+   fasthttp hand out strings that alias the connection's buffer, so a queued
+   command whose path is not copied is rewritten by the next request on that
+   connection. Submitted login names and path ids written into events are copied
+   for the same reason.
 10. **Authorization is an allow list, checked before the handler.** Every
     non-public route has an entry naming its permission, and installation routes
     also check the account's scope; HEAD follows the GET rule; list, JSON, event
     and count answers are trimmed to that scope. Every queued operation comes from the one catalogue in
     `internal/server/operations.go`; forms, `/api/*` and `/mcp` share builders
     and permission checks, so a form or API call cannot bypass its operation's
-    permission, and the retired `commands.run` grants nothing new. `/mcp` is a
+    permission, and `commands.run` grants nothing new: stored feature accounts
+    carrying it are normalised to `commands.read`. `/mcp` is a
     protocol endpoint over the same REST route handlers; every tool call checks
     the route permission and installation scope. `users.manage`
     and key management stay with super administrators; managed usernames and
@@ -131,8 +132,8 @@ Deleting an installation is revocation: its credential stops being accepted on
 the next beat, and the installation does not fall back to its join key (see
 `DESIGN.md`, D5). Restoring an older `state.json` therefore revokes every
 installation enrolled after that copy, and each one has to be re-enrolled with a
-fresh join key. That is the honest consequence of storing hashes only; the
-alternative — recoverable credentials — is worse in every scenario that matters.
+fresh join key. This follows from storing hashes only; recoverable credentials
+would be worse in every scenario that matters.
 
 ## Supported versions
 
